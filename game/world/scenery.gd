@@ -12,7 +12,7 @@ func populate(road:Node3D,g:RefCounted)->void:
 	for i in 940:
 		var d:=random.randf()*float(road.length)
 		var x:=random.randf_range(11,57)
-		var town:=d/road.length>.327 and d/road.length<.706
+		var town:bool=d/road.length>.327 and d/road.length<.706
 		if town or d/road.length>.75 or d<126:
 			if random.randf()<.42:x=-x
 		if absf(x-road.bypass(d))<6:continue
