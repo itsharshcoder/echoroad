@@ -54,7 +54,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	wheels.clear()
 	coatings.clear()
 	axle=float(spec.wheelbase)*.5
-	track=.88 if body=="sport" else .82
+	track=.90 if body=="sport" else .84
 	shell=Node3D.new()
 	add_child(shell)
 	paint=g.mat("paint",tone,.16,.6)
@@ -111,7 +111,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		var gap:=absf(absf(z)-axle)
 		var arch:=minf(y,.17)+.03 if gap>.5 else .3+sqrt(maxf(0,.5*.5-gap*gap))
 		rows.append([
-			Vector3(r*.84,y+.01,z),Vector3(.985*r,maxf(arch*.86,y+.02),z),Vector3(r,maxf(y+.2,arch),z),
+			Vector3(r*.84,maxf(.17,y-.12),z),Vector3(.985*r,maxf(.2,y-.1),z),Vector3(r,maxf(y+.2,arch),z),
 			Vector3(.985*r,maxf(top-.05,arch),z),Vector3(.9*r,top,z),Vector3(.75*r,top-.018,z),
 			Vector3(.61*r,mid,z),Vector3(0,mid+.03,z)])
 	rows=sub_rows(rows,4)
@@ -130,7 +130,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		var y:float=row[2]
 		roof.append([Vector3(.838*w,.72*h,z),Vector3(.815*w,.79*h,z),Vector3(x+.045,maxf(.815*h,y-.07),z),Vector3(x,y-.03,z),Vector3(x-.066,y,z),Vector3(0,y+.032,z)])
 	roof=sub_rows(roof,4)
-	skin(roof,["paint","glass","carbon","paint","glass"],true)
+	skin(roof,["paint","glass","paint","paint","paint"],true)
 	# Mirrors, door lines, handles, skirts, intakes.
 	for side in [-1.0,1.0]:
 		var s:float=side*w
@@ -171,8 +171,8 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		g.rod("red",Vector3(s*.84,.66*h,2.225),Vector3(s*.63,.545*h,2.232),.026,.012)
 		g.rod("red",Vector3(s*.63,.545*h,2.232),Vector3(s*.32,.55*h,2.236),.012,.008)
 		g.rod("red",Vector3(s*.84,.66*h,2.215),Vector3(s*1.005,.73*h,2.02),.026,.014)
-		g.rod("steel",Vector3(s*.62,.3,2.09),Vector3(s*.62,.3,2.27),.1,.09,Color.WHITE,12)
-		g.rod("black",Vector3(s*.62,.3,2.272),Vector3(s*.62,.3,2.279),.074,.072,Color.WHITE,12)
+		g.rod("chrome",Vector3(s*.58,.27,2.14),Vector3(s*.58,.27,2.36),.062,.056,Color.WHITE,12)
+		g.rod("black",Vector3(s*.58,.27,2.362),Vector3(s*.58,.27,2.368),.044,.04,Color.WHITE,12)
 		if detail:
 			for i in 9:
 				g.box("grid",Vector3(s*(.25+i*.055),.54*h,2.236),Vector3(.008,.075,.01))
@@ -222,43 +222,46 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 			wheels.append(disc)
 
 func build_wheels(detail:bool)->Mesh:
-	var segs:=22 if detail else 10
-	var bands:Array=[[-.142,.352,"rubber"],[.142,.352,"rubber"],[-.116,.382,"rubber"],[-.08,.39,"rubber"],[.08,.39,"rubber"],[.116,.382,"rubber"]]
+	var segs:=24 if detail else 10
+	var bands:Array=[[-.135,.335,"rubber"],[.135,.335,"rubber"],[-.112,.362,"rubber"],[-.08,.368,"rubber"],[.08,.368,"rubber"],[.112,.362,"rubber"]]
 	# Tread and shoulders.
 	for i in 5:
 		var a0:Array=bands[i]
 		var a1:Array=bands[i+1]
 		g.rod("rubber",Vector3(a0[0]-.02,0,0),Vector3(a1[0]+.02,0,0),a1[1],a1[1],Color.WHITE,segs)
-	g.rod("rubber",Vector3(-.145,0,0),Vector3(-.14,0,0),.355,.31,Color.WHITE,segs)
-	g.rod("rubber",Vector3(.14,0,0),Vector3(.145,0,0),.31,.355,Color.WHITE,segs)
-	# Sidewalls, rim lips and barrels.
+	g.rod("rubber",Vector3(-.14,0,0),Vector3(-.134,0,0),.37,.325,Color.WHITE,segs)
+	g.rod("rubber",Vector3(.134,0,0),Vector3(.14,0,0),.325,.37,Color.WHITE,segs)
+	# Sidewalls and rim lips: the tyre opens onto a visible alloy face.
 	for sx in [-1.0,1.0]:
-		var x:float=sx*.147
-		g.rod("sidewall",Vector3(x,0,0),Vector3(x+sx*.004,0,0),.352,.29,Color.WHITE,segs)
-		g.rod("steel",Vector3(x+sx*.004,0,0),Vector3(x+sx*.016,0,0),.295,.288,Color.WHITE,segs)
-		g.rod("grid",Vector3(x+sx*.006,0,0),Vector3(x+sx*.014,0,0),.288,.272,Color.WHITE,segs)
-		g.rod("steel",Vector3(x+sx*.014,0,0),Vector3(x+sx*.02,0,0),.272,.268,Color.WHITE,segs)
-	# Brake disc and caliper (visible behind spokes).
-	g.rod("disc",Vector3(-.03,0,0),Vector3(.03,0,0),.215,.215,Color.WHITE,segs)
-	g.rod("grid",Vector3(-.05,0,0),Vector3(.05,0,0),.07,.07,Color.WHITE,10)
+		var x:float=sx*.138
+		g.rod("sidewall",Vector3(x,0,0),Vector3(x+sx*.006,0,0),.368,.305,Color.WHITE,segs)
+		g.rod("chrome",Vector3(x+sx*.006,0,0),Vector3(x+sx*.014,0,0),.308,.298,Color.WHITE,segs)
+		g.rod("grid",Vector3(x+sx*.014,0,0),Vector3(x+sx*.018,0,0),.298,.292,Color.WHITE,segs)
+	# Rim barrel (recessed), brake disc, hub and caliper visible behind the spokes.
+	g.rod("grid",Vector3(-.115,0,0),Vector3(.115,0,0),.286,.286,Color.WHITE,segs)
+	g.rod("disc",Vector3(-.07,0,0),Vector3(.07,0,0),.215,.215,Color.WHITE,segs)
+	g.rod("steel",Vector3(-.1,0,0),Vector3(.1,0,0),.075,.075,Color.WHITE,10)
 	if detail:
-		g.box("caliper",Vector3(-.01,.17,.1),Vector3(.09,.16,.1),Color.WHITE,Basis(Vector3.RIGHT,.5))
-	# Twin spokes in a 5-spoke star on both faces.
+		g.box("caliper",Vector3(-.082,.17,.06),Vector3(.04,.15,.1),Color.WHITE,Basis(Vector3.RIGHT,.5))
+		g.box("caliper",Vector3(.082,.17,.06),Vector3(.04,.15,.1),Color.WHITE,Basis(Vector3.RIGHT,.5))
+	# Five twin spokes fanning out to the rim lip on both faces.
 	var spokes:=5 if detail else 0
 	for i in spokes:
 		for twin in [-1.0,1.0]:
 			for sx in [-1.0,1.0]:
-				var rot:=Basis(Vector3.RIGHT,i*TAU/spokes+twin*.09)
-				var base:=Vector3(sx*.115,0,0)
-				g.box("silver",rot*Vector3(0,.17,0)+base,Vector3(.03,.2,.036),Color.WHITE,rot*Basis(Vector3.UP,.0))
-	# Hub cap.
+				var rot:=Basis(Vector3.RIGHT,i*TAU/spokes+twin*.115)
+				var mid:Vector3=rot*Vector3(0,.16,0)+Vector3(sx*.126,0,0)
+				g.box("silver",mid,Vector3(.04,.21,.034),Color.WHITE,rot)
+				var lip:Vector3=rot*Vector3(0,.265,0)+Vector3(sx*.13,0,0)
+				g.box("silver",lip,Vector3(.034,.06,.05),Color.WHITE,rot)
+	# Hub cap and badge.
 	for sx in [-1.0,1.0]:
-		g.rod("chrome",Vector3(sx*.12,0,0),Vector3(sx*.16,0,0),.075,.06,Color.WHITE,10)
-		g.box("red",Vector3(sx*.165,0,0),Vector3(.02,.07,.07))
+		g.rod("chrome",Vector3(sx*.1,0,0),Vector3(sx*.146,0,0),.07,.05,Color.WHITE,12)
+		g.rod("red",Vector3(sx*.146,0,0),Vector3(sx*.152,0,0),.036,.03,Color.WHITE,10)
 	# Spoke motion-blur discs.
 	if detail:
 		for sx in [-1.0,1.0]:
-			var x:float=sx*.155
+			var x:float=sx*.153
 			g.quad_uv("blur",Vector3(x,-.28,-.28),Vector3(x,-.28,.28),Vector3(x,.28,.28),Vector3(x,.28,-.28),Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1),Color.WHITE)
 	# Commit the wheel batch into a standalone mesh resource.
 	var mesh:=ArrayMesh.new()
@@ -301,7 +304,13 @@ func skin(rows:Array,keys:Array,cabin:bool=false)->void:
 		for i in rows.size()-1:
 			for j in keys.size():
 				var k:String=keys[j]
-				if cabin and j==4 and (i<3 or i>rows.size()-5):k="paint"
+				if cabin:
+					if i<=12 or i>=20:
+						# Windscreen (front rows) and rear window (back rows): glass across the width with painted pillars.
+						if j==0 or j==2:k="paint"
+						else:k="glass"
+					elif j==4:
+						k="paint"
 				var st:=g.batch(k)
 				for v in ([[0,0],[1,1],[1,0],[0,0],[0,1],[1,1]] if sign_x<0 else [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]):
 					var a:int=i+v[0]

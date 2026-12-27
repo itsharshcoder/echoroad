@@ -17,6 +17,7 @@ var driver:Car
 var camera:=Camera3D.new()
 var env:=Environment.new()
 var sun:=DirectionalLight3D.new()
+var moon:=DirectionalLight3D.new()
 var world_env:WorldEnvironment
 var review:=OS.get_cmdline_user_args().has("--review")
 var profile:=Profile.new()
@@ -307,16 +308,19 @@ func weather()->void:
 	road.shop=profile.data.help>=3 or run.index==4 or benchmark
 	road.market_gate.visible=not road.shop
 	road.obstacles.visible=road.gate
-	sun.light_color=Color("fff0db").lerp(Color("ff9646"),golden).lerp(Color("8fb2ff"),night)
-	sun.light_energy=1.3-.72*rain-.88*night
+	sun.light_color=Color("fff0db").lerp(Color("ffb673"),golden).lerp(Color("8fb2ff"),night)
+	sun.light_energy=1.3-.72*rain-1.1*night-.2*golden
 	sun.rotation_degrees=Vector3(-47+golden*23,-67+126*golden+night*14,0)
+	# Cool moon fill so the city stays readable at night.
+	moon.light_energy=.42*night
+	moon.visible=night>.02
 	env.background_energy_multiplier=1.15-0.72*rain-1.0*night
-	env.ambient_light_energy=.56-.34*night-.15*rain
+	env.ambient_light_energy=.56-.3*night-.15*rain
 	env.fog_density=.00055+rain*.0031+night*.0011
-	env.fog_light_color=Color("93b6d2").lerp(Color("f09c60"),golden).lerp(Color("0c1929"),night)
+	env.fog_light_color=Color("93b6d2").lerp(Color("f0a878"),golden).lerp(Color("16283e"),night)
 	env.glow_intensity=.4+night*.45
-	env.adjustment_saturation=1.05+golden*.08-rain*.06
-	env.adjustment_contrast=1.04+golden*.03
+	env.adjustment_saturation=1.04+golden*.02-rain*.06
+	env.adjustment_contrast=1.04+golden*.02
 	road.set_weather(rain,night,golden)
 	var sun_dir:=sun.global_transform.basis.z.normalized()
 	road.water.set_shader_parameter("sun_dir",sun_dir)
@@ -681,7 +685,7 @@ func update_post()->void:
 		post_mat.set_shader_parameter("haze",0.0)
 	post_mat.set_shader_parameter("rays",.52)
 	post_mat.set_shader_parameter("speed_blur",clampf((absf(motor.speed)-17.0)/36.0,0.0,0.85)*(1.0 if mode=="drive" else 0.0))
-	post_mat.set_shader_parameter("dof",.8 if mode=="garage" or mode=="photo" else 0.0)
+	post_mat.set_shader_parameter("dof",.45 if mode=="garage" or mode=="photo" else 0.0)
 	post_mat.set_shader_parameter("night",night)
 	post_mat.set_shader_parameter("warmth",golden)
 	post_mat.set_shader_parameter("flash",flash)
@@ -787,6 +791,12 @@ func lighting()->void:
 	env.fog_sun_scatter=.32
 	env.fog_height=12.0
 	env.fog_height_density=.018
+	moon.rotation_degrees=Vector3(-52,148,0)
+	moon.light_color=Color("a9bdf0")
+	moon.light_energy=0.0
+	moon.shadow_enabled=false
+	moon.visible=false
+	add_child(moon)
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-47,69,0)
 	sun.light_color=Color("fff0db")
@@ -848,13 +858,13 @@ func shots()->void:
 	fleet.visible=false
 	dirt=.06
 	driver.repaint(colors[0])
-	camera.position=driver.position+driver.basis*Vector3(3.85,1.2,-4.35)
-	camera.look_at(driver.position+Vector3.UP*.56)
-	camera.fov=40
+	camera.position=driver.position+driver.basis*Vector3(3.4,1.3,-4.75)
+	camera.look_at(driver.position+Vector3.UP*.55)
+	camera.fov=36
 	await take("hero")
-	camera.position=driver.position+driver.basis*Vector3(-3.6,1.3,4.5)
+	camera.position=driver.position+driver.basis*Vector3(-3.25,1.38,4.65)
 	camera.look_at(driver.position+Vector3.UP*.58)
-	camera.fov=42
+	camera.fov=38
 	await take("rear")
 	world_time=140
 	start(-1)
@@ -883,7 +893,8 @@ func shots()->void:
 	command("layout")
 	await take("controls")
 	release_audio()
-	for i in 4:await get_tree().process_frame
+	# Give the audio server real time to drop stopped OGG playbacks before teardown.
+	await get_tree().create_timer(0.8,true,false,true).timeout
 	get_tree().quit()
 
 func take(id:String)->void:

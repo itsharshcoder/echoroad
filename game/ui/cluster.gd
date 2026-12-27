@@ -214,19 +214,26 @@ func hud()->void:
 	if run.index>=0:
 		arrow(run,state)
 	# Speedometer dial (bottom centre).
-	speedo(Vector2(W*.5,H-92),84,state)
-	# Drift combo popup.
+	speedo(Vector2(W*.5,H-100),74,state)
+	# Drift combo popup, beside the car so it never covers it.
 	if popup_time>0:
 		var a:=clampf(popup_time/.4,0,1)
-		_popup(Vector2(W*.5,H-296-(1.9-popup_time)*14),popup_text,a)
-	# Radio subtitle.
+		_popup(Vector2(W*.5+250,H-250-(1.9-popup_time)*14),popup_text,a)
+	# Radio subtitle above the steering pad, in two lines.
 	if subtitle_time>0 and subtitle!="":
-		var box_w:float=minf(720.0,W-420)
 		var a2:=clampf(subtitle_time/.5,0,1)
-		section(Rect2(W*.5-box_w*.5,H-188,box_w,64),Color("04121ee6"),14)
-		draw_rect(Rect2(W*.5-box_w*.5+14,H-188+14,4,36),Color(GOLD))
-		label(Vector2(W*.5-box_w*.5+28,H-163),subtitle_who+"   /   ECHO FM",13,GOLD,true)
-		label(Vector2(W*.5-box_w*.5+28,H-141),subtitle,17,Color(WHITE,a2),false,false,box_w-48)
+		var bx:float=margin
+		var bw:float=minf(548.0,W-620)
+		var by:float=H-238
+		section(Rect2(bx,by,bw,92),Color("04121ee6"),14)
+		draw_rect(Rect2(bx+14,by+14,4,64),Color(GOLD))
+		label(Vector2(bx+28,by+27),subtitle_who+"   /   RADIO",13,GOLD,true,false,bw-44)
+		var cut:=subtitle.length()
+		if cut>60:
+			cut=subtitle.find(" ",58)
+			if cut<0:cut=subtitle.length()
+		label(Vector2(bx+28,by+54),subtitle.substr(0,cut),16,Color(WHITE,a2),false,false,bw-44)
+		if cut<subtitle.length():label(Vector2(bx+28,by+78),subtitle.substr(cut+1),16,Color(WHITE,a2),false,false,bw-44)
 	controls(scale_pad)
 	if game.debug or game.benchmark:stats()
 
@@ -380,7 +387,7 @@ func menu()->void:
 		var spec:Dictionary=game.specs[data.car]
 		label(Vector2(l,y+178),str(spec.name),34,GOLD,true)
 		label(Vector2(l,y+222),str(int(spec.top))+" KM/H",24,BLUE,true)
-		label(Vector2(l,y+260),"0-100  /  %.1f s"%[112.0/maxf(1.0,float(spec.drive)*.72/float(spec.mass)/4.6)],19,WHITE)
+		label(Vector2(l,y+260),"0-100  /  %.1f s"%[minf(14.0,27.78/maxf(1.0,float(spec.drive)*.72/float(spec.mass)))],19,WHITE)
 		label(Vector2(l,y+296),"GRIP  /  %d%%"%int(float(spec.grip)*100),19,WHITE)
 		label(Vector2(l,y+332),"MASS  /  %d kg"%int(spec.mass),19,WHITE)
 		label(Vector2(l,y+376),str(int(data.coins))+"  "+tr("COINS"),20,GOLD,true)

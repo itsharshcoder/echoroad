@@ -691,19 +691,22 @@ func turbine(base:Vector3,idx:int)->void:
 
 func mountains()->void:
 	for layer in 2:
-		for i in 170:
-			for j in 16:
+		for i in 150:
+			for j in 24:
 				var a:=ridge(i,j,layer)
 				var b:=ridge(i+1,j,layer)
 				var c:=ridge(i+1,j+1,layer)
 				var d:=ridge(i,j+1,layer)
-				g.quad("rock",a,b,c,d)
+				var h:float=(a.y+b.y+c.y+d.y)*.25
+				# Forest green lower slopes fading to hazy brown-grey rock at the summits.
+				var col:Color=Color(.3,.42,.26).lerp(Color(.56,.52,.46),clampf(h/235.0,0.0,1.0)).darkened(.1*float(layer))
+				g.quad("rock",a,b,c,d,col)
 	g.terrain(road,"Western Ghats")
 
 func ridge(i:int,j:int,layer:int)->Vector3:
-	var x:=i*11.0-940.0
-	var z:float=-430-j*10-layer*210
-	var t:=float(j)/(16.0 if layer==0 else 15.0)
-	var peaks:float=118.0+96.0*layer+46.0*sin(x*.013+layer)+22.0*sin(x*.031+1.7)+64.0*road.terrain.get_noise_2d(x*.29,z*.29)
-	var h:float=(peaks)*pow(t,1.12)-16.0
+	var x:=i*12.4-940.0
+	var z:float=-430-j*7.2-layer*210
+	var t:=float(j)/(24.0 if layer==0 else 23.0)
+	var peaks:float=112.0+88.0*layer+40.0*sin(x*.011+layer)+18.0*sin(x*.027+1.7)+44.0*road.terrain.get_noise_2d(x*.21,z*.21)+18.0*sin(x*.061+layer*2.0)*sin(x*.019-1.1)
+	var h:float=(peaks)*pow(t,1.18)-16.0
 	return Vector3(x,h,z)
