@@ -15,7 +15,7 @@ timeout 260 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --verbose --audio-driver
 cat ../out/drive.log | tail -30
 if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi
 for name in coast highway market rain garage settings map; do test -s "../out/$name.png"; done
-timeout 100 "$g" --headless --script res://tests/smoke.gd >> ../out/drive.log 2>&1
+timeout 100 "$g" --headless --verbose --script res://tests/smoke.gd >> ../out/drive.log 2>&1
 tail -30 ../out/drive.log
 grep -q 'RESULT PASS' ../out/drive.log
 if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi
