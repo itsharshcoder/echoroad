@@ -1,6 +1,6 @@
 # Echo Roads
 
-Read SPEC.md, PLAN.md and DECISIONS.md before editing. Work one approved phase at a time. Stop after each report for phone feedback. Keep the original game and unrelated files intact.
+Read SPEC.md, PLAN.md and DECISIONS.md. Release 1 development through Phase 6 is approved together. Only preview screenshots and run tests until the owner explicitly approves an Android export. Keep the original game and unrelated files intact.
 
 - Use Godot 4.8 stable, Compatibility, typed GDScript, text scenes, English translation files and offline data. Runtime paths start in game/.
 - Build, import, render and test only on hosted runners. From the repository root on CI run bash ci/android.sh. The Android workflow supplies the SDK, JDK and runner environment.

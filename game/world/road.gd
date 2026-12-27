@@ -1,0 +1,204 @@
+extends Node3D
+const Geo=preload("res://core/geometry.gd")
+const Forest=preload("res://world/scenery.gd")
+var curve:=Curve3D.new()
+var length:float
+var g:=Geo.new()
+var settings:Dictionary
+var rng:=RandomNumberGenerator.new()
+var terrain:=FastNoiseLite.new()
+var sea:MeshInstance3D
+var details:Array[MeshInstance3D]=[]
+var ramp:bool=false
+var shop:bool=false
+var gate:bool=false
+var flooding:bool=false
+var obstacles:MeshInstance3D
+var ground:StaticBody3D
+var closed:Array[MeshInstance3D]=[]
+var route_road:StandardMaterial3D
+var water:ShaderMaterial
+var ramp_node:MeshInstance3D
+var market_gate:MeshInstance3D
+
+func at(d:float)->Vector3:
+	return curve.sample_baked(fposmod(d,length),true)
+
+func tangent(d:float)->Vector3:
+	return (at(d+.7)-at(d-.7)).normalized()
+
+func crossroad(d:float)->Vector3:
+	return tangent(d).cross(Vector3.UP).normalized()
+
+func pos(d:float,side:float=0.0,y:float=0.0)->Vector3:
+	return at(d)+crossroad(d)*side+Vector3.UP*y
+
+func orient(d:float)->Basis:
+	return Basis.looking_at(tangent(d),Vector3.UP)
+
+func delta(d:float,p:float)->float:
+	return fposmod(d-p+length*.5,length)-length*.5
+
+func bypass(d:float)->float:
+	for path in settings.bypasses:
+		if d>=path[0]*length and d<=path[1]*length:
+			var t:float=(d/length-path[0])/(path[1]-path[0])
+			return path[2]*sin(t*PI)*sin(t*PI)
+	return 0
+
+func rest_height(d:float,x:float)->float:
+	if d/length>.029 and d/length<.041 and x>2.0 and x<6.7:
+		return clampf((d/length-.029)*length/18,0,1)*(2.4 if ramp else 1.3)
+	return 0
+
+func build()->void:
+	rng.seed=947
+	terrain.frequency=.012
+	terrain.fractal_octaves=5
+	settings=JSON.parse_string(FileAccess.get_file_as_string("res://data/route.json"))
+	var pts:Array[Vector3]=[]
+	for a in settings.points:pts.append(Vector3(a[0],a[1],a[2]))
+	curve.bake_interval=1.8
+	for i in pts.size():
+		var arm:Vector3=(pts[(i+1)%pts.size()]-pts[i-1])*.165
+		curve.add_point(pts[i],-arm,arm)
+	curve.add_point(pts[0],curve.get_point_in(0),curve.get_point_out(0))
+	length=curve.get_baked_length()
+	g.texture("asphalt","asphalt_02","bcbcc2",.36)
+	route_road=g.mats.asphalt
+	g.texture("rock","rocky_terrain_02","b09a84",.82)
+	g.texture("grass","grass_path_2","7b984a",.57)
+	g.mat("white","f1e7cb")
+	g.mat("line","ffb832")
+	g.mat("metal","939699",.34,.55)
+	g.mat("tar","262633")
+	g.mat("stone","ae967c")
+	g.mat("rust","cf4420")
+	g.mat("wood","58483e")
+	g.mat("leaf","f4ffa4")
+	g.mat("building","ffedce")
+	g.mat("glass","24394a",.22,.37)
+	g.mat("bulb","ffc364",.16,0,1.1)
+	var n:=ceili(length/4.0)
+	var step:=length/n
+	for i in n:
+		var d:=step*i
+		var e:=d+step
+		strip("asphalt",d,e,-7.8,7.8,0,0,2.0,step/8)
+		if bypass(d)!=0 or bypass(e)!=0:
+			g.quad("asphalt",pos(d,bypass(d)-4,-.018),pos(d,bypass(d)+4,-.018),pos(e,bypass(e)+4,-.018),pos(e,bypass(e)-4,-.018),Color("b9afa9"),1,step/8)
+	g.finish(self,"Coastal Highway",true)
+	for i in n:
+		var d:=step*i
+		var e:=d+step
+		for sign_x in [-1.0,1.0]:
+			var s:float=sign_x
+			strip("line",d,e,.085*s,.205*s,.017,.017)
+			strip("white",d,e,6.81*s,6.98*s,.019,.019)
+			if i%3==0:strip("white",d,e,3.54*s,3.675*s,.018,.018)
+			for x in [1.09,2.65,4.47,5.99]:
+				strip("asphalt",d,e,(x-.17)*s,(x+.17)*s,.009,.009,.048,step/8,Color(.87,.87,.87))
+			strip("stone",d,e,7.8*s,8.5*s,-.02,-.14)
+			if bypass(d)==0 and bypass(e)==0 and (d/length<.35 or d/length>.69):
+				if i%2==0:
+					g.box("metal",pos(d,7.57*s,.32),Vector3(.114,.91,.13),Color.WHITE,orient(d))
+					g.box("white",pos(d,7.57*s,.826),Vector3(.14,.14,.15),Color.WHITE,orient(d))
+					g.box("rust",pos(d,7.57*s,.83),Vector3(.13,.08,.172),Color.WHITE,orient(d))
+				for h in [.48,.661]:
+					g.quad("metal",pos(d,7.51*s,h),pos(d,7.56*s,h+.148),pos(e,7.56*s,h+.148),pos(e,7.51*s,h))
+				strip("white",d,e,7.51*s,7.66*s,.79,.79)
+			if i%6==0 and d/length>.32 and d/length<.72:
+				strip("white",d,e,7.03*s,7.37*s,.12,.12)
+	g.finish(self,"Lane paint and rails")
+	# Terrain ribbons hug the road and descend into the ocean on the seaward edge.
+	for i in n:
+		var d:=step*i
+		var e:=d+step
+		for sign_x in [-1.0,1.0]:
+			var s:float=sign_x
+			for j in 15:
+				var a:=8.3+float(j*j)*.45
+				var b:=8.3+float((j+1)*(j+1))*.45
+				var p:=land(d,a*s)
+				var q:=land(d,b*s)
+				var r:=land(e,b*s)
+				var t:=land(e,a*s)
+				var kind:="rock" if absf(q.y-p.y)>(b-a)*.51 else "grass"
+				if s<0:g.quad(kind,q,p,t,r,Color.WHITE,(b-a)/7,step/7)
+				else:g.quad(kind,p,q,r,t,Color.WHITE,(b-a)/7,step/7)
+	g.finish(self,"Cliff cut")
+	for i in 12:
+		var d:float=i*length/12
+		if absf(bypass(d))>1.0:continue
+		var b:=orient(d)
+		for s in [-1,1]:g.box("metal",pos(d,s*8.4,3.1),Vector3(.2,6.5,.22),Color.WHITE,b)
+		for s in [-1.0,1.0]:
+			g.box("metal",pos(d,0,6.48+s*.3),Vector3(17,.09,.12),Color.WHITE,b)
+		g.box("glass",pos(d,2.9,6.3),Vector3(6.6,1.47,.19),Color.WHITE,b)
+		g.box("white",pos(d,2.9,5.63),Vector3(6.6,.05,.22),Color.WHITE,b)
+		var label:=Label3D.new()
+		label.text=tr("COAST" if d/length<.32 or d/length>.68 else "BAZAAR")+"   ↑"
+		label.font_size=80
+		label.pixel_size=.009
+		label.outline_size=3
+		label.position=pos(d,2.9,6.34)+b.z*.118
+		label.basis=b
+		label.visibility_range_end=115
+		add_child(label)
+	g.finish(self,"Sign frames")
+	var scenery:=Forest.new()
+	scenery.populate(self,g)
+	make_water()
+	build_barriers()
+	update_ramp()
+
+func land(d:float,x:float)->Vector3:
+	var p:=pos(d,x)
+	var a:=absf(x)-8.3
+	var hill:=terrain.get_noise_2d(p.x,p.z)
+	var coast:=d/length<.327 or d/length>.706
+	var h:=minf(a,45.0)*(.93+hill*.8)+hill*minf(15,a*.5)
+	if not coast:h=.016*a+hill*minf(3,a*.12)
+	if x<0 and coast:h=-a*(.48+hill*.22)
+	if d/length>.75 and x>0:h*=.32
+	var f:=smoothstep(1.0,9.0,absf(x-bypass(d))-4)
+	p.y+=-.23+h*f
+	return p
+
+func strip(k:String,d:float,e:float,l:float,r:float,h:float,j:float,u:float=1,v:float=1,color:Color=Color.WHITE)->void:
+	if l<r:g.quad(k,pos(d,l,h),pos(d,r,j),pos(e,r,j),pos(e,l,h),color,u,v)
+	else:g.quad(k,pos(d,r,j),pos(d,l,h),pos(e,l,h),pos(e,r,j),color,u,v)
+
+func update_ramp()->void:
+	if ramp_node:ramp_node.queue_free()
+	var d:=length*.029
+	var h:=2.4 if ramp else 1.3
+	var end:=length*.041
+	strip("metal",d,d+18,2,6.7,.012,h)
+	strip("metal",d+18,end,2,6.7,h,h)
+	for i in 4:
+		var a:=d+3+i*4
+		strip("line",a,a+.55,2.05,6.65,h*(a-d)/18+.039,h*(a+.55-d)/18+.039)
+	ramp_node=g.finish(self,"Jump")
+
+func barrier(d:float,x:float)->MeshInstance3D:
+	for i in 8:g.box("white" if i%2 else "rust",pos(d,x+i-.0-3.5,.55),Vector3(1,.83,.57),Color.WHITE,orient(d))
+	return g.finish(self,"Detour")
+
+func build_barriers()->void:
+	obstacles=barrier(.47*length,3.5)
+	market_gate=barrier(.457*length,bypass(.457*length))
+	for f in [.866,.939]:
+		closed.append(barrier(f*length,0))
+	closed[1].position.y=-.05
+
+func make_water()->void:
+	var mesh:=PlaneMesh.new()
+	mesh.size=Vector2(3600,3600)
+	sea=MeshInstance3D.new()
+	sea.mesh=mesh
+	sea.position.y=-1.6
+	water=ShaderMaterial.new()
+	water.shader=load("res://world/sea.gdshader")
+	sea.material_override=water
+	add_child(sea)

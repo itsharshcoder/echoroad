@@ -1,6 +1,6 @@
 # Echo Roads · build plan
 
-Use the second brief in [SPEC.md](SPEC.md) for scope, sequencing and acceptance. Only Phase 0 is authorised. Stop at every phone test.
+Use [SPEC.md](SPEC.md) for Release 1. The owner has combined phases 1–6 into one gameplay pass. Implement the world and cars, driving simulation, missions, persistence, interface and testing in that order. Review live gameplay captures before authorizing any Android export. Device acceptance remains separate.
 
 ## Phase 0 · Android launch
 

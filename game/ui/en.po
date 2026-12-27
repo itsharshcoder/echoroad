@@ -20,3 +20,9 @@ msgstr "Touch works"
 
 msgid "TEST_NOTE"
 msgstr "Launch test only    /    Driving starts in Phase 1"
+
+msgid "BAZAAR"
+msgstr "OLD BAZAAR"
+
+msgid "COAST"
+msgstr "LIGHTHOUSE BAY"

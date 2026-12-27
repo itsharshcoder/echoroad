@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p out
+curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o engine.zip
+echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  engine.zip' | sha256sum -c -
+unzip -q engine.zip
+g="$PWD/Godot_v4.8-stable_linux.x86_64"
+chmod +x "$g"
+command -v Xvfb || (sudo apt-get update -qq && sudo apt-get install -y xvfb xauth libgl1-mesa-dri)
+cd game
+"$g" --headless --editor --import > ../out/import.log 2>&1
+if grep -E 'SCRIPT ERROR|Parse Error' ../out/import.log; then exit 1; fi
+export LIBGL_ALWAYS_SOFTWARE=1
+timeout 260 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --audio-driver Dummy --fixed-fps 60 --quit-after 200 -- --review > ../out/drive.log 2>&1
+cat ../out/drive.log | tail -30
+if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi
+test -s ../out/coast.png
