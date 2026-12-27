@@ -276,8 +276,6 @@ func bazaar()->void:
 			stall(d+step*.5,-1.0 if random.randf()<.5 else 1.0)
 		d+=step
 	g.finish(road,"Bazaar blocks")
-	# Gaps between buildings get shop signs and lamps.
-	label_nodes(road)
 
 func building(side:float,d:float,width:float,slot:int)->void:
 	var b:=Basis.looking_at(road.tangent(d),Vector3.UP)
@@ -347,7 +345,7 @@ func building(side:float,d:float,width:float,slot:int)->void:
 	for sgn in [-1.0,1.0]:
 		g.rod("steel",bp(d,b,face-side*.1,base_y+3.04,shop_z+sgn*width*.36),bp(d,b,face-side*2.1,base_y+2.38,shop_z+sgn*width*.36),.03,.03,Color.WHITE,5)
 	# Sign board.
-	var sign_col:=CLOTH[(slot*5+2)%CLOTH.size()].darkened(.15)
+	var sign_col:Color=CLOTH[(slot*5+2)%CLOTH.size()].darkened(.15)
 	g.box("sign",bp(d,b,face-side*.22,base_y+3.52,shop_z),Vector3(.16,.72,width*.6),sign_col,b)
 	# Upper floor windows with frames, sills and shutters.
 	for f in range(1,floors):
@@ -467,7 +465,7 @@ func lamp(d:float,side:float)->void:
 		for sg in [-1.0,1.0]:
 			g.ball("bulb",base+Vector3.UP*6.6+road.crossroad(d)*side*sg*.42,.17,Color.WHITE,7,5)
 			g.rod("black",base+Vector3.UP*6.9,base+Vector3.UP*6.9+road.crossroad(d)*side*sg*.42,.03,.03,Color.WHITE,5)
-		var yb:=road.land(d,x).y
+		var yb:float=road.land(d,x).y
 		if yb<3.5:
 			g.rod("steel",base+Vector3.UP*3.0,base+Vector3.UP*3.0+Vectors(side),.02,.02,Color.WHITE,4)
 			g.ball("leaf_a",base+Vector3.UP*2.72, .26, Color(1,1,1), 6, 4, Vector3(1,1.3,1))
@@ -551,10 +549,10 @@ func rock(c:Vector3,r:Vector3,tint:Color)->void:
 		for j in seg:
 			var b0:=TAU*float(j)/seg
 			var b1:=TAU*float(j+1)/seg
-			var p00:=c+Vector3(sin(a0)*cos(b0),cos(a0),sin(a0)*sin(b0))*r*(0.78+0.4*road.terrain.get_noise_3d(c.x+p00h(a0,b0,0),c.y+.5,c.z+p00h(a0,b0,1)))
-			var p01:=c+Vector3(sin(a0)*cos(b1),cos(a0),sin(a0)*sin(b1))*r*(0.78+0.4*road.terrain.get_noise_3d(c.x+p00h(a0,b1,0),c.y+.5,c.z+p00h(a0,b1,1)))
-			var p10:=c+Vector3(sin(a1)*cos(b0),cos(a1),sin(a1)*sin(b0))*r*(0.78+0.4*road.terrain.get_noise_3d(c.x+p00h(a1,b0,0),c.y+.5,c.z+p00h(a1,b0,1)))
-			var p11:=c+Vector3(sin(a1)*cos(b1),cos(a1),sin(a1)*sin(b1))*r*(0.78+0.4*road.terrain.get_noise_3d(c.x+p00h(a1,b1,0),c.y+.5,c.z+p00h(a1,b1,1)))
+			var p00:Vector3=c+Vector3(sin(a0)*cos(b0),cos(a0),sin(a0)*sin(b0))*r*(0.78+0.4*road.terrain.get_noise_3d(c.x+p00h(a0,b0,0),c.y+.5,c.z+p00h(a0,b0,1)))
+			var p01:Vector3=c+Vector3(sin(a0)*cos(b1),cos(a0),sin(a0)*sin(b1))*r*(0.78+0.4*road.terrain.get_noise_3d(c.x+p00h(a0,b1,0),c.y+.5,c.z+p00h(a0,b1,1)))
+			var p10:Vector3=c+Vector3(sin(a1)*cos(b0),cos(a1),sin(a1)*sin(b0))*r*(0.78+0.4*road.terrain.get_noise_3d(c.x+p00h(a1,b0,0),c.y+.5,c.z+p00h(a1,b0,1)))
+			var p11:Vector3=c+Vector3(sin(a1)*cos(b1),cos(a1),sin(a1)*sin(b1))*r*(0.78+0.4*road.terrain.get_noise_3d(c.x+p00h(a1,b1,0),c.y+.5,c.z+p00h(a1,b1,1)))
 			g.quad("boulder",p00,p10,p11,p01,tint)
 
 func p00h(a:float,b:float,axis:int)->float:
@@ -593,16 +591,17 @@ func landmarks()->void:
 	# Pier with planks, posts, lamps and a small kiosk.
 	var pier_d:float=road.length*.892
 	var pb:=Basis.looking_at(road.tangent(pier_d),Vector3.UP)
+	var pv:Vector3=road.crossroad(pier_d)
 	for i in 22:
 		var p:Vector3=road.pos(pier_d,-9.2-2.6*i)
 		var py:float=-1.4+minf(i*0.14,1.25)
 		g.box("wood",Vector3(p.x,py,p.z),Vector3(2.7,.22,2.9),Color(.84,.74,.58) if i%2 else Color(.76,.66,.52),pb)
-		g.box("wood",Vector3(p.x+pb.x*1.1,py+.95,p.z+pb.z*1.1),Vector3(.9,.08,.08),Color(.6,.5,.4),pb)
+		g.box("wood",p+pv*1.1+Vector3.UP*(py+.95),Vector3(.9,.08,.08),Color(.6,.5,.4),pb)
 		for sg in [-1.0,1.0]:
-			g.rod("wood",Vector3(p.x+pb.x*sg*1.2,py-1.2,p.z+pb.z*sg*1.2),Vector3(p.x+pb.x*sg*1.2,py+1.1,p.z+pb.z*sg*1.2),.13,.11,Color(.52,.42,.32),6)
+			g.rod("wood",p+pv*sg*1.2+Vector3.UP*(py-1.2),p+pv*sg*1.2+Vector3.UP*(py+1.1),.13,.11,Color(.52,.42,.32),6)
 		if i%6==0:
-			g.rod("steel",Vector3(p.x+pb.x*1.25,py+.2,p.z+pb.z*1.25),Vector3(p.x+pb.x*1.25,py+3.3,p.z+pb.z*1.25),.06,.05,Color.WHITE,5)
-			g.ball("bulb",Vector3(p.x+pb.x*1.25,py+3.42,p.z+pb.z*1.25),.17,Color.WHITE,7,5)
+			g.rod("steel",p+pv*1.25+Vector3.UP*(py+.2),p+pv*1.25+Vector3.UP*(py+3.3),.06,.05,Color.WHITE,5)
+			g.ball("bulb",p+pv*1.25+Vector3.UP*(py+3.42),.17,Color.WHITE,7,5)
 	# Ferris wheel on the beach near the promenade.
 	ferris_wheel(Vector3(-33.0,0.0,-62.0))
 	# Clock tower rising over the bazaar.
@@ -705,6 +704,6 @@ func ridge(i:int,j:int,layer:int)->Vector3:
 	var x:=i*11.0-940.0
 	var z:float=-430-j*10-layer*210
 	var t:=float(j)/(16.0 if layer==0 else 15.0)
-	var peaks:=118.0+96.0*layer+46.0*sin(x*.013+layer)+22.0*sin(x*.031+1.7)+64.0*road.terrain.get_noise_2d(x*.29,z*.29)
+	var peaks:float=118.0+96.0*layer+46.0*sin(x*.013+layer)+22.0*sin(x*.031+1.7)+64.0*road.terrain.get_noise_2d(x*.29,z*.29)
 	var h:float=(peaks)*pow(t,1.12)-16.0
 	return Vector3(x,h,z)
