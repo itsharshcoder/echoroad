@@ -1,25 +1,33 @@
 extends Node3D
 const Road=preload("res://world/road.gd")
 const Car=preload("res://vehicle/car.gd")
-var road:=Road.new()
-var driver:Car
-var camera:=Camera3D.new()
-var env:=Environment.new()
-var sun:=DirectionalLight3D.new()
-var review:=OS.get_cmdline_user_args().has("--review")
-
 const Handling=preload("res://vehicle/handling.gd")
 const Profile=preload("res://core/profile.gd")
 const Job=preload("res://missions/run.gd")
 const Cluster=preload("res://ui/cluster.gd")
 const Traffic=preload("res://world/fleet.gd")
 const MotorSound=preload("res://audio/motor.gd")
+const VoiceLines=preload("res://audio/voice.gd")
+const SfxBank=preload("res://audio/sfx.gd")
+const AmbienceBed=preload("res://audio/ambience.gd")
+const HDR:="res://assets/kloofendal_48d_partly_cloudy_puresky_2k.hdr"
+
+var road:=Road.new()
+var driver:Car
+var camera:=Camera3D.new()
+var env:=Environment.new()
+var sun:=DirectionalLight3D.new()
+var world_env:=WorldEnvironment
+var review:=OS.get_cmdline_user_args().has("--review")
 var profile:=Profile.new()
 var run:=Job.new()
 var motor:=Handling.new()
 var hud:=Cluster.new()
 var fleet:=Traffic.new()
 var motor_audio:=MotorSound.new()
+var voice:=VoiceLines.new()
+var sfx:=SfxBank.new()
+var ambience:=AmbienceBed.new()
 var mode:="drive"
 var last_menu:="pause"
 var specs:Dictionary={}
@@ -35,6 +43,8 @@ var result_note:String
 var notice_time:float
 var world_time:float
 var rain:float
+var night:float
+var golden:float
 var debug:bool
 var chasing:float
 var garage_angle:float
@@ -52,6 +62,32 @@ var turn_count:int
 var road_marks:Array[MeshInstance3D]=[]
 var skid_index:int
 var rng:=RandomNumberGenerator.new()
+var flash:float=0.0
+var dirt:=0.08
+var drift_announced:bool=false
+var nitro_low:bool=false
+var rain_warned:bool=false
+var tide_warned:bool=false
+var radio_greeted:bool=false
+var ripple_clock:float=0.0
+var ripple_timer:float=0.0
+var ripples:Array=[]
+var ripple_next:int=0
+
+# Post-process
+var post_layer:=CanvasLayer.new()
+var post_rect:=ColorRect.new()
+var post_mat:=ShaderMaterial.new()
+# Planar reflection for the hero car paint
+var refl_viewport:=SubViewport.new()
+var refl_cam:=Camera3D.new()
+var refl_on:=true
+# Tyre smoke / spray
+var smoke_l:CPUParticles3D
+var smoke_r:CPUParticles3D
+var smoke_mat_l:ShaderMaterial
+var smoke_mat_r:ShaderMaterial
+var sea_pulse:float=0.0
 
 func _ready()->void:
 	TranslationServer.set_locale("en")
@@ -66,21 +102,100 @@ func _ready()->void:
 	camera.current=true
 	camera.near=.08
 	camera.far=1750
-	camera.fov=58
+	camera.fov=60
 	load_car()
 	add_child(fleet)
 	fleet.build(self)
+	setup_post()
+	setup_reflection()
+	setup_smoke()
 	var layer:=CanvasLayer.new()
+	layer.layer=5
 	add_child(layer)
 	layer.add_child(hud)
 	hud.game=self
-	add_child(motor_audio)
-	if review:motor_audio.volume_db=-80
+	voice.spoke.connect(_on_voice)
+	for node in [motor_audio,voice,sfx,ambience]:
+		add_child(node)
+	if review:
+		motor_audio.volume_db=-80
+		ambience.live=false
 	apply_quality()
 	make_marks()
+	for i in 8:ripples.append(Vector4(0,0,0,0))
+	road.water.set_shader_parameter("ripples",ripples)
 	start(-1)
 	if profile.data.first and not review:notify("TAP",6)
 	if review and DisplayServer.get_name()!="headless":shots.call_deferred()
+
+func _on_voice(who:String,line:String)->void:
+	hud.say(who,line,4.8)
+
+func setup_post()->void:
+	post_layer.layer=2
+	add_child(post_layer)
+	post_mat.shader=load("res://world/rays.gdshader")
+	post_rect.material=post_mat
+	post_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	post_layer.add_child(post_rect)
+	post_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func setup_reflection()->void:
+	refl_viewport.size=Vector2i(320,180)
+	refl_viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	refl_viewport.msaa_3d=Viewport.MSAA_DISABLED
+	refl_viewport.disable_3d=false
+	refl_viewport.positional_shadow_atlas_size=0
+	add_child(refl_viewport)
+	refl_cam.cull_mask=1
+	refl_cam.near=.1
+	refl_cam.far=900
+	refl_cam.current=true
+	refl_viewport.add_child(refl_cam)
+
+func setup_smoke()->void:
+	var quad:=QuadMesh.new()
+	quad.size=Vector2(1,1)
+	smoke_mat_l=ShaderMaterial.new()
+	smoke_mat_l.shader=load("res://world/smoke.gdshader")
+	smoke_mat_l.set_shader_parameter("tint",Color(.9,.9,.93,.6))
+	smoke_mat_l.set_shader_parameter("density",1.0)
+	quad.material=smoke_mat_l
+	smoke_l=make_smoke(quad)
+	# The second emitter uses its own material so weather can tint it independently.
+	var quad2:=QuadMesh.new()
+	quad2.size=Vector2(1,1)
+	smoke_mat_r=ShaderMaterial.new()
+	smoke_mat_r.shader=load("res://world/smoke.gdshader")
+	smoke_mat_r.set_shader_parameter("tint",Color(.9,.9,.93,.6))
+	quad2.material=smoke_mat_r
+	smoke_r=make_smoke(quad2)
+
+func make_smoke(quad:QuadMesh)->CPUParticles3D:
+	var p:=CPUParticles3D.new()
+	p.mesh=quad
+	p.amount=26
+	p.lifetime=1.15
+	p.preprocess=.8
+	p.local_coords=false
+	p.emitting=false
+	p.emission_shape=CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius=.3
+	p.direction=Vector3(0,1,0)
+	p.spread=52.0
+	p.gravity=Vector3(0,.7,0)
+	p.initial_velocity_min=.5
+	p.initial_velocity_max=2.6
+	p.scale_amount_min=.8
+	p.scale_amount_max=2.3
+	p.damping_min=.9
+	p.damping_max=1.8
+	p.angle_min=0.0
+	p.angle_max=360.0
+	p.color=Color(1,1,1,1)
+	p.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	return p
 
 func load_car()->void:
 	if is_instance_valid(driver):driver.queue_free()
@@ -88,19 +203,25 @@ func load_car()->void:
 	add_child(driver)
 	var spec:Dictionary=specs[profile.data.car]
 	driver.build(spec,profile.data.paint if profile.data.paint!="" else spec.color)
+	for node in driver.find_children("*","MeshInstance3D",true,false):
+		node.layers=2
 	motor.setup(road,driver,spec)
 	driver.animate(0,0,false,0)
 
 func make_marks()->void:
 	var mat:=StandardMaterial3D.new()
-	mat.albedo_color=Color("181920")
+	mat.albedo_color=Color("15161c")
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color.a=.82
 	var mesh:=BoxMesh.new()
-	mesh.size=Vector3(.208,.015,1.32)
+	mesh.size=Vector3(.215,.014,1.36)
 	mesh.material=mat
 	for i in 90:
 		var mark:=MeshInstance3D.new()
 		mark.mesh=mesh
 		mark.visible=false
+		mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mark)
 		road_marks.append(mark)
 
@@ -108,10 +229,23 @@ func apply_quality()->void:
 	quality=int(profile.data.quality)
 	if quality<0:quality=0 if OS.has_feature("android") and OS.get_processor_count()<8 else 1
 	if review:quality=2
-	get_viewport().scaling_3d_scale=[.7,.86,1.0][quality]
+	get_viewport().scaling_3d_scale=[.68,.86,1.0][quality]
 	get_viewport().msaa_3d=Viewport.MSAA_2X if quality==2 else Viewport.MSAA_DISABLED
 	sun.shadow_enabled=quality>0
-	sun.directional_shadow_max_distance=54 if quality==1 else 108
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if quality==2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance=118.0 if quality==2 else 60.0
+	if env:
+		env.ssao_enabled=quality==2
+		env.glow_enabled=quality>=1
+	if post_rect:
+		post_rect.visible=quality>=1
+	refl_on=quality>=1
+	refl_viewport.size=Vector2i(320,180) if quality==2 else Vector2i(192,108)
+	refl_viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if refl_on else SubViewport.UPDATE_DISABLED
+	for m in road.g.weather_mats:
+		m.set_shader_parameter("pom_steps",[4.0,6.0,9.0][quality])
+	if smoke_l:smoke_l.amount=[12,18,26][quality]
+	if smoke_r:smoke_r.amount=[12,18,26][quality]
 	Engine.max_fps=30 if quality==0 else 60
 
 func notify(key:String,sec:float=2.4)->void:
@@ -122,7 +256,7 @@ func change(to:String)->void:
 	mode=to
 	hud.pointers.clear()
 	hud.queue_redraw()
-	motor_audio.stream_paused=mode!="drive"
+	if is_instance_valid(motor_audio):motor_audio.stream_paused=mode!="drive"
 
 func start(idx:int,second:bool=false)->void:
 	run.begin(idx,profile.data,second)
@@ -136,41 +270,64 @@ func start(idx:int,second:bool=false)->void:
 	race_started=false;turn_count=0
 	fleet.reset(start_d)
 	for mark in road_marks:mark.visible=false
+	flash=0.0;drift_announced=false;nitro_low=false;ripple_timer=0.0
 	change("drive")
 	weather()
 	fleet.traffic(motor,0,run,start_d,benchmark)
 	if second:notify("ROLE",4)
 	follow(1,true)
+	if not review:
+		voice.stop_all()
+		if idx>=0 and idx<5:voice.say("intro_"+str(run.job.id))
+		elif not radio_greeted:radio_greeted=true;voice.say("radio_hello")
+	elif idx>=0 and idx<5:
+		voice.say("intro_"+str(run.job.id),true)
 
 func weather()->void:
-	var phase:=fposmod(world_time,720)
+	var phase:=fposmod(world_time,720.0)
 	if run.index>=0:phase=run.job.weather*180.0+20
 	if benchmark:phase=30
-	var golden:=smoothstep(130,205,phase)*(1.0-smoothstep(315,370,phase))
-	var night:=smoothstep(490,565,phase)*(1.0-smoothstep(670,720,phase))
+	golden=smoothstep(130,205,phase)*(1.0-smoothstep(315,370,phase))
+	night=smoothstep(490,565,phase)*(1.0-smoothstep(670,720,phase))
 	rain=smoothstep(345,394,phase)*(1.0-smoothstep(484,542,phase))
 	motor.wet=rain
 	road.flooding=(phase>=360 and phase<540) if run.index<0 else (run.index==2 and run.rescued)
-	road.sea.position.y=0.45 if road.flooding else -1.6
+	road.sea_level(0.45 if road.flooding else -1.6)
 	warning=""
-	if phase>=300 and phase<360 and run.index<0:warning=tr("TIDE_WARN")
+	if phase>=300 and phase<360 and run.index<0:
+		warning=tr("TIDE_WARN")
+		if not tide_warned and not review:tide_warned=true;voice.say("tide_warn")
+	elif phase<280:tide_warned=false
+	if phase>=283 and phase<343 and run.index<0:
+		if not rain_warned and not review:rain_warned=true;voice.say("rain_warn")
+	elif phase<270:rain_warned=false
+	if phase>=283 and phase<343 and run.index<0 and warning=="":warning=tr("RAIN")
 	if road.flooding and motor.along/road.length>.814 and motor.along/road.length<.925:warning=tr("WATER")
 	for barricade in road.closed:barricade.visible=road.flooding
 	road.gate=profile.data.care<30 and run.index!=4 and not benchmark
 	road.shop=profile.data.help>=3 or run.index==4 or benchmark
 	road.market_gate.visible=not road.shop
 	road.obstacles.visible=road.gate
-	sun.light_color=Color("ffe9ca").lerp(Color("ff9953"),golden).lerp(Color("93bcfe"),night)
-	sun.light_energy=.94-.66*rain-.78*night
-	sun.rotation_degrees=Vector3(-34+golden*21,-67+126*golden,0)
-	env.background_energy_multiplier=1.38-1.1*rain-1.35*night
-	for mat in driver.coatings:mat.set_shader_parameter("daylight",1.0-.87*night-.64*rain)
-	env.ambient_light_energy=.29-.20*night-.06*rain
-	env.fog_density=.00054+rain*.0032+night*.0009
-	env.fog_light_color=Color("7596b5").lerp(Color("e89463"),golden).lerp(Color("142637"),night)
-	road.route_road.roughness=.78-rain*.56
-	road.water.set_shader_parameter("brightness",1.0-night*.84-rain*.43)
-	driver.light.visible=night+rain>.29
+	sun.light_color=Color("fff0db").lerp(Color("ff9646"),golden).lerp(Color("8fb2ff"),night)
+	sun.light_energy=1.3-.72*rain-.88*night
+	sun.rotation_degrees=Vector3(-47+golden*23,-67+126*golden+night*14,0)
+	env.background_energy_multiplier=1.15-0.72*rain-1.0*night
+	env.ambient_light_energy=.56-.34*night-.15*rain
+	env.fog_density=.00055+rain*.0031+night*.0011
+	env.fog_light_color=Color("93b6d2").lerp(Color("f09c60"),golden).lerp(Color("0c1929"),night)
+	env.glow_intensity=.4+night*.45
+	env.adjustment_saturation=1.05+golden*.08-rain*.06
+	env.adjustment_contrast=1.04+golden*.03
+	road.set_weather(rain,night,golden)
+	var sun_dir:=sun.global_transform.basis.z.normalized()
+	road.water.set_shader_parameter("sun_dir",sun_dir)
+	if is_instance_valid(driver):
+		for mat in driver.coatings:
+			mat.set_shader_parameter("daylight",1.0-.8*night-.5*rain)
+			mat.set_shader_parameter("dirt",dirt)
+			mat.set_shader_parameter("wetness",rain)
+			mat.set_shader_parameter("sun_dir",sun_dir)
+		driver.light.visible=night+rain>.29
 
 func _input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -179,6 +336,7 @@ func _input(event:InputEvent)->void:
 			KEY_R:command("reset")
 			KEY_C:command("camera")
 			KEY_M:command("map")
+			KEY_H:command("horn")
 			KEY_ENTER:
 				if mode=="result":command("restart")
 				elif mode=="brief":command("launch")
@@ -192,7 +350,10 @@ func _notification(what:int)->void:
 
 func command(k:String)->void:
 	if mode=="result" and k=="reset":return
-	if k=="layout":change("layout");return
+	if k=="horn":
+		if mode=="drive":sfx.play("horn",-3.0)
+		return
+	if k=="layout":sfx.play("click",-6.0);change("layout");return
 	if k=="defaults":profile.data.layout={};hud.queue_redraw();return
 	if mode=="layout" and k=="back":
 		if not review:profile.save()
@@ -203,8 +364,9 @@ func command(k:String)->void:
 		fleet.visible=true
 		driver.rotation=Vector3(0,motor.heading,0)
 	match k:
-		"pause":change("pause");return
+		"pause":sfx.play("click",-8.0);change("pause");return
 		"back":
+			sfx.play("click",-8.0)
 			if mode=="result" or mode=="report":command("coast")
 			elif mode=="pause" or mode=="home":command("resume")
 			elif mode=="brief":change("map")
@@ -216,6 +378,7 @@ func command(k:String)->void:
 		"home":change("home");return
 		"jobs":change("map");last_menu="drive";return
 		"garage","credits","settings","map":
+			sfx.play("click",-8.0)
 			last_menu="home" if mode=="home" else "pause"
 			change(k);return
 		"launch":
@@ -271,6 +434,9 @@ func command(k:String)->void:
 				data.paint=colors[k.right(1).to_int()]
 				driver.repaint(data.paint)
 			elif data.has(k):data[k]=not data[k]
+			if k=="audio":
+				voice.enabled=data.audio
+				ambience.live=data.audio
 	if not review:profile.save()
 	hud.queue_redraw()
 
@@ -282,7 +448,7 @@ func replace_car()->void:
 	if run.index>=0:
 		start(run.index)
 		change("garage")
-	driver.light.visible=rain>.3
+	driver.light.visible=rain>.3 or night>.3
 
 func preference(k:String)->String:
 	var n:int=int(profile.data.get(k,0))
@@ -319,6 +485,9 @@ func status_text()->String:
 	if run.delta!=0:s+="    %+.2f s"%run.delta
 	return s
 
+func hud_visible()->bool:
+	return mode=="drive"
+
 func _physics_process(dt:float)->void:
 	if mode!="drive" or review:return
 	step_game(dt)
@@ -346,7 +515,10 @@ func step_game(dt:float)->void:
 	fleet.traffic(motor,dt,run,start_d,benchmark)
 	frames_since_reset+=1
 	world_time+=dt
+	ripple_clock+=dt
 	notice_time-=dt
+	flash=maxf(0.0,flash-dt*2.4)
+	dirt=clampf(dirt+ (0.012 if motor.sand else 0.0)*dt*(1.0+absf(motor.speed)*.04),0.06,0.95)
 	if frames_since_reset%12==0:weather()
 	if benchmark:return
 	if frames_since_reset%6==0:
@@ -358,14 +530,27 @@ func step_game(dt:float)->void:
 			skid_index=(skid_index+1)%road_marks.size()
 			mark.visible=true;mark.basis=road.orient(motor.along)
 			mark.position=road.pos(motor.along-1.27,motor.offset+x,.042)
+	fx_update(dt)
 	if motor.hits!=previous_hits:
-		motor_audio.hit=1
+		motor_audio.hit=1.0
 		previous_hits=motor.hits
+		flash=.65
+		sfx.play("crash",-2.0,rng.randf_range(.92,1.08))
 		if profile.data.vibrate and OS.has_feature("android"):Input.vibrate_handheld(43)
 		memory(-7,0,0,0)
+		voice.say("crash")
 	if motor.jumps!=prev_jumps:
 		prev_jumps=motor.jumps
+		sfx.play("nitro",-6.0,1.3)
 		memory(0,7,1,0)
+	if motor.drift and not drift_announced and motor.drift_time>.35:
+		drift_announced=true
+		hud.popup("DRIFT +25")
+		profile.data.style=clampi(int(profile.data.style)+2,0,100)
+		voice.say("drift_good")
+	elif not motor.drift:drift_announced=false
+	if motor.nitro<.2:nitro_low=true
+	elif nitro_low and motor.nitro>.95:nitro_low=false;voice.say("nitro")
 	if run.index<0 and motor.submerged:
 		motor.place(motor.along,road.bypass(motor.along))
 		notify("RESET")
@@ -377,46 +562,150 @@ func step_game(dt:float)->void:
 			if absf(road.delta(motor.along,road.length*[.213,.645][i]))<9 and absf(motor.offset)>13:
 				profile.data.secrets=int(profile.data.secrets)|(1<<i)
 				profile.data.coins+=100;notify("HIDDEN")
-				if not review:profile.save()
+				voice.say("hidden")
+		if not review:profile.save()
 	var event:=run.tick(dt,motor,profile.data)
 	if event=="GATE":
 		rewind.clear()
+		sfx.play("chime",-4.0)
+		voice.say("checkpoint")
 		notify("DRIFT_HELP" if run.index==0 and run.stage==1 else ("NITRO_HELP" if run.index==0 else "GATE"))
-	if event=="ROLE":start(3,true)
+	if event=="ROLE":
+		sfx.play("chime",-4.0)
+		voice.say("echo_ready",true)
+		start(3,true)
 	if event=="WIN" or event=="FAIL":
-		if run.solved:memory(6,int(motor.drift_time),0,1 if run.index in [0,1,2] else 0)
-		result_note=tr("PRIZE")+"   "+str(mini(int(profile.data.help),3))+"/3    ·    "+tr("COINS")+"   "+str(int(profile.data.coins))
+		if run.solved:
+			sfx.play("chime",-2.0,1.2)
+			voice.say("win",true)
+			if run.solved:voice.say("new_best")
+			memory(6,int(motor.drift_time),0,1 if run.index in [0,1,2] else 0)
+		else:
+			var fk:="fail_spill"
+			if run.reason=="COLD":fk="fail_cold"
+			elif run.reason=="FLOODED":fk="fail_flood"
+			elif run.reason=="CAUGHT":fk="fail_caught"
+			voice.say(fk,true)
+		result_note=tr("PRIZE")+"   "+str(mini(int(profile.data.help),3))+" / 3    ·    "+tr("COINS")+"   "+str(int(profile.data.coins))
 		finished=true
 		if not review:profile.save()
 		change("result")
 
+func fx_update(dt:float)->void:
+	# Tyre smoke, wet spray and sand dust from the rear wheels.
+	var sp:=absf(motor.speed)
+	var drifting:=motor.drift and sp>8.0
+	var dusty:=motor.sand and sp>6.0
+	var spraying:=motor.wet>0.25 and sp>13.0 and (drifting or motor.boosting or sp>22.0)
+	var flooded:=road.flooding and motor.along/road.length>.86 and motor.along/road.length<.93 and sp>6.0
+	var on:=drifting or dusty or spraying or flooded
+	var half_axle:=float(motor.spec.wheelbase)*.5+.06
+	if smoke_l and smoke_r:
+		var rear:=driver.basis
+		smoke_l.global_position=driver.position+rear*Vector3(-.84,.12,half_axle)
+		smoke_r.global_position=driver.position+rear*Vector3(.84,.12,half_axle)
+		smoke_l.emitting=on;smoke_r.emitting=on
+		var col:=Color(.9,.9,.93,.6)
+		if flooded or (spraying and not drifting):col=Color(.82,.9,.96,.5)
+		elif dusty:col=Color(.85,.76,.6,.55)
+		if spraying or flooded:col.a+=.12
+		smoke_mat_l.set_shader_parameter("tint",col)
+		smoke_mat_r.set_shader_parameter("tint",col)
+		var speedpush:=2.5+clampf(sp*.045,0,1.8)
+		smoke_l.initial_velocity_max=speedpush;smoke_r.initial_velocity_max=speedpush
+	# Water ripple pulses from the car and crashing traffic.
+	if (motor.wet>0.25 or road.flooding) and sp>9.0:
+		ripple_timer-=dt
+		if ripple_timer<=0.0:
+			ripple_timer=.16
+			add_ripple(driver.position,.6 if not road.flooding else .95)
+	if motor.hits!=previous_hits and road.flooding:add_ripple(driver.position,1.0)
+
+func add_ripple(p:Vector3,strength:float)->void:
+	if ripples.size()<8:return
+	ripples[ripple_next]=Vector4(p.x,p.z,ripple_clock,strength)
+	ripple_next=(ripple_next+1)%8
+	road.water.set_shader_parameter("ripples",ripples)
+	road.water.set_shader_parameter("clock",ripple_clock)
+
 func memory(c:int,s:int,j:int,h:int)->void:
 	var note:=profile.remember(c,s,j,h)
-	if note!="":notify(note)
-	if note=="RAMP_OK":road.ramp=true;road.update_ramp()
+	if note!="":
+		notify(note)
+		if note=="RAMP_OK":road.ramp=true;road.update_ramp();voice.say("ramp_ok")
+		elif note=="SHOP_OK":voice.say("shop_ok")
+		elif note=="BLOCK":voice.say("block")
 	if not review:profile.save()
 
 func follow(dt:float,snap:bool=false)->void:
 	var cam:int=profile.data.camera
 	driver.visible=cam!=1
-	chasing=lerp_angle(chasing,motor.heading,1.0 if snap else 1.0-exp(-dt*7))
+	chasing=lerp_angle(chasing,motor.heading,1.0 if snap else 1.0-exp(-dt*6.5))
 	var rear:=Basis(Vector3.UP,chasing).z
 	var p:=driver.position
-	var fov:=58+absf(motor.speed)*.24+(6 if motor.boosting else 0)
-	camera.fov=lerpf(camera.fov,minf(80,fov),minf(1,dt*6))
+	var sp:=absf(motor.speed)
+	var target_fov:=60.0+clampf(sp/maxf(1.0,motor.speed_limit),0.0,1.0)*20.0+(6.0 if motor.boosting else 0.0)
+	camera.fov=lerpf(camera.fov,minf(82.0,target_fov),minf(1.0,dt*5.0))
 	if cam==0:
-		var target:=p+rear*6.42+Vector3.UP*(2.25+motor.pitch*-.9)
+		var dist:=6.35+clampf(sp*.03,0.0,1.4)
+		var target:=p+rear*dist+Vector3.UP*(2.22+motor.pitch*-1.0+motor.compression*.4)
 		camera.position=target
-		var look:Vector3=p-rear*2.5+Vector3.UP*(.96+motor.pitch*5)+road.tangent(motor.along+12)*.3
-		if profile.data.shake:look+=Vector3(rng.randf_range(-.22,.22),rng.randf_range(-.16,.16),0)*motor.shake
+		var look:Vector3=p-rear*2.8+Vector3.UP*(.98+motor.pitch*5.2)+road.tangent(motor.along+12)*.4
+		var sh:float=motor.shake+(0.3 if motor.boosting else 0.0)*(sp/55.0)
+		if profile.data.shake:look+=Vector3(rng.randf_range(-.2,.2),rng.randf_range(-.15,.15),0)*sh*.55
 		camera.look_at(look)
 	elif cam==1:
-		camera.position=p-rear*.62+Vector3.UP*1.18
+		camera.position=p-rear*.62+Vector3.UP*(1.18+motor.compression)
 		camera.look_at(camera.position-rear*10+Vector3.UP*(motor.pitch*9-.78))
 	else:
 		camera.position=p+Vector3.UP*21+rear*6.5
 		camera.look_at(p-rear*6)
 	if snap:camera.reset_physics_interpolation()
+
+func update_post()->void:
+	if not post_mat:return
+	var inv:=camera.global_transform.affine_inverse()
+	var sun_dir:=sun.global_transform.basis.z.normalized()
+	var sd:=inv.basis*sun_dir
+	var rect:=get_viewport().get_visible_rect().size
+	var aspect:=rect.x/maxf(1.0,rect.y)
+	var t:=tan(deg_to_rad(camera.fov)*.5)
+	if sd.z<-0.05:
+		var dx:=sd.x/(-sd.z)/(t*aspect)
+		var dy:=sd.y/(-sd.z)/t
+		post_mat.set_shader_parameter("sun_uv",Vector2(.5+dx*.5,.5-dy*.5))
+		var visible_amount:=clampf((sd.y+.08)*5.0,.0,1.0)
+		post_mat.set_shader_parameter("sun_amount",visible_amount*(1.0-.72*rain)*(1.0-night*.8))
+		post_mat.set_shader_parameter("haze",(0.35+golden*.65)*(1.0-rain)*clampf(1.0-absf(sd.y)*1.6,0.0,1.0)*(1.0 if mode=="drive" else 0.0))
+	else:
+		post_mat.set_shader_parameter("sun_amount",0.0)
+		post_mat.set_shader_parameter("haze",0.0)
+	post_mat.set_shader_parameter("rays",.52)
+	post_mat.set_shader_parameter("speed_blur",clampf((absf(motor.speed)-17.0)/36.0,0.0,0.85)*(1.0 if mode=="drive" else 0.0))
+	post_mat.set_shader_parameter("dof",.8 if mode=="garage" or mode=="photo" else 0.0)
+	post_mat.set_shader_parameter("night",night)
+	post_mat.set_shader_parameter("warmth",golden)
+	post_mat.set_shader_parameter("flash",flash)
+	post_mat.set_shader_parameter("vignette",.3)
+
+func update_reflection()->void:
+	if not refl_on or not is_instance_valid(driver):return
+	var xf:=camera.global_transform
+	var fwd:=-xf.basis.z
+	var up:=xf.basis.y
+	var f2:=Vector3(fwd.x,-fwd.y,fwd.z)
+	var u2:=Vector3(up.x,-up.y,up.z)
+	var z2:=-f2
+	var x2:=u2.cross(z2).normalized()
+	var y2:=z2.cross(x2).normalized()
+	refl_cam.global_transform=Transform3D(Basis(x2,y2,z2),Vector3(xf.origin.x,-xf.origin.y,xf.origin.z))
+	refl_cam.fov=camera.fov*1.06
+	var rp:=refl_cam.get_camera_projection()*refl_cam.global_transform.affine_inverse()
+	var tex:=refl_viewport.get_texture()
+	for m in driver.coatings:
+		m.set_shader_parameter("use_planar",true)
+		m.set_shader_parameter("reflection_tex",tex)
+		m.set_shader_parameter("reflection_matrix",rp)
 
 func _process(dt:float)->void:
 	if review:return
@@ -425,14 +714,27 @@ func _process(dt:float)->void:
 		follow(dt)
 		if benchmark:timings.append(dt)
 		if profile.data.audio:
-			motor_audio.volume_db=-5
-			motor_audio.update(motor.engine_rpm,motor.spec.pitch,motor.throttle,motor.drift,rain,motor.sand,fleet.pass_by)
-		else:motor_audio.volume_db=-80
+			motor_audio.volume_db=-6.0
+			motor_audio.update(motor.engine_rpm,motor.spec.pitch,motor.throttle,motor.drift,rain,motor.sand,fleet.pass_by,motor.nitro_flame,motor.squeal,clampf(absf(motor.speed)/55.0,0.0,1.0))
+			ambience.update(rain,absf(motor.speed),motor.squeal,night,(1.0 if road.frac(motor.along)<.35 or road.frac(motor.along)>.70 else 0.0),1.0 if not road.is_town(motor.along) else .55,true)
+		else:
+			motor_audio.volume_db=-80
+			ambience.update(rain,0,0,night,0,0,false)
 	elif mode=="garage" or mode=="home":
 		garage_angle+=dt*.34
 		driver.visible=true;fleet.visible=false
 		camera.position=driver.position+Vector3(sin(garage_angle)*5.65,1.72,cos(garage_angle)*5.65)
 		camera.look_at(driver.position+Vector3.UP*.61)
+		camera.fov=52
+		motor_audio.volume_db=-80
+		ambience.update(rain,0,0,night,0,0.8,profile.data.audio)
+	if road.ferris:road.ferris.rotation.x+=dt*.16
+	for t in road.turbines:t.rotation.z+=dt*.9
+	road.follow_sea(camera.position)
+	sea_pulse+=dt
+	update_post()
+	update_reflection()
+	if is_instance_valid(motor_audio):motor_audio.stream_paused=mode!="drive"
 	hud.queue_redraw()
 
 func finish_benchmark()->void:
@@ -444,39 +746,78 @@ func finish_benchmark()->void:
 	var low:=0.0
 	var n:=maxi(1,ceili(.01*timings.size()))
 	for i in n:low+=timings[-1-i]
-	report=[OS.get_model_name(),"%.1f FPS  ·  1%% low %.1f FPS"%[timings.size()/total,n/low],"%.1f MB  ·  Engine"%[OS.get_static_memory_usage()/1048576.0]]
+	report=[OS.get_model_name(),"%.1f FPS  ·  1%% low %.1f FPS"%[timings.size()/total,n/low],"%.1f MB  ·  %d calls  ·  %d k tris"%[OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)/1000.0)]]
 	change("report")
 
 func lighting()->void:
 	var w:=WorldEnvironment.new()
+	world_env=w
 	add_child(w)
 	w.environment=env
 	var sky:=Sky.new()
 	var pano:=PanoramaSkyMaterial.new()
-	pano.panorama=load("res://assets/kloofendal_48d_partly_cloudy_puresky_2k.hdr")
+	pano.panorama=load(HDR)
 	sky.sky_material=pano
+	sky.radiance_size=Sky.RADIANCE_SIZE_128
 	env.sky=sky
 	env.background_mode=Environment.BG_SKY
-	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure=.97
+	env.tonemap_mode=Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure=1.02
+	env.tonemap_white=6.0
+	env.glow_enabled=true
+	env.glow_intensity=.45
+	env.glow_bloom=.08
+	env.glow_hdr_threshold=1.05
+	env.glow_strength=1.0
+	env.ssao_enabled=true
+	env.ssao_radius=1.7
+	env.ssao_intensity=1.5
+	env.ssao_power=1.6
+	env.adjustment_enabled=true
+	env.adjustment_brightness=1.0
+	env.adjustment_contrast=1.05
+	env.adjustment_saturation=1.08
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy=.41
+	env.ambient_light_energy=.56
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled=true
-	env.fog_light_color=Color("b3d2e4")
+	env.fog_light_color=Color("a9c6dd")
 	env.fog_density=.0006
-	env.fog_sky_affect=.03
+	env.fog_sky_affect=.08
+	env.fog_aerial_perspective=.45
+	env.fog_sun_scatter=.32
+	env.fog_height=12.0
+	env.fog_height_density=.018
 	add_child(sun)
-	sun.rotation_degrees=Vector3(-34,69,0)
-	sun.light_color=Color("ffe0bc")
-	sun.light_energy=1.17
+	sun.rotation_degrees=Vector3(-47,69,0)
+	sun.light_color=Color("fff0db")
+	sun.light_energy=1.3
 	sun.shadow_enabled=true
-	sun.directional_shadow_max_distance=105
-	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance=118.0
+	sun.directional_shadow_split_1=.09
+	sun.directional_shadow_split_2=.24
+	sun.directional_shadow_split_3=.52
+	sun.directional_shadow_blend_splits=true
+	sun.directional_shadow_fade_start=.85
+	sun.shadow_bias=.05
+	sun.shadow_normal_bias=1.5
+	sun.shadow_blur=1.4
+	sun.light_angular_distance=.7
+
+func release_audio()->void:
+	if is_instance_valid(motor_audio) and motor_audio.stream:motor_audio.release()
+	if is_instance_valid(voice):voice.release()
+	if is_instance_valid(sfx):sfx.release()
+	if is_instance_valid(ambience):ambience.release()
+
+func _exit_tree()->void:
+	release_audio()
 
 func shots()->void:
 	profile.data.auto=true
 	motor_audio.update(.45,1,.75,true,0)
+	world_time=120
 	start(0)
 	for i in 161:step_game(1.0/60)
 	await take("coast")
@@ -485,15 +826,56 @@ func shots()->void:
 	start(1)
 	for i in 185:step_game(1.0/60)
 	await take("market")
+	world_time=100
 	start(3)
 	for i in 127:step_game(1.0/60)
 	await take("rain")
+	world_time=205
+	start(-1)
+	motor.place(road.length*.16)
+	fleet.reset(motor.along)
+	for i in 70:step_game(1.0/60)
+	await take("beach")
+	world_time=610
+	start(-1)
+	motor.place(road.length*.52)
+	fleet.reset(motor.along)
+	for i in 70:step_game(1.0/60)
+	await take("night")
+	world_time=140
+	start(-1)
+	motor.place(road.length*.018)
+	change("photo")
+	fleet.visible=false
+	dirt=.06
+	driver.repaint(colors[0])
+	camera.position=driver.position+driver.basis*Vector3(3.85,1.2,-4.35)
+	camera.look_at(driver.position+Vector3.UP*.56)
+	camera.fov=40
+	await take("hero")
+	camera.position=driver.position+driver.basis*Vector3(-3.6,1.3,4.5)
+	camera.look_at(driver.position+Vector3.UP*.58)
+	camera.fov=42
+	await take("rear")
+	world_time=140
+	start(-1)
+	motor.place(road.length*.36)
+	motor.velocity=-driver.basis.z*24
+	change("drive")
+	hud.pointers[0]="gas"
+	hud.pointers[1]="left"
+	hud.pointers[2]="drift"
+	for i in 30:step_game(1.0/60)
+	await take("drift")
+	hud.pointers.clear()
+	world_time=140
 	start(-1)
 	motor.place(road.length*.018)
 	change("garage")
 	fleet.visible=false
 	camera.position=driver.position+driver.basis*Vector3(4.12,1.59,4.27)
 	camera.look_at(driver.position+Vector3.UP*.62)
+	camera.fov=52
 	await take("garage")
 	change("map")
 	await take("map")
@@ -501,12 +883,15 @@ func shots()->void:
 	await take("settings")
 	command("layout")
 	await take("controls")
-	motor_audio.release()
+	release_audio()
 	for i in 4:await get_tree().process_frame
 	get_tree().quit()
 
 func take(id:String)->void:
 	if mode=="drive":follow(1,true)
+	weather()
+	update_post()
+	update_reflection()
 	hud.queue_redraw()
 	for j in 5:await RenderingServer.frame_post_draw
 	var im:=get_viewport().get_texture().get_image()

@@ -1,0 +1,192 @@
+{
+ "asphalt_02": {
+  "name": "Asphalt 02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "url": "https://polyhaven.com/a/asphalt_02",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao",
+   "disp"
+  ]
+ },
+ "cobblestone_floor_08": {
+  "name": "Cobblestone Floor 08",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "url": "https://polyhaven.com/a/cobblestone_floor_08",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao",
+   "disp"
+  ]
+ },
+ "brick_wall_001": {
+  "name": "Brick Wall 001",
+  "authors": [
+   "Rob Tuytel",
+   "Dimitrios Savva"
+  ],
+  "url": "https://polyhaven.com/a/brick_wall_001",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao",
+   "disp"
+  ]
+ },
+ "clay_plaster": {
+  "name": "Clay Plaster",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "url": "https://polyhaven.com/a/clay_plaster",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao",
+   "disp"
+  ]
+ },
+ "clay_roof_tiles_02": {
+  "name": "Clay Roof Tiles 02",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "url": "https://polyhaven.com/a/clay_roof_tiles_02",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao",
+   "disp"
+  ]
+ },
+ "coast_sand_01": {
+  "name": "Coast Sand 01",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "url": "https://polyhaven.com/a/coast_sand_01",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao"
+  ]
+ },
+ "coast_land_rocks_01": {
+  "name": "Coast Land Rocks 01",
+  "authors": [
+   "Rob Tuytel",
+   "Rico Cilliers"
+  ],
+  "url": "https://polyhaven.com/a/coast_land_rocks_01",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao",
+   "disp"
+  ]
+ },
+ "leafy_grass": {
+  "name": "Leafy Grass",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "url": "https://polyhaven.com/a/leafy_grass",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao"
+  ]
+ },
+ "wood_planks": {
+  "name": "Wood Planks",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "url": "https://polyhaven.com/a/wood_planks",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao"
+  ]
+ },
+ "fabric_pattern_07": {
+  "name": "Fabric Pattern 07",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "url": "https://polyhaven.com/a/fabric_pattern_07",
+  "license": "CC0",
+  "maps": [
+   "nor_gl",
+   "rough",
+   "ao"
+  ]
+ },
+ "corrugated_iron_02": {
+  "name": "Corrugated Iron 02",
+  "authors": [
+   "Jenelle van Heerden",
+   "Sergej Majboroda"
+  ],
+  "url": "https://polyhaven.com/a/corrugated_iron_02",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao"
+  ]
+ },
+ "bark_brown_02": {
+  "name": "Bark Brown 02",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "url": "https://polyhaven.com/a/bark_brown_02",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao"
+  ]
+ },
+ "metal_plate": {
+  "name": "Metal Plate",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "url": "https://polyhaven.com/a/metal_plate",
+  "license": "CC0",
+  "maps": [
+   "diff",
+   "nor_gl",
+   "rough",
+   "ao"
+  ]
+ }
+}

@@ -1,5 +1,9 @@
 extends RefCounted
-# Longitudinal power and lateral slip share the available traction at each axle.
+# Arcade-simulation hybrid vehicle controller at 60 Hz.
+# Raycast spring/damper suspension with anti-roll, weight transfer, a torque
+# curve and auto gearbox, Pacejka-style slip curves per axle sharing a friction
+# circle, surface grip (asphalt, cobble, sand, grass, wet), handbrake drift,
+# nitro, jumps and soft wall deflection. Wheel positions are kept for rendering.
 var spec:Dictionary
 var road:Node3D
 var car:Node3D
@@ -51,7 +55,17 @@ var accel:float
 var engine_rpm:float
 var gear:int=1
 var distance_delta:float
-var wheel_query:=PhysicsRayQueryParameters3D.new()
+var wheel_query:=PhysicsRayQueryParameters3D.create(Vector3.ZERO,Vector3.ZERO)
+# New feel/telemetry values.
+var surface:="asphalt"
+var slip_rear:float
+var slip_front:float
+var squeal:float
+var shift_cut:float
+var body_roll:float
+var lateral_g:float
+var wheel_spin_rate:float
+var nitro_flame:float
 
 func setup(track:Node3D,vehicle:Node3D,data:Dictionary)->void:
 	road=track
@@ -64,15 +78,17 @@ func place(at:float,lane:float=-1.8)->void:
 	along=fposmod(at,road.length)
 	offset=lane
 	load_front=.52; wheel_load=1
-	gear=1; crash_cd=0; throttle=0; compression=0; jump_spot=false; engine_rpm=0
+	gear=1; crash_cd=0; throttle=0; compression=0; jump_spot=false; engine_rpm=.18
 	steer=0; yaw_rate=0; gas=0; bounce=0; lift=0; shake=0; speed=0; lean=0; pitch=0
+	body_roll=0; shift_cut=0; squeal=0; slip_rear=0; slip_front=0; lateral_g=0; nitro_flame=0
+	tire_slip=0; accel=0; wheel_spin_rate=0; distance_delta=0
 	velocity=Vector3.ZERO
 	car.position=road.pos(along,lane,.04+road.rest_height(along,lane))
 	car.basis=road.orient(along)
 	heading=car.rotation.y
 	spring.fill(0.0)
-	airborne=false; drift=false; braking=false; boosting=false; submerged=false
-	wrong_way=false; recover=0; grace=1; distance_delta=0
+	airborne=false; drift=false; braking=false; boosting=false; submerged=false; sand=false
+	wrong_way=false; recover=0; grace=1; surface="asphalt"
 	car.reset_physics_interpolation()
 
 func crash(normal:Vector3,hard:float)->void:
@@ -85,9 +101,16 @@ func crash(normal:Vector3,hard:float)->void:
 	shake=minf(1,hard*.08)
 	yaw_rate*=.4
 
+# Pacejka-like lateral tyre curve with a gentle breakaway and recovery.
+func tyre_curve(slip:float)->float:
+	var bs:=9.5*slip
+	var f:=sin(1.45*atan(bs-.5*(bs-atan(bs))))
+	return f*(1.0-.14*smoothstep(.2,.7,absf(slip)))
+
 func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	grace=maxf(0,grace-dt)
 	crash_cd=maxf(0,crash_cd-dt)
+	shift_cut=maxf(0,shift_cut-dt)
 	shake=move_toward(shake,0,dt*2.9)
 	var tangent:Vector3=road.tangent(along)
 	var right:Vector3=road.crossroad(along)
@@ -98,69 +121,97 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var v:=absf(speed)
 	var path:float=road.bypass(along)
 	var on_path:=absf(offset-path)<4.05
-	sand=absf(offset)>7.22 and not on_path
+	surface=road.surface_name(along,offset)
+	sand=(surface=="sand" or surface=="grass") and not on_path
 	var tidal:bool=road.flooding and along/road.length>.878 and along/road.length<.925
-	submerged=tidal and offset> -8.2
-	var road_grip:float=(.63 if sand else (1.0-.31*wet))
-	if sand and spec.body=="rally":road_grip=.9
+	submerged=tidal and offset>-8.2
+	var surf_grip:float=road.surface_grip(along,offset)
+	var road_grip:float=surf_grip*(1.0-.31*wet)
+	if sand and spec.body=="rally":road_grip=maxf(road_grip,.9)
 	grip=road_grip*float(spec.grip)
+	if submerged:grip*=.72
+	# Steering assistance keeps the car pointing down the chosen lane.
 	var look:Vector3=road.tangent(along+clampf(v*.53,5,30))
 	var aim:float=forward.signed_angle_to(look,Vector3.UP)
 	var target:=input.x
 	if speed>1 and absf(aim)<1.0 and not handbrake:
-		var lane:=-1.8
+		var lane:float=-1.8
 		if absf(path)>1.0 and (absf(offset)>5.4 and offset*path>0 or (road.flooding and along/road.length>.85)):
 			lane=path
 			look=(road.pos(along+10,road.bypass(along+10))-road.pos(along,path)).normalized()
 			aim=forward.signed_angle_to(look,Vector3.UP)
 		target-=clampf(aim*2.3+(offset-lane)*.061,-.84,.84)*assist*(1.0-absf(target))
-	steer=move_toward(steer,clampf(target,-1,1),dt*(4.3 if absf(target)>.05 else 6.4))
-	var wheel_angle:=steer*deg_to_rad(float(spec.steer))/(1+v*v*.00235)
-	throttle=move_toward(throttle,input.y,dt*5)
+	steer=move_toward(steer,clampf(target,-1,1),dt*(4.7 if absf(target)>.05 else 6.9))
+	var wheel_angle:=steer*deg_to_rad(float(spec.steer))/(1+v*v*.00225)
+	throttle=move_toward(throttle,input.y,dt*5.2)
 	braking=input.z>.1 or handbrake
 	boosting=power and nitro>0 and speed>2.0 and not braking
-	nitro=clampf(nitro+dt*(-.32 if boosting else (.12 if drift else .032)),0,1)
+	nitro=clampf(nitro+dt*(-.3 if boosting else (.14 if drift else .036)),0,1)
+	nitro_flame=move_toward(nitro_flame,1.0 if boosting else 0.0,dt*7.0)
 	if boosting:boost_time+=dt
+	# Engine: torque curve, automatic six-speed gearbox and a short shift cut.
+	var vr:=clampf(v/speed_limit,0,1.12)
+	var gear_f:float=vr*5.5+(1.0-throttle)*.12
+	var new_gear:=clampi(1+int(gear_f),1,6)
+	if new_gear!=gear:
+		if new_gear>gear:shift_cut=.11
+		gear=new_gear
 	var mass:=float(spec.mass)
-	var force:=throttle*float(spec.drive)*(1.0-.46*pow(minf(v/speed_limit,1),2))
-	if input.z>0:force=-mass*(13.8 if speed>1.0 else (4.8 if speed> -9 else 0.0))*input.z
-	if handbrake:force-=signf(speed)*mass*3.9
-	if boosting:force+=mass*8.8
-	var drag:=signf(speed)*(v*v*(float(spec.drive)*.54/(speed_limit*speed_limit))+.31*mass)
-	if sand:drag+=speed*mass*.24
+	var torque:=.78+.42*engine_rpm-.42*engine_rpm*engine_rpm
+	var force:=throttle*float(spec.drive)*torque*(1.0-.1*vr*vr)*float(vr<1.04)
+	if shift_cut>0:force*=.35
+	if input.z>0:force=-mass*(14.6 if speed>1.0 else (5.0 if speed> -9 else 0.0))*input.z
+	if handbrake:force-=signf(speed)*mass*4.15
+	if boosting:force+=mass*9.1
+	var drag:=signf(speed)*(v*v*(float(spec.drive)*.56/(speed_limit*speed_limit))+.3*mass)
+	if sand:drag+=speed*mass*.26
 	if submerged:drag+=speed*mass*1.75
+	# Aerodynamic downforce raises grip with speed squared.
+	var downforce:=clampf(v*v*.00045,0,.16)
 	accel=(force-drag)/mass-9.8*tangent.y*forward.dot(tangent)
-	# Weight transfers to the nose under braking. Wheel travel reduces grip at a crest.
-	load_front=lerpf(load_front,clampf(.52-.45*accel/(9.81*float(spec.wheelbase)),.28,.79),dt*9)
-	var traction:=grip*(10.8+.0015*v*v)*wheel_load
+	# Longitudinal weight transfer (RWD squat, brake dive).
+	load_front=lerpf(load_front,clampf(.52-.46*accel/(9.81*float(spec.wheelbase)),.26,.8),dt*9.5)
+	var traction:=grip*(10.7+.0015*v*v)*(1.0+downforce)*wheel_load
 	var turn:=speed*tan(wheel_angle)/float(spec.wheelbase)
-	var max_spin:=minf(1.95,traction/maxf(v,5)*1.72)
+	var max_spin:=minf(2.05,traction/maxf(v,5.0)*1.76)
 	turn=clampf(turn,-max_spin,max_spin)
-	if handbrake:turn*=1.36
-	if lift>.22:turn*=.2
-	yaw_rate=lerpf(yaw_rate,-turn,1-exp(-dt*(5.4 if handbrake else 9.5)))
-	tire_slip=atan2(sideways,maxf(3,v))
+	if handbrake:turn*=1.32
+	if lift>.22:turn*=.18
+	yaw_rate=lerpf(yaw_rate,-turn,1-exp(-dt*(6.0 if handbrake else 10.2)))
+	# Slip angles per axle and combined traction.
+	tire_slip=atan2(sideways,maxf(3.0,v))
 	var available:=sqrt(maxf(.08,1.0-pow(clampf(accel/traction,-.91,.91),2)))
 	var axle_speed:=yaw_rate*float(spec.wheelbase)*.5
-	var steer_slip:=wheel_angle*signf(speed)*clampf(v/4,0,1)
-	var front_slip:=atan2(sideways-axle_speed,maxf(v,3))-steer_slip
-	var rear_slip:=atan2(sideways+axle_speed,maxf(v,3))
-	var front:float=-tanh(front_slip*11.5)*load_front
-	var rear:float=-tanh(rear_slip*12.5)*(1.-load_front)*(.22 if handbrake else 1.)
+	var steer_slip:=wheel_angle*signf(speed)*clampf(v/4.0,0,1)
+	var front_slip:=atan2(sideways-axle_speed,maxf(v,3.0))-steer_slip
+	var rear_slip:=atan2(sideways+axle_speed,maxf(v,3.0))
+	slip_front=front_slip
+	slip_rear=rear_slip
+	var front:=tyre_curve(front_slip*1.05)*load_front
+	var rear:=tyre_curve(rear_slip*1.1)*(1.0-load_front)*(.2 if handbrake else 1.0)
 	var side_force:float=(front+rear)*traction*available
-	if handbrake:side_force*=.55
+	if handbrake:side_force*=.56
 	if lift<=.22:
-		velocity+=(forward*clampf(accel,-traction*1.2,traction+float(boosting)*6)+lateral*side_force)*dt
-		if v<.4 and throttle<.05 and input.z==0:velocity=velocity.move_toward(Vector3.ZERO,dt*3.8)
+		velocity+=(forward*clampf(accel,-traction*1.25,traction+float(boosting)*6.2)+lateral*side_force)*dt
+		# Extra low-speed lateral damping: removes wobble while parking.
+		if v<2.5 and throttle<.08 and input.z==0:
+			velocity=velocity.move_toward(Vector3.ZERO,dt*3.8)
+		else:
+			var grip_kill:=lateral*velocity.dot(lateral)*dt*clampf(0.9-v*.02,0.2,0.9)*(1.0 if not handbrake else .2)
+			velocity-=grip_kill
 	heading+=yaw_rate*dt
-	if not handbrake and speed>4:heading-=clampf(tire_slip,-.6,.6)*dt*(.9+assist)
-	if absf(tire_slip)>.84 and speed>4 and not handbrake:
+	# Driver assists: self-align on throttle and counter-steer into slides.
+	if not handbrake and speed>4:
+		heading+=clampf(tire_slip,-.6,.6)*dt*(.55+assist*.75)*(1.15-throttle*.5)
+	if absf(tire_slip)>.8 and speed>4 and not handbrake:
 		heading=lerp_angle(heading,atan2(-velocity.x,-velocity.z),dt*5)
-	drift=v>8.0 and (absf(tire_slip)>.153 or (handbrake and absf(steer)>.35))
+	drift=v>8.0 and (absf(tire_slip)>.15 or (handbrake and absf(steer)>.35))
 	if drift:drift_time+=dt
+	squeal=clampf((absf(tire_slip)-.08)*3.2,0.0,1.0)*(1.0 if not sand else .4)
+	wheel_spin_rate=move_toward(wheel_spin_rate,speed/wheel_y(),dt*30.0) if wheel_y()>0 else 0.0
+	# Integrate and project onto the road spline.
 	var p:Vector3=car.position+velocity*dt
 	var old:=along
-	# Project onto the local spline; keep lateral freedom at split roads.
 	along=fposmod(along+velocity.dot(tangent)*dt,road.length)
 	for i in 2:
 		var error:Vector3=p-road.at(along)
@@ -178,6 +229,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 		var normal:Vector3=right*(1.0 if offset<low else -1.0)
 		crash(normal,absf(velocity.dot(normal)))
 		offset=clampf(offset,low,high)
+		yaw_rate+=signf(velocity.dot(normal))*.35
 	if absf(path)>14 and absf(offset)>boundary and absf(offset-path)>3.67:
 		offset=(path-signf(path)*3.67 if absf(offset-path)<absf(offset) else signf(offset)*boundary)
 		velocity-=right*velocity.dot(right)*.7
@@ -187,6 +239,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 		velocity*=.4
 	wrong_way=forward.dot(tangent)<-.35
 	recover=recover+dt if wrong_way and speed<2 else 0.0
+	# Vertical: ramp launch, ballistic travel and landing.
 	var base:Vector3=road.pos(along,offset)
 	var ramp_h:float=road.rest_height(along,offset)
 	var floor_y:=base.y+ramp_h
@@ -195,21 +248,25 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 		airborne=true; bounce=clampf(v*.193,3,9);jump_spot=true;jumps+=1
 	if along/road.length>.05:jump_spot=false
 	if airborne:
-		bounce-=16.5*dt
+		bounce-=17.2*dt
 		lift+=bounce*dt
-		if lift<=0:airborne=false;lift=0;bounce=0;shake=maxf(shake,.23)
+		if lift<=0:airborne=false;lift=0;bounce=0;shake=maxf(shake,.23);velocity*=.985
 	car.position=Vector3(base.x,floor_y+.024+lift,base.z)
 	suspension(dt,base.y,ramp_h)
 	var grade:float=asin(clampf(road.tangent(along).y*forward.dot(tangent),-.32,.32))
-	pitch=lerpf(pitch,grade+clampf(accel*.003,-.043,.033)+bounce*.012,dt*9)
-	lean=lerpf(lean,clampf(-yaw_rate*v*.004,-.105,.105),dt*7)
+	lateral_g=clampf(side_force*1.0,-1.3,1.3)
+	pitch=lerpf(pitch,grade+clampf(accel*.0032,-.05,.038)+bounce*.012,dt*9)
+	body_roll=lerpf(body_roll,clampf(-yaw_rate*v*.0042-lateral_g*.045,-.13,.13),dt*8)
+	lean=body_roll
 	car.rotation=Vector3(pitch,heading,lean)
 	car.shadow.visible=lift<.08
 	car.shadow.rotation=Vector3(grade-pitch,0,-lean)
 	car.animate(speed,-wheel_angle,braking,dt)
-	gear=clampi(1+int(v/speed_limit*5.6),1,6)
-	engine_rpm=lerpf(engine_rpm,clampf(.19+v/speed_limit*5.6-(gear-1)*.9,.15,1),dt*9)
+	engine_rpm=lerpf(engine_rpm,clampf(.18+vr*5.5-(gear-1)*.9+throttle*.06,.14,1.0),dt*10)
 	if recover>3:place(along)
+
+func wheel_y()->float:
+	return 0.38
 
 func suspension(dt:float,y:float,ramp_h:float)->void:
 	var space:PhysicsDirectSpaceState3D=car.get_world_3d().direct_space_state
@@ -224,10 +281,10 @@ func suspension(dt:float,y:float,ramp_h:float)->void:
 		var dist:float=clampf(hit.position.y+ramp_h-origin.y,-.13,.13) if hit else clampf(y+ramp_h-origin.y,-.13,.13)
 		if hit and lift<.23:contact+=1
 		var travel:=wheel.position.y-.379
-		var anti_roll:float=(car.wheels[i^1].position.y-wheel.position.y)*51.0
-		spring[i]+=((dist-travel)*210+anti_roll-spring[i]*24)*dt
+		var anti_roll:float=(car.wheels[i^1].position.y-wheel.position.y)*53.0
+		spring[i]+=((dist-travel)*215+anti_roll-spring[i]*25)*dt
 		wheel.position.y=clampf(wheel.position.y+spring[i]*dt,.238,.521)
 		sum+=travel
 	compression=lerpf(compression,sum*.25,dt*11)
-	wheel_load=lerpf(wheel_load,clampf(.99+compression*.54-maxi(0,3-contact)*.055,.76,1.09),dt*10)
+	wheel_load=lerpf(wheel_load,clampf(.99+compression*.55-maxi(0,3-contact)*.055,.76,1.09),dt*10)
 	car.shell.position.y=compression+.02

@@ -1,12 +1,24 @@
 # Echo Roads · Android preview
 
-The main branch runs `bash ci/preview.sh` on GitHub Actions. It imports Godot, renders gameplay with software graphics and runs the headless driving checks. Open the Gameplay artifact for screenshots and logs. Android exports stay manual until the owner approves the visuals.
+The main branch runs `bash ci/preview.sh` on GitHub Actions. It imports Godot, renders gameplay with software graphics and runs the headless driving checks. Screenshots and logs are attached to the `preview-latest` release and the Gameplay artifact. Android exports stay manual until the owner approves the visuals.
 
 ## How to drive
 
 Hold the tall pedal and steer with the arrows. The short pedal brakes, then reverses. Enter a corner, press Drift and steer, then straighten the car as you release Drift. Use N₂O on a straight. The map opens free drive, four jobs and the offline daily drive. Pause to switch cars, adjust settings or rewind once. Switching cars during a mission restarts it.
 
-On desktop, use WASD or the arrow keys, Space for drift, Shift for boost, C for camera, R for reset, M for map and P for pause.
+On desktop, use WASD or the arrow keys, Space for drift, Shift for boost, C for camera, R for reset, M for map, H for horn and P for pause.
+
+## Graphics pass (27 December 2026)
+
+- 12 photoscanned CC0 PBR sets (Poly Haven) with triplanar mapping, steep parallax occlusion, weathering and rain wetness on road, cobbles, plaster, brick, roofs, wood, iron, sand, rock, grass and bark.
+- New hero sports car (smooth Catmull-Rom body, clearcoat flake paint, planar dynamic reflections, detailed wheels with rim, spokes, disc, caliper and spoke blur, lights, interior, aero parts) and matching hatchback and rally silhouettes.
+- Rebuilt bazaar: plaster and brick buildings with tiled roofs, balconies, shutters, shop fronts, lit windows, striped wind-swaying awnings, sign boards, market stalls, bunting, benches, lamps, Ferris wheel, clock tower, lighthouse, pier, wind turbines, sailboats, beach umbrellas, rocks.
+- New vegetation: curved palms with translucent fronds, fractal-branching broadleaf trees, bushes, flowers and grass, all instanced with wind sway and backlight translucency.
+- Water: vertex swell, animated ripples, rain rings, interactive ripple pulses, screen refraction, depth colour, caustics, shore foam, sky reflection and sun glint.
+- Post-process: god rays, radial speed blur, heat-haze band, soft depth-of-field approximation, teal-orange grading, vignette, grain and crash flash. Glow, ACES tonemap and SSAO on High.
+- Physics: Pacejka-style slip curves per axle with a friction circle, weight transfer, downforce, torque curve, six-speed automatic gearbox with shift cut, surface grip per material and wetness, softer drift and countersteer assist.
+- Audio: 24 offline radio/dispatch voice lines with subtitles, synthesized horn, crash, splash, chime, nitro, screech, wave, rain, wind and bird sounds, RPM-layered engine with exhaust pops.
+- HUD: arc speedometer with needle/gear/NOS arc, radio subtitle box, drift popup, off-screen objective arrow, weather chip, restyled menus and garage stats.
 
 ## Store listing draft
 
@@ -27,14 +39,14 @@ Before publication add the publisher’s name, contact details and effective dat
 ## Phone acceptance after approval
 
 1. Check installation, cold start and how the controls fit around cutouts.
-2. Try each car, camera, brakes, drift, jump, boost and tilt.
-3. Finish all four missions and look for skipped gates, stuck traffic or impossible turns.
+2. Try each car, camera, brakes, drift, jump, boost and tilt; listen to engine, tyres and horn.
+3. Finish all four missions and listen for voice lines and subtitles; look for skipped gates, stuck traffic or impossible turns.
 4. Try a replay, reset and rewind. Check that your Echo follows its recorded path.
 5. Verify a saved result and settings after backgrounding, restarting and updating with the same signing identity.
-6. Drive a complete weather cycle and take the left fork at high tide.
+6. Drive a complete weather cycle, watch the tide cover the beach road and check water, rain and night lighting.
 7. Run the 60-second benchmark on Low, then repeat after 15 minutes. Check device memory, heat, frame times and draw calls separately.
 8. Review final permissions, notices, signing, build sizes, native library alignment and platform requirements before publishing.
 
 ## Remaining work
 
-This preview uses a constrained circuit with four branches, scripted traffic and a simplified tyre model. Phone performance, audio balance, native controls, release signing and store acceptance are unverified. The map uses prebuilt geometry and distance culling. Threaded streaming, a full vehicle damage simulation and adaptive music are absent.
+Visuals and audio are previews rendered with software graphics; phone performance, audio balance, native controls, release signing and store acceptance are unverified. Voice lines are offline TTS and need recorded or licensed actors before release. The city is one 800 m district loop with generated chunks, not yet the full 800 × 800 m grid with threaded 256 m streaming. Cars use one procedural body family. Police and rivals use simple rubber-banding. Depth of field, motion blur, reflections, god rays and volumetric smoke are Compatibility-compatible approximations (see DECISIONS.md).

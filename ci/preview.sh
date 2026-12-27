@@ -11,11 +11,11 @@ cd game
 "$g" --headless --editor --import > ../out/import.log 2>&1
 if grep -E 'SCRIPT ERROR|Parse Error' ../out/import.log; then exit 1; fi
 export LIBGL_ALWAYS_SOFTWARE=1
-timeout 260 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --verbose --audio-driver Dummy --fixed-fps 60 --quit-after 200 -- --review > ../out/drive.log 2>&1
-cat ../out/drive.log | tail -30
+timeout 420 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --verbose --audio-driver Dummy --fixed-fps 60 --quit-after 260 -- --review > ../out/drive.log 2>&1
+tail -30 ../out/drive.log
 if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi
-for name in coast highway market rain garage settings map; do test -s "../out/$name.png"; done
-timeout 100 "$g" --headless --verbose --script res://tests/smoke.gd >> ../out/drive.log 2>&1
+for name in coast highway market rain beach night hero rear drift garage settings map controls; do test -s "../out/$name.png"; done
+timeout 240 "$g" --headless --verbose --script res://tests/smoke.gd >> ../out/drive.log 2>&1
 tail -30 ../out/drive.log
 grep -q 'RESULT PASS' ../out/drive.log
 if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi

@@ -20,6 +20,19 @@ func verify()->void:
 	var data=game.profile.data
 	var run=game.run
 	print("Track ",road.length)
+	# New rendering, audio and asset checks.
+	check(ResourceLoader.exists("res://assets/tex/cobblestone_floor_08_diff_1k.jpg"),"photoscanned textures")
+	for asset in ["cobblestone_floor_08","brick_wall_001","clay_roof_tiles_02","coast_sand_01","coast_land_rocks_01","leafy_grass","wood_planks","corrugated_iron_02","bark_brown_02"]:
+		check(ResourceLoader.exists("res://assets/tex/"+asset+"_diff_1k.jpg") and ResourceLoader.exists("res://assets/tex/"+asset+"_nor_gl_1k.jpg"),"texture set "+asset)
+	check(game.driver.coatings.size()>=2,"clearcoat paint and glass shaders")
+	check(game.driver.wheels.size()==4,"four animated wheels")
+	check(game.driver.wheels[0].mesh!=null,"wheel mesh built")
+	check(game.road.water!=null and game.road.water.shader!=null,"water shader")
+	check(game.post_mat.shader!=null,"post process shader")
+	check(game.refl_viewport.size.x>0,"planar reflection viewport")
+	check(game.smoke_l!=null and game.smoke_r!=null,"smoke emitters")
+	check(ResourceLoader.exists("res://audio/voice/intro_shift.ogg") and ResourceLoader.exists("res://audio/voice/tide_warn.ogg"),"voice lines")
+	check(ResourceLoader.exists("res://audio/sfx/horn.ogg") and ResourceLoader.exists("res://audio/sfx/rain.ogg") and ResourceLoader.exists("res://audio/sfx/waves.ogg"),"sound effects")
 	for time in [301,361,545]:
 		game.world_time=time
 		game.weather()
@@ -44,6 +57,7 @@ func verify()->void:
 		game.hud.pointers[0]="gas"
 		for i in 150:game.step_game(1.0/60)
 		check(m.speed>8 and m.contact>=2,model+" drive and wheel contact")
+		check(m.surface=="asphalt" and m.gear>=1,"surface and gearbox")
 		game.hud.pointers[1]="nitro"
 		game.hud.pointers[2]="right"
 		for i in 12:game.step_game(1.0/60)

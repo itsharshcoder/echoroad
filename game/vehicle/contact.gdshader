@@ -1,8 +1,14 @@
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled;
-void fragment(){
-	vec2 q=abs(UV*2.-1.);
-	float d=length(pow(q,vec2(3.)));
-	ALBEDO=vec3(.003,.008,.016);
-	ALPHA=.86*(1.-smoothstep(.11,.95,d));
+// Soft contact shadow projected under each vehicle (blob shadows on Low).
+
+uniform float strength = 0.86;
+uniform float spread = 0.94;
+
+void fragment() {
+	vec2 q = abs(UV * 2.0 - 1.0);
+	float d = length(pow(q, vec2(3.0)));
+	float a = (1.0 - smoothstep(0.1, spread, d));
+	ALBEDO = vec3(0.004, 0.01, 0.02);
+	ALPHA = strength * a * a * (3.0 - 2.0 * a);
 }

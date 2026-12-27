@@ -1,8 +1,12 @@
 extends Control
+# HUD and menu screens drawn immediately: arc speedometer with needle and
+# gear, NOS arc, minimap, objective banner, radio subtitles, drift combo,
+# countdown/delta, touch controls, garage, mission map, settings and results.
 const WHITE:=Color("fff9ed")
 const INK:=Color("081520dc")
 const GOLD:=Color("ffbf39")
 const BLUE:=Color("54e8f4")
+const RED:=Color("ff5a3c")
 const MUTED:=Color("abbed1")
 var game:Node
 var font:Font
@@ -14,6 +18,13 @@ var H:float
 var ratio:float
 var margin:float
 var pad:float
+var subtitle:String=""
+var subtitle_who:String=""
+var subtitle_time:float=0.0
+var popup_text:String=""
+var popup_time:float=0.0
+var speed_shown:float=0.0
+var dial_angle:float=0.0
 
 func _ready()->void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -24,9 +35,18 @@ func _ready()->void:
 	bold.variation_embolden=1.08
 	bold.variation_transform=Transform2D(Vector2(1,.09),Vector2.UP*-1,Vector2.ZERO)
 
+func say(who:String,line:String,sec:float=4.6)->void:
+	subtitle_who=who
+	subtitle=line
+	subtitle_time=sec
+
+func popup(text:String)->void:
+	popup_text=text
+	popup_time=1.9
+
 func label(pos:Vector2,s:String,px:int,tint:Color=WHITE,heavy:bool=false,center:bool=false,limit:float=1000)->void:
 	var f:Font=bold if heavy else font
-	var scale_text:float=1.12 if game.profile.data.large else 1.0
+	var scale_text:float=1.12 if game and game.profile.data.large else 1.0
 	var pt:=int(px*scale_text)
 	var length:=f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
 	if length>limit:
@@ -36,17 +56,23 @@ func label(pos:Vector2,s:String,px:int,tint:Color=WHITE,heavy:bool=false,center:
 	draw_string(f,pos+Vector2(0,2),s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,Color("03111c99"))
 	draw_string(f,pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,tint)
 
-func section(r:Rect2,c:Color=INK)->void:
+func width(s:String,px:int,heavy:bool=false)->float:
+	return (bold if heavy else font).get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+
+func section(r:Rect2,c:Color=INK,rad:int=14)->void:
 	var box:=StyleBoxFlat.new()
 	box.bg_color=c
-	box.set_corner_radius_all(12)
+	box.set_corner_radius_all(rad)
+	box.border_color=Color("ffffff1f")
+	box.set_border_width_all(1)
 	draw_style_box(box,r)
 
 func action(id:String,txt:String,x:float,y:float,w:float,h:float=59,hot:bool=false)->void:
 	var r:=Rect2(x,y,w,h)
 	targets[id]=r
-	section(r,GOLD if hot else Color("193140ee"))
-	label(r.get_center()+Vector2(0,8),txt,23,Color("10222c") if hot else WHITE,true,true,w-24)
+	section(r,GOLD if hot else Color("17303fe8"),18)
+	if not hot:draw_rect(Rect2(x+18,y+h-3,w-36,3),Color(GOLD,.75))
+	label(r.get_center()+Vector2(0,h*.3),txt,23,Color("10222c") if hot else WHITE,true,true,w-24)
 
 func held(id:String)->bool:
 	return pointers.values().has(id)
@@ -59,10 +85,11 @@ func control_at(id:String,pos:Vector2)->Vector2:
 
 func disc(id:String,p:Vector2,r:float,txt:String="")->void:
 	p=control_at(id,p)
-	targets[id]=Rect2(p-Vector2.ONE*(r+5),Vector2.ONE*(2*r+10))
+	targets[id]=Rect2(p-Vector2.ONE*(r+6),Vector2.ONE*(2*r+12))
 	var c:=GOLD if held(id) else WHITE
-	draw_circle(p,r,Color("041321aa"))
-	draw_arc(p,r,0,TAU,46,Color(c,.7),2,true)
+	draw_circle(p,r+3,Color("03132199"))
+	draw_circle(p,r,Color(1,1,1,.09))
+	draw_arc(p,r,0,TAU,48,Color(c,.8),2.4,true)
 	if txt!="":label(p+Vector2(0,6),txt,19,c,true,true,r*1.62)
 	match id:
 		"left","right":
@@ -104,6 +131,12 @@ func touch(id:int,pos:Vector2,down:bool,moving:bool=false)->void:
 			return
 	if moving and game.mode!="layout":pointers[id]=""
 
+func _process(dt:float)->void:
+	if subtitle_time>0:subtitle_time-=dt
+	if popup_time>0:popup_time-=dt
+	if game and game.hud_visible():
+		queue_redraw()
+
 func _draw()->void:
 	if not game or size.x==0:return
 	ratio=minf(size.y/720.0,size.x/1210.0)
@@ -119,57 +152,143 @@ func _draw()->void:
 		action("back",tr("BACK"),W-margin-200,38,193,59,true)
 		controls(game.profile.data.size)
 	elif game.mode=="drive":hud()
+	elif game.mode=="photo":pass
 	else:menu()
 
 func hud()->void:
 	var state:RefCounted=game.motor
 	var run:RefCounted=game.run
-	var speed:=roundi(absf(state.speed)*3.6)
-	var c:=Vector2(W*.5,H-60)
+	var kmh:=roundi(absf(state.speed)*3.6)
+	speed_shown=lerpf(speed_shown,float(kmh),.25)
 	var scale_pad:float=game.profile.data.size
 	if game.rain>.35:
 		var time:float=game.world_time
-		for i in 115:
+		for i in 120:
 			var q:=Vector2(fposmod(i*487-time*160,W),fposmod(i*101+time*857,H))
-			draw_line(q,q+Vector2(-3,15),Color(1,1,1,.16),1.4)
+			draw_line(q,q+Vector2(-3,16),Color(1,1,1,.16),1.4)
 	if state.boosting:
-		for i in 24:
+		for i in 26:
 			var d:=Vector2(cos(i*2.4)*W,sin(i*2.4)*H)
 			var t:=fposmod(game.world_time+i*.67,.27)+.31
-			draw_line(Vector2(W,H)*.5+d*t,Vector2(W,H)*.5+d*(t+.09),Color("d9ffff80"),1.7)
+			draw_line(Vector2(W,H)*.5+d*t,Vector2(W,H)*.5+d*(t+.09),Color("d9ffff80"),1.8)
+	# Minimap.
 	var map_p:=Vector2(margin+79,118)
 	draw_map(map_p,87,false)
 	targets["map"]=Rect2(map_p-Vector2.ONE*89,Vector2.ONE*178)
-	if run.index<0 and not game.debug and not game.benchmark:action("jobs",tr("JOBS"),map_p.x-86,218,172,50,true)
+	# Clock / district chip under the minimap.
+	var phase:=fposmod(game.world_time,720.0)
+	var weather_name:="CLEAR"
+	if game.rain>.35:weather_name="RAIN"
+	elif phase>=190 and phase<330:weather_name="GOLDEN"
+	elif phase>=540 and phase<680:weather_name="NIGHT"
+	section(Rect2(map_p.x-86,214,172,42),Color("071d2ad0"),21)
+	label(Vector2(map_p.x,243),weather_name,17,GOLD if weather_name!="CLEAR" else WHITE,true,true,160)
+	if run.index<0 and not game.debug and not game.benchmark:
+		action("jobs",tr("JOBS"),map_p.x-86,266,172,48,true)
+	# Top right buttons.
 	disc("pause",Vector2(W-margin-31,62),30)
 	disc("camera",Vector2(W-margin-106,62),30)
 	disc("reset",Vector2(W-margin-181,62),30)
+	# Top centre banner.
 	if game.benchmark:
 		section(Rect2(W*.5-230,28,460,60))
 		label(Vector2(W*.5,68),tr("BENCH")+"    "+str(ceili(60-run.elapsed))+" s",26,WHITE,true,true)
 	elif run.index>=0:
-		var p:=Vector2(W*.5,28)
-		section(Rect2(p.x-227,p.y,454,80))
-		label(p+Vector2(-202,33),game.objective(),26,WHITE,true,false,288)
-		label(p+Vector2(112,33),str(roundi(maxf(0,run.goal()-run.distance)))+" m",24,GOLD,true)
-		label(p+Vector2(-201,63),game.status_text(),18,BLUE,false,false,394)
-		draw_line(p+Vector2(-212,76),p+Vector2(-212+424*clampf(run.distance/run.job.gates.back(),0,1),76),GOLD,4)
+		var p:=Vector2(W*.5,24)
+		section(Rect2(p.x-237,p.y,474,86),Color("071826e6"),16)
+		label(p+Vector2(-212,34),game.objective(),26,WHITE,true,false,300)
+		draw_string(bold,p+Vector2(227-width(str(roundi(maxf(0,run.goal()-run.distance)))+" m",25,true)+2,34),str(roundi(maxf(0,run.goal()-run.distance)))+" m",HORIZONTAL_ALIGNMENT_LEFT,-1,25,GOLD)
+		label(p+Vector2(-211,66),game.status_text(),18,BLUE,false,false,444)
+		draw_rect(Rect2(p.x-214,p.y+75,428,5),Color("ffffff22"))
+		draw_rect(Rect2(p.x-214,p.y+75,428*clampf(run.distance/maxf(1.0,float(run.job.gates.back())),0,1),5),GOLD)
 	else:
-		section(Rect2(W*.5-139,28,278,48))
-		label(Vector2(W*.5,60),tr("BAZAAR" if state.along/game.road.length>.32 and state.along/game.road.length<.71 else "COAST"),20,WHITE,true,true)
+		section(Rect2(W*.5-150,28,300,46),Color("071826d8"),23)
+		label(Vector2(W*.5,59),tr("BAZAAR" if state.along/game.road.length>.32 and state.along/game.road.length<.71 else "COAST"),19,WHITE,true,true)
+	# Notice / warning.
 	if game.notice_time>0 or state.wrong_way or game.warning!="":
 		var words:String=tr("WRONG") if state.wrong_way else (game.warning if game.warning!="" else game.notice)
-		section(Rect2(W*.5-218,120,436,45))
-		label(Vector2(W*.5,150),words,20,GOLD,true,true,406)
-	section(Rect2(c.x-113,c.y-37,226,75),Color("061522ce"))
-	label(c+Vector2(-52,10),str(speed),42,WHITE,true,true,89)
-	label(c+Vector2(18,7),"KM/H",16,WHITE,true,true)
-	label(c+Vector2(75,9),"R" if state.speed<-.5 else str(state.gear),26,GOLD,true,true)
-	draw_line(c+Vector2(50,-24),c+Vector2(50,11),Color("ffffff55"),2)
-	for i in 16:draw_rect(Rect2(c.x-95+i*12,c.y+21,10,5),BLUE if state.nitro*16>i else MUTED.darkened(.55))
-	if state.drift or state.boosting:label(c+Vector2(0,-46),tr("SLIDE") if state.drift else "NITRO",20,BLUE,true,true)
+		var hot:bool=game.warning!="" and game.notice_time<=0
+		section(Rect2(W*.5-238,122,476,46),Color("20140ad8") if hot else Color("071826d8"),23)
+		label(Vector2(W*.5,153),words,20,GOLD,true,true,446)
+	# Off-screen objective arrow.
+	if run.index>=0:
+		arrow(run,state)
+	# Speedometer dial (bottom centre).
+	speedo(Vector2(W*.5,H-92),84,state)
+	# Drift combo popup.
+	if popup_time>0:
+		var a:=clampf(popup_time/.4,0,1)
+		_popup(Vector2(W*.5,H-296-(1.9-popup_time)*14),popup_text,a)
+	# Radio subtitle.
+	if subtitle_time>0 and subtitle!="":
+		var box_w:float=minf(720.0,W-420)
+		var a2:=clampf(subtitle_time/.5,0,1)
+		section(Rect2(W*.5-box_w*.5,H-188,box_w,64),Color("04121ee6"),14)
+		draw_rect(Rect2(W*.5-box_w*.5+14,H-188+14,4,36),Color(GOLD))
+		label(Vector2(W*.5-box_w*.5+28,H-163),subtitle_who+"   /   ECHO FM",13,GOLD,true)
+		label(Vector2(W*.5-box_w*.5+28,H-141),subtitle,17,Color(WHITE,a2),false,false,box_w-48)
 	controls(scale_pad)
 	if game.debug or game.benchmark:stats()
+
+func _popup(p:Vector2,text:String,a:float)->void:
+	label(p,text,27,Color(GOLD,a),true,true,460)
+
+func arrow(run:RefCounted,state:RefCounted)->void:
+	var dest:Vector3=game.road.at(game.start_d+run.goal())-game.driver.position
+	var local:=Vector2(dest.x,dest.z).rotated(state.heading)
+	var dir:=Vector2(-local.x,local.y)
+	if dir.length()<12:return
+	var d:=dir.normalized()
+	var c:=Vector2(W*.5,H*.5)
+	var edge:=Vector2(W*.5-140,H*.5-90)
+	var t:float=minf(edge.x/maxf(absf(d.x),.001),edge.y/maxf(absf(d.y),.001))
+	var at:=c+d*t
+	var side:=Vector2(-d.y,d.x)
+	draw_colored_polygon([at+d*20,at-d*8+side*12,at-d*8-side*12],GOLD)
+	draw_arc(at-d*4,24,0,TAU,24,Color(GOLD,.5),2,true)
+
+func speedo(c:Vector2,r:float,state:RefCounted)->void:
+	var a0:=PI*.72
+	var a1:=PI*2.28
+	var maxv:=280.0
+	draw_circle(c,r+9,Color("041220dd"))
+	draw_arc(c,r+9,0,TAU,64,Color("ffffff26"),2,true)
+	draw_arc(c,r-22,a0,a1,48,Color("ffffff1c"),7,true)
+	var kmh:=speed_shown
+	var frac:=clampf(kmh/maxv,0,1)
+	for i in 29:
+		var t:=float(i)/28.0
+		var a:=lerpf(a0,a1,t)
+		var dir:=Vector2(cos(a),sin(a))
+		var major:=i%4==0
+		var col:=RED if t>.82 else Color("d6dfea")
+		draw_line(c+dir*(r-2),c+dir*(r-(13 if major else 7)),Color(col,.9),3.2 if major else 2,true)
+		if major:_tick_label(c+dir*(r-27.0),str(int(t*maxv/20)*20),col)
+	draw_arc(c,r-22,a0,lerpf(a0,a1,frac),48,GOLD if frac<.82 else RED,7,true)
+	# NOS arc.
+	var nitro:=clampf(state.nitro,0,1)
+	draw_arc(c,r-36,a0,a1,44,Color("54e8f425"),5,true)
+	draw_arc(c,r-36,a0,lerpf(a0,a1,nitro),44,BLUE,5,true)
+	# Needle.
+	dial_angle=lerpf(a0,a1,frac)
+	var nd:=Vector2(cos(dial_angle),sin(dial_angle))
+	draw_line(c+nd*10,c+nd*(r-30),RED,3.4,true)
+	draw_circle(c,6,Color("e8eef5"))
+	label(c+Vector2(0,26),str(roundi(absf(state.speed)*3.6)),38,WHITE,true,true,120)
+	label(c+Vector2(0,48),"KM/H",13,MUTED,true,true,90)
+	# Gear pill.
+	section(Rect2(c.x-22,c.y-r-16,44,30),Color("071826ee"),10)
+	label(c+Vector2(0,-r+6),"R" if state.speed<-.5 else str(state.gear),20,GOLD,true,true,40)
+	# Drift / nitro status.
+	if state.drift or state.boosting:
+		var txt:=tr("SLIDE") if state.drift else "NOS"
+		var col:=RED if state.drift else BLUE
+		section(Rect2(c.x-52,c.y-r-58,104,32),Color("071826e0"),16)
+		label(c+Vector2(0,-r-35),txt,18,col,true,true,98)
+
+func _tick_label(p:Vector2,t:String,col:Color)->void:
+	if int(t)==0 or int(t)%40!=0:return
+	draw_string(font,p+Vector2(-13,5),t,HORIZONTAL_ALIGNMENT_LEFT,-1,11,col)
 
 func controls(scale_pad:float)->void:
 	disc("left",Vector2(margin+62,pad-62),55*scale_pad)
@@ -181,8 +300,8 @@ func controls(scale_pad:float)->void:
 		var x:float=W-margin-w-(0 if pedal=="gas" else 106*scale_pad)
 		var r:=Rect2(x,pad-h,w,h)
 		r.position=control_at(pedal,r.get_center())-r.size*.5
-		section(r.grow(5),Color("08111ad7"))
-		section(r,fill)
+		section(r.grow(6),Color("08111ad7"),18)
+		section(r,fill,13)
 		for i in 5:
 			var q:=r.position+Vector2(w*(i+1)/6,14)
 			draw_line(q,q+Vector2(0,h-28),Color("2c3943"),4,true)
@@ -192,15 +311,15 @@ func controls(scale_pad:float)->void:
 
 func stats()->void:
 	if game.debug or game.benchmark:
-		section(Rect2(margin,226,285,88))
-		label(Vector2(margin+13,260),"%d FPS   %d MB"%[Engine.get_frames_per_second(),OS.get_static_memory_usage()/1048576],22)
-		label(Vector2(margin+13,292),"%d calls   %d tris"%[Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)],18)
+		section(Rect2(margin,326,300,92))
+		label(Vector2(margin+14,362),"%d FPS   %d MB"%[Engine.get_frames_per_second(),OS.get_static_memory_usage()/1048576],22)
+		label(Vector2(margin+14,396),"%d calls   %d k tris"%[Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)/1000.0)],18)
 
 func draw_map(center:Vector2,r:float,full:bool)->void:
 	var route:Node3D=game.road
 	var state:RefCounted=game.motor
 	var path:=PackedVector2Array()
-	draw_circle(center,r,Color("071d2ada"))
+	draw_circle(center,r,Color("071d2ad8"))
 	draw_arc(center,r,0,TAU,80,Color("ebf6f788"),2,true)
 	if not full:
 		for i in 24:
@@ -250,67 +369,87 @@ func menu()->void:
 	var data:Dictionary=game.profile.data
 	var run:RefCounted=game.run
 	var mode:String=game.mode
-	draw_rect(Rect2(0,0,W,H),Color("0413210a") if mode=="garage" else Color("041321d1"))
+	draw_rect(Rect2(0,0,W,H),Color("0413210a") if mode=="garage" else Color("041321b8"))
+	if mode=="garage":
+		var c:=StyleBoxFlat.new()
+		c.bg_color=Color("061624c4")
+		c.set_corner_radius_all(20)
+		c.border_color=Color(GOLD,.5)
+		c.set_border_width_all(1)
+		draw_style_box(c,Rect2(l-26,y+128,330,300))
+		var spec:Dictionary=game.specs[data.car]
+		label(Vector2(l,y+178),str(spec.name),34,GOLD,true)
+		label(Vector2(l,y+222),str(int(spec.top))+" KM/H",24,BLUE,true)
+		label(Vector2(l,y+260),"0-100  /  %.1f s"%[112.0/maxf(1.0,float(spec.drive)*.72/float(spec.mass)/4.6)],19,WHITE)
+		label(Vector2(l,y+296),"GRIP  /  %d%%"%int(float(spec.grip)*100),19,WHITE)
+		label(Vector2(l,y+332),"MASS  /  %d kg"%int(spec.mass),19,WHITE)
+		label(Vector2(l,y+376),str(int(data.coins))+"  "+tr("COINS"),20,GOLD,true)
 	if mode=="home":
-		label(Vector2(l,162+y),"ECHO",107,WHITE,true)
-		label(Vector2(l,250+y),"ROADS",107,GOLD,true)
-		action("resume",tr("CRUISE"),l,318+y,404,78,true)
-		action("map",tr("JOBS"),l,414+y,404)
-		action("garage",tr("GARAGE"),l,488+y,194)
-		action("settings",tr("SETTINGS"),l+210,488+y,194)
-		action("credits",tr("CREDITS"),l,561+y,404)
+		label(Vector2(l,y+172),"ECHO",112,WHITE,true)
+		label(Vector2(l,y+266),"ROADS",112,GOLD,true)
+		label(Vector2(l,y+300),"COASTAL CITY  /  OFFLINE",16,MUTED,true)
+		action("resume",tr("CRUISE"),l,y+334,424,80,true)
+		action("map",tr("JOBS"),l,y+432,424)
+		action("garage",tr("GARAGE"),l,y+506,204)
+		action("settings",tr("SETTINGS"),l+220,y+506,204)
+		action("credits",tr("CREDITS"),l,y+580,424)
 		return
-	if mode=="garage":section(Rect2(l-16,y+42,252,179),Color("071522aa"))
-	label(Vector2(l,96+y),tr(mode.to_upper()),45,GOLD,true)
+	label(Vector2(l,96+y),tr(mode.to_upper()),46,GOLD,true)
 	var back:="resume" if mode=="pause" else "back"
 	action(back,tr("RESUME" if mode=="pause" else "BACK"),x+301,48+y,190)
 	match mode:
 		"pause":
-			var items:=["map","garage","restart","rewind","checkpoint","settings","benchmark","home"]
+			var items:=[["map",tr("JOBS")],["garage",tr("GARAGE")],["restart",tr("RESTART")],["rewind",tr("REWIND")],["checkpoint",tr("CHECKPOINT")],["settings",tr("SETTINGS")],["benchmark",tr("BENCHMARK")],["home",tr("HOME")]]
 			for i in items.size():
-				var k:String=items[i]
-				action(k,tr(k.to_upper()),l+(i%2)*501,158+y+105*(i/2),484,83)
+				action(items[i][0],items[i][1],l+(i%2)*501,158+y+105*(i/2),484,83,i==0)
 			label(Vector2(l,616+y),game.help_text(),20,MUTED,false,false,975)
 		"map":
 			draw_map(Vector2(l+235,y+377),237,true)
 			for i in 5:
 				var job:Dictionary=run.jobs[i]
 				var rating:int=data.stars.get(job.id,0)
-				action("job"+str(i),str(i+1)+"    "+tr(job.id.to_upper())+"    "+str(rating)+"/3",x+12,145+y+i*73,480,60,i==0)
+				action("job"+str(i),str(i+1)+"    "+tr(job.id.to_upper())+"    "+_stars(rating),x+12,145+y+i*73,480,60,i==0)
 			action("coast",tr("COAST"),x+12,y+544,232)
 			action("bazaar",tr("BAZAAR"),x+256,y+544,236)
 		"brief":
 			var key:String=run.jobs[game.selected].id.to_upper()
-			label(Vector2(l,220+y),tr(key),58,WHITE,true)
-			label(Vector2(l,311+y),tr(key+"_INFO"),28,WHITE,false,false,976)
-			label(Vector2(l,403+y),game.goal_copy(key),26,BLUE,true,false,976)
+			label(Vector2(l,y+220),tr(key),58,WHITE,true)
+			label(Vector2(l,y+311),tr(key+"_INFO"),28,WHITE,false,false,976)
+			label(Vector2(l,y+403),game.goal_copy(key),26,BLUE,true,false,976)
 			action("launch",tr("LAUNCH"),l,y+521,390,81,true)
 		"garage":
-			label(Vector2(l,153+y),str(int(data.coins))+"   "+tr("COINS"),24,WHITE,true)
 			for i in 3:
 				var id:String=["sport","hatch","rally"][i]
 				action(id,game.specs[id].name,l+i*334,y+570,310,68,data.car==id)
 			for i in 6:
-				var at:=Vector2(l+26+i*70,y+509)
-				draw_circle(at,25,WHITE if data.paint==game.colors[i] else INK)
+				var at:=Vector2(l+26+i*70,y+510)
+				draw_circle(at,26,WHITE if data.paint==game.colors[i] else INK)
 				draw_circle(at,21,Color(game.colors[i]))
 				targets["color"+str(i)]=Rect2(at-Vector2.ONE*27,Vector2.ONE*54)
-			label(Vector2(l,198+y),str(int(game.motor.spec.top))+" KM/H",23,BLUE,true)
 		"settings":
 			action("layout",tr("LAYOUT"),l,627+y,982,52)
-			var keys:=["quality","camera","assist","tilt","auto","size","audio","vibrate","shake","large","difficulty","debug"]
+			var keys:=[["quality",tr("QUALITY")],["camera",tr("CAMERA")],["assist",tr("ASSIST")],["tilt",tr("TILT")],["auto",tr("AUTO")],["size",tr("SIZE")],["audio",tr("AUDIO")],["vibrate",tr("VIBRATE")],["shake",tr("SHAKE")],["large",tr("LARGE")],["difficulty",tr("DIFFICULTY")],["debug",tr("DEBUG")]]
 			for i in keys.size():
-				var k:String=keys[i]
-				action(k,tr(k.to_upper())+"    "+game.preference(k),l+(i%2)*500,y+143+(i/2)*82,481,67)
+				var k:String=keys[i][0]
+				action(k,keys[i][1]+"    "+game.preference(k),l+(i%2)*500,y+143+(i/2)*82,481,67)
 		"result":
 			label(Vector2(l,198+y),tr("WIN" if run.solved else run.reason),45,WHITE,true)
-			label(Vector2(l,277+y),"%d / 3    ·    %.2f s    ·    +%d "%[run.stars,run.elapsed,run.cash]+tr("COINS"),33,BLUE,true)
-			label(Vector2(l,347+y),game.result_note,24,WHITE,false,false,975)
-			action("restart",tr("RESTART"),l,452+y,422,77,true)
-			action("map",tr("JOBS"),l+457,452+y,426,77)
-			action("coast",tr("CRUISE"),l,557+y,422)
+			label(Vector2(l,277+y),"%.2f s    ·    +%d "%[run.elapsed,run.cash]+tr("COINS"),33,BLUE,true)
+			var st:String=""
+			for i in 3:st+="★" if i<run.stars else "☆"
+			for i in 3:
+				draw_circle(Vector2(l+26+i*62,358+y),22,GOLD if i<run.stars else Color("ffffff22"))
+				draw_circle(Vector2(l+26+i*62,358+y),15,GOLD.lightened(.4) if i<run.stars else Color("071826"))
+			label(Vector2(l+210,372+y),str(run.stars)+"/3",30,GOLD,true)
+			label(Vector2(l,420+y),game.result_note,22,WHITE,false,false,975)
+			action("restart",tr("RESTART"),l,462+y,422,77,true)
+			action("map",tr("JOBS"),l+457,462+y,426,77)
+			action("coast",tr("CRUISE"),l,562+y,422)
 		"credits":
 			for i in 5:label(Vector2(l,y+200+i*73),tr("CREDIT"+str(i)),25,WHITE,false,false,985)
 		"report":
 			for i in game.report.size():label(Vector2(l,y+182+i*54),game.report[i],26,WHITE)
 			action("copy",tr("COPY"),l,561+y,370,72,true)
+
+func _stars(n:int)->String:
+	return str(n)+"/3"
