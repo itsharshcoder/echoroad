@@ -26,3 +26,303 @@ msgstr "OLD BAZAAR"
 
 msgid "COAST"
 msgstr "LIGHTHOUSE BAY"
+
+msgid "CRUISE"
+msgstr "Free drive"
+
+msgid "JOBS"
+msgstr "Mission map"
+
+msgid "GARAGE"
+msgstr "Garage"
+
+msgid "SETTINGS"
+msgstr "Settings"
+
+msgid "CREDITS"
+msgstr "Credits"
+
+msgid "PAUSE"
+msgstr "Paused"
+
+msgid "MAP"
+msgstr "Mission map"
+
+msgid "HOME"
+msgstr "Main menu"
+
+msgid "RESTART"
+msgstr "Restart"
+
+msgid "REWIND"
+msgstr "Rewind 3 seconds"
+
+msgid "CHECKPOINT"
+msgstr "Reset to road"
+
+msgid "BACK"
+msgstr "Back"
+
+msgid "RESUME"
+msgstr "Resume"
+
+msgid "LAUNCH"
+msgstr "Start drive"
+
+msgid "COINS"
+msgstr "coins"
+
+msgid "BENCH"
+msgstr "Test route"
+
+msgid "BENCHMARK"
+msgstr "60s benchmark"
+
+msgid "REPORT"
+msgstr "Drive report"
+
+msgid "COPY"
+msgstr "Copy results"
+
+msgid "BRIEF"
+msgstr "Dispatch"
+
+msgid "RESULT"
+msgstr "Run summary"
+
+msgid "WIN"
+msgstr "Delivered"
+
+msgid "SPILLED"
+msgstr "The chai spilled"
+
+msgid "COLD"
+msgstr "The chai went cold"
+
+msgid "CAUGHT"
+msgstr "Patrol caught you"
+
+msgid "FLOODED"
+msgstr "Tide cut off the road"
+
+msgid "SHIFT"
+msgstr "First Shift"
+
+msgid "SHIFT_INFO"
+msgstr "Three parcels. Follow the gold gates. Brake before a bend and drift out."
+
+msgid "SHIFT_GOAL"
+msgstr "Finish   /   Drift once   /   Beat 35 seconds"
+
+msgid "CHAI"
+msgstr "Hot Chai Run"
+
+msgid "CHAI_INFO"
+msgstr "The café is closing. Keep the cups level through the sharp bends."
+
+msgid "CHAI_GOAL"
+msgstr "Deliver   /   Spill under 20%   /   Beat 31 seconds"
+
+msgid "TIDE"
+msgstr "Tide Race"
+
+msgid "TIDE_INFO"
+msgstr "Meet the van and lead it home. Take the narrow road above the water."
+
+msgid "TIDE_GOAL"
+msgstr "Rescue   /   Take the detour   /   Beat 37 seconds"
+
+msgid "DOUBLE"
+msgstr "Double Trouble"
+
+msgid "DOUBLE_INFO"
+msgstr "Draw patrol away. Then deliver near your blue Echo to slow the pursuit."
+
+msgid "DOUBLE_GOAL"
+msgstr "Deliver   /   No crashes   /   Beat 42 seconds"
+
+msgid "DAILY"
+msgstr "Daily Route"
+
+msgid "DAILY_INFO"
+msgstr "Today's road and weather are the same for everyone. Race your best Echo."
+
+msgid "DAILY_GOAL"
+msgstr "Finish   /   No crashes   /   Beat 38 seconds"
+
+msgid "ASSIST"
+msgstr "Steering assist"
+
+msgid "AUTO"
+msgstr "Auto throttle"
+
+msgid "SHAKE"
+msgstr "Camera shake"
+
+msgid "SIZE"
+msgstr "Touch size"
+
+msgid "LARGE"
+msgstr "Large type"
+
+msgid "DIFFICULTY"
+msgstr "Difficulty"
+
+msgid "DEBUG"
+msgstr "Performance"
+
+msgid "AUDIO"
+msgstr "Engine sound"
+
+msgid "VIBRATE"
+msgstr "Vibration"
+
+msgid "TILT"
+msgstr "Tilt steering"
+
+msgid "QUALITY"
+msgstr "Graphics"
+
+msgid "CAMERA"
+msgstr "Camera"
+
+msgid "ON"
+msgstr "On"
+
+msgid "OFF"
+msgstr "Off"
+
+msgid "LOW"
+msgstr "Low"
+
+msgid "MEDIUM"
+msgstr "Medium"
+
+msgid "HIGH"
+msgstr "High"
+
+msgid "EASY"
+msgstr "Easy"
+
+msgid "NORMAL"
+msgstr "Normal"
+
+msgid "HARD"
+msgstr "Hard"
+
+msgid "CHASE"
+msgstr "Chase"
+
+msgid "HOOD"
+msgstr "Hood"
+
+msgid "AERIAL"
+msgstr "Overhead"
+
+msgid "SLIDE"
+msgstr "DRIFT"
+
+msgid "GATE"
+msgstr "Checkpoint"
+
+msgid "WRONG"
+msgstr "Turn around"
+
+msgid "TAP"
+msgstr "Hold the tall pedal to drive"
+
+msgid "NITRO_HELP"
+msgstr "Use N₂O for a burst of speed"
+
+msgid "DRIFT_HELP"
+msgstr "Hold Drift and steer into the bend"
+
+msgid "SAVE"
+msgstr "New best line saved"
+
+msgid "RAMP_OK"
+msgstr "Locals built a bigger jump"
+
+msgid "SHOP_OK"
+msgstr "The market shortcut is open"
+
+msgid "BLOCK"
+msgstr "Patrol closed a lane"
+
+msgid "DELIVER"
+msgstr "Deliver the parcel"
+
+msgid "VAN"
+msgstr "Reach the van"
+
+msgid "ESCORT"
+msgstr "Lead the van"
+
+msgid "DECOY"
+msgstr "Distract patrol"
+
+msgid "PARCEL"
+msgstr "Deliver with your Echo"
+
+msgid "ROLE"
+msgstr "Your Echo is ready. Stay near it."
+
+msgid "SPILL"
+msgstr "Spill"
+
+msgid "POLICE"
+msgstr "Patrol"
+
+msgid "RAIN"
+msgstr "Rain in 60 s · Less grip"
+
+msgid "WATER"
+msgstr "High tide · Take the hill"
+
+msgid "TIDE_WARN"
+msgstr "Beach closes in 60 s"
+
+msgid "WAIT"
+msgstr "Rewind already used"
+
+msgid "RACE"
+msgstr "Race your best line"
+
+msgid "PRIZE"
+msgstr "Shop assists"
+
+msgid "HELP"
+msgstr "WASD / arrows · Space drift · Shift nitro · R reset · C camera · Esc pause"
+
+msgid "CREDIT0"
+msgstr "Echo Roads   /   Original vehicles, coastline and illustration"
+
+msgid "CREDIT1"
+msgstr "Godot Engine   /   MIT   ·   godotengine.org/license"
+
+msgid "CREDIT2"
+msgstr "Poly Haven CC0   /   Asphalt 02 and Grass Path 2 by Rob Tuytel"
+
+msgid "CREDIT3"
+msgstr "Rocky Terrain 02 by Amal Kumar   /   polyhaven.com"
+
+msgid "CREDIT4"
+msgstr "Kloofendal sky by Greg Zaal and Jarod Guest   /   CC0"
+
+msgid "RESET"
+msgstr "Back on the road"
+
+msgid "HIDDEN"
+msgstr "Hidden tape found"
+
+msgid "LAP"
+msgstr "Coastal lap"
+
+msgid "CROSS"
+msgstr "Cross the checkpoint"
+
+msgid "HOT"
+msgstr "Hot chai"
+
+msgid "POWER"
+msgstr "N₂O"

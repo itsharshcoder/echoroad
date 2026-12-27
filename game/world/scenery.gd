@@ -22,7 +22,11 @@ func populate(road:Node3D,g:RefCounted)->void:
 		var size:=random.randf_range(.68,1.49)
 		var xf:=Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3.ONE*size),p-Vector3.UP*.37)
 		if d>160 and d<road.length*.34 and absf(x)>18:pines.append(xf)
-		elif i%4==0:palms.append(xf)
+		elif i%2==0:palms.append(xf)
+	for i in 7:
+		var d:float=[10,23,42,55,73,82,97][i]
+		var p:Vector3=road.land(d,12.5)
+		palms.append(Transform3D(Basis(Vector3.UP,i*.91),p-Vector3.UP*.27))
 	for i in 2500:
 		var d:float=random.randf()*road.length
 		var x:float=random.randf_range(8.7,14)*(1 if i%3 else -1)
@@ -34,14 +38,14 @@ func populate(road:Node3D,g:RefCounted)->void:
 	instances(road,tufts,grass,86)
 	# Layered mountain ridge beyond the playable road.
 	for layer in 2:
-		for i in 166:
-			for j in 12:
+		for i in 230:
+			for j in 22:
 				var a:=ridge(road,i,j,layer)
 				var b:=ridge(road,i+1,j,layer)
 				var c:=ridge(road,i+1,j+1,layer)
 				var d:=ridge(road,i,j+1,layer)
-				var hue:=Color("365863") if layer else Color("42583a")
-				if c.y>157: hue=hue.lerp(Color("d6ddde"),clampf((c.y-157)/70,0,1))
+				var hue:=Color("233e5b") if layer else Color("1a322d")
+				if c.y>124: hue=hue.lerp(Color("d6ddde"),clampf((c.y-124)/55,0,1))
 				g.quad("rock",a,b,c,d,hue,1.6,1.6)
 	g.finish(road,"Western Ghats")
 	var shades:=["cb6344","f4cf8b","58acb1","f1ad60","c28262","d7d3b7","559595"]
@@ -101,9 +105,9 @@ func populate(road:Node3D,g:RefCounted)->void:
 	g.finish(road,"Streetlights")
 
 func ridge(road:Node3D,i:int,j:int,layer:int)->Vector3:
-	var x:=i*12.0-850
-	var z:float=-400-j*18-layer*205
-	var h:float=(110+85*layer+32*sin(x*.025)+18*sin(x*.042)+97*road.terrain.get_noise_2d(x,z))*(j/12.0)-13
+	var x:=i*8.0-820
+	var z:float=-414-j*9-layer*194
+	var h:float=(88+57*layer+29*sin(x*.015)+14*sin(x*.038)+54*road.terrain.get_noise_2d(x*.48,z*.48))*(j/21.0)-14
 	return Vector3(x,h,z)
 
 func instances(road:Node3D,transforms:Array[Transform3D],mesh:Mesh,reach:float)->void:

@@ -33,6 +33,7 @@ var jumped:bool
 var boost_time:float
 var sand:bool
 var jumps:int
+var ghost_target:=Vector3.ZERO
 var hits:int
 var drift_time:float
 var jump_spot:bool

@@ -1,0 +1,98 @@
+extends Node3D
+const Car=preload("res://vehicle/car.gd")
+var cars:Array[Node3D]=[]
+var distances:Array[float]=[]
+var police:Node3D
+var van:Node3D
+var blue:Node3D
+var rival:Node3D
+var track:Node3D
+var gate:Node3D
+var lamps:StandardMaterial3D
+var lanes:=[-5.15,5.2,1.91,-1.76,5.24,-5.18]
+var forward:=[1,-1,-1,1,-1,1]
+var halo:Node3D
+
+func build(game:Node)->void:
+	track=game.road
+	for i in 10:
+		var car:=Car.new()
+		add_child(car)
+		var spec:String=["rally","hatch","sport","hatch","sport","rally","sport","hatch",game.profile.data.car,game.profile.data.car][i]
+		car.build(game.specs[spec],["ffb126","015886","8d1421","fefbf9","ffbb26","25324c","182545","ffdfb0","54eeff","b8b5ff"][i],false)
+		car.animate(0,0,false,0)
+		if i<6:
+			cars.append(car)
+			distances.append(0)
+		elif i==6:police=car
+		elif i==7:van=car
+		else:
+			var mat:=StandardMaterial3D.new()
+			mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.albedo_color=Color("41f6ff75") if i==8 else Color("cda4ff66")
+			mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			for node in car.find_children("*","MeshInstance3D",true,false):
+				node.material_override=mat
+			if i==8:blue=car
+			else:rival=car
+		car.visible=false
+	var g:RefCounted=track.g
+	lamps=g.mat("goal","ffad29",.24,0,1.6)
+	for s in [-1,1]:
+		g.rod("goal",Vector3(6.5*s,.12,0),Vector3(6.5*s,5,0),.11)
+		g.box("goal",Vector3(5.78*s,5,0),Vector3(1.5,.18,.17))
+		g.rod("goal",Vector3(0,4.7,0),Vector3(s*1.28,5.25,0),.179)
+	gate=g.finish(self,"Dispatch gate")
+	halo=gate
+
+func reset(d:float)->void:
+	for i in cars.size():
+		distances[i]=d+[36,74,156,227,302,405][i]
+		cars[i].visible=false
+	blue.visible=false;rival.visible=false;van.visible=false;police.visible=false
+
+func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool)->void:
+	var d:float=state.along
+	for i in cars.size():
+		var car:=cars[i]
+		var sign_z:int=forward[i]
+		var v:float=sign_z*(11.0+(i%3)*3)
+		distances[i]+=v*dt
+		var gap:float=track.delta(distances[i],d)
+		if gap< -76 or gap>470:
+			distances[i]=d+210+i*32
+			gap=210+i*32
+		car.visible=gap<200 and not benchmark
+		if not car.visible:continue
+		var x:float=lanes[i]
+		car.position=track.pos(distances[i],x,.036)
+		car.basis=track.orient(distances[i])*Basis(Vector3.UP,PI if sign_z<0 else 0)
+		car.animate(v,0,false,dt)
+		if absf(gap)<4.15 and absf(state.offset-x)<1.93 and state.lift<1.1 and state.grace<=0:
+			var normal:Vector3=(state.car.position-car.position).normalized()
+			state.crash(normal,absf(state.speed-v))
+			state.velocity+=track.crossroad(d)*signf(state.offset-x)*2.9
+			state.grace=.5
+			distances[i]+=sign_z*6
+	gate.visible=run.index>=0
+	if gate.visible:
+		var goal:float=start+run.goal()
+		var lane:float=track.bypass(goal) if track.flooding else 0
+		gate.position=track.pos(goal,lane,.02)
+		gate.basis=track.orient(goal)
+	blue.visible=run.index==3 and run.role==1
+	if blue.visible:
+		run.leg.playback(run.elapsed,blue)
+		state.ghost_target=blue.position
+	rival.visible=run.rival.count_frames()>0 and run.elapsed*20<run.rival.count_frames()
+	if rival.visible:run.rival.playback(run.elapsed,rival)
+	police.visible=run.index==3
+	if police.visible:
+		var f:float=start+(run.distance-13 if run.role==0 else run.chase)
+		police.position=track.pos(f,-1.7)
+		police.basis=track.orient(f)
+	van.visible=run.index==2
+	if van.visible:
+		var z:float=start+(130.0 if not run.rescued else run.distance-9)
+		van.position=track.pos(z,5.0 if not run.rescued else track.bypass(z)-1.1)
+		van.basis=track.orient(z)
