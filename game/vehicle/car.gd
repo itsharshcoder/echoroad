@@ -226,8 +226,8 @@ func build_wheels(detail:bool)->Mesh:
 	var bands:Array=[[-.142,.352,"rubber"],[.142,.352,"rubber"],[-.116,.382,"rubber"],[-.08,.39,"rubber"],[.08,.39,"rubber"],[.116,.382,"rubber"]]
 	# Tread and shoulders.
 	for i in 5:
-		var a0:=bands[i]
-		var a1:=bands[i+1]
+		var a0:Array=bands[i]
+		var a1:Array=bands[i+1]
 		g.rod("rubber",Vector3(a0[0]-.02,0,0),Vector3(a1[0]+.02,0,0),a1[1],a1[1],Color.WHITE,segs)
 	g.rod("rubber",Vector3(-.145,0,0),Vector3(-.14,0,0),.355,.31,Color.WHITE,segs)
 	g.rod("rubber",Vector3(.14,0,0),Vector3(.145,0,0),.31,.355,Color.WHITE,segs)

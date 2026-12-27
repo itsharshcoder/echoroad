@@ -86,7 +86,7 @@ func foliage_meshes()->void:
 		var d:float=8.0+i*13.0
 		for s in [-1.0,1.0]:
 			if absf(road.bypass(d))>1.0:continue
-			var x:float=s*(s>0 and 9.0 or 13.5)
+			var x:float=(9.0 if s>0 else 13.5)*s
 			if x<-20.0:continue
 			var p:Vector3=road.land(d,x)
 			if s>0:p=road.pos(d,12.4,-.2)
