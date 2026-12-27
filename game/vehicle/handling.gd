@@ -191,8 +191,8 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var rear_slip:=atan2(sideways+axle_speed,maxf(v,3.0))
 	slip_front=front_slip
 	slip_rear=rear_slip
-	var front:=tyre_curve(front_slip)*load_front
-	var rear:=tyre_curve(rear_slip)*(1.0-load_front)*(.2 if handbrake else 1.0)
+	var front:=-tyre_curve(front_slip)*load_front
+	var rear:=-tyre_curve(rear_slip)*(1.0-load_front)*(.2 if handbrake else 1.0)
 	var side_force:float=(front+rear)*traction*available
 	if handbrake:side_force*=.56
 	if lift<=.22:
