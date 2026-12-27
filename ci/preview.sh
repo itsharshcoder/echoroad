@@ -10,6 +10,11 @@ command -v Xvfb || (sudo apt-get update -qq && sudo apt-get install -y xvfb xaut
 cd game
 "$g" --headless --editor --import > ../out/import.log 2>&1
 if grep -E 'SCRIPT ERROR|Parse Error' ../out/import.log; then exit 1; fi
+: > ../out/parse.log
+while IFS= read -r f; do
+  "$g" --headless --path . --check-only --script "res://${f#./}" >> ../out/parse.log 2>&1 || true
+done < <(find . -name '*.gd' -not -path './.godot/*' | sort)
+if grep -nE 'SCRIPT ERROR|Parse Error|Compile Error' ../out/parse.log; then exit 1; fi
 export LIBGL_ALWAYS_SOFTWARE=1
 timeout 420 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --verbose --audio-driver Dummy --fixed-fps 60 --quit-after 260 -- --review > ../out/drive.log 2>&1
 tail -30 ../out/drive.log

@@ -27,6 +27,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view preview-latest >/dev/null 2>&1 || gh release create preview-latest --title "Preview" --notes "Latest preview screenshots and logs" --prerelease
-          for f in out/*.png out/drive.log out/import.log; do
+          for f in out/*.png out/drive.log out/import.log out/parse.log; do
             [ -s "$f" ] && gh release upload preview-latest "$f" --clobber || true
           done
