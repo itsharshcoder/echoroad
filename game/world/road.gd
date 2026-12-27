@@ -64,12 +64,12 @@ func build()->void:
 		curve.add_point(pts[i],-arm,arm)
 	curve.add_point(pts[0],curve.get_point_in(0),curve.get_point_out(0))
 	length=curve.get_baked_length()
-	g.texture("asphalt","asphalt_02","777c87",.165)
+	g.texture("asphalt","asphalt_02","696b6c",.165)
 	route_road=g.mats.asphalt
 	g.texture("rock","rocky_terrain_02","877669",.44)
 	g.texture("grass","grass_path_2","50743c",.43)
-	g.mat("white","f1e7cb")
-	g.mat("line","ffb832")
+	g.mat("white","dedaca")
+	g.mat("line","ed9b20")
 	g.mat("metal","939699",.34,.55)
 	g.mat("tar","262633")
 	g.mat("stone","ae967c")
@@ -123,10 +123,10 @@ func build()->void:
 				var q:=land(d,b*s)
 				var r:=land(e,b*s)
 				var t:=land(e,a*s)
-				var kind:="rock" if absf(q.y-p.y)>(b-a)*.51 else "grass"
+				var kind:="rock"
 				if s<0:g.quad(kind,q,p,t,r,Color.WHITE,(b-a)/7,step/7)
 				else:g.quad(kind,p,q,r,t,Color.WHITE,(b-a)/7,step/7)
-	g.finish(self,"Cliff cut")
+	g.terrain(self,"Cliff cut")
 	for i in 12:
 		var d:float=i*length/12
 		if absf(bypass(d))>1.0:continue
@@ -155,9 +155,9 @@ func build()->void:
 func land(d:float,x:float)->Vector3:
 	var p:=pos(d,x)
 	var a:=absf(x)-8.3
-	var hill:=terrain.get_noise_2d(p.x,p.z)
+	var hill:=terrain.get_noise_2d(p.x*.69,p.z*.69)
 	var coast:=d/length<.327 or d/length>.706
-	var h:=minf(a,44.0)*(.62+hill*.68)+hill*minf(15,a*.5)
+	var h:=minf(a,44.0)*(.51+hill*.59)+hill*minf(12,a*.45)
 	if not coast:h=.016*a+hill*minf(3,a*.12)
 	if x<0 and coast:h=-a*(.48+hill*.22)
 	if d/length>.75 and x>0:h*=.32

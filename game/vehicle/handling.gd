@@ -192,6 +192,8 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	pitch=lerpf(pitch,grade+clampf(accel*.003,-.043,.033)+bounce*.012,dt*9)
 	lean=lerpf(lean,clampf(-yaw_rate*v*.004,-.105,.105),dt*7)
 	car.rotation=Vector3(pitch,heading,lean)
+	car.shadow.visible=lift<.08
+	car.shadow.rotation=Vector3(grade-pitch,0,-lean)
 	car.animate(speed,-wheel_angle,braking,dt)
 	gear=clampi(1+int(v/speed_limit*5.6),1,6)
 	engine_rpm=lerpf(engine_rpm,clampf(.19+v/speed_limit*5.6-(gear-1)*.9,.15,1),dt*9)

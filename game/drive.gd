@@ -74,7 +74,8 @@ func _ready()->void:
 	add_child(layer)
 	layer.add_child(hud)
 	hud.game=self
-	add_child(motor_audio)
+	if not review:add_child(motor_audio)
+	else:motor_audio.free()
 	apply_quality()
 	make_marks()
 	start(-1)
@@ -161,10 +162,11 @@ func weather()->void:
 	road.obstacles.visible=road.gate
 	sun.light_color=Color("ffe9ca").lerp(Color("ff9953"),golden).lerp(Color("93bcfe"),night)
 	sun.light_energy=1.17-.8*rain-.98*night
-	sun.rotation_degrees=Vector3(-34+golden*21,69+22*golden,0)
-	env.background_energy_multiplier=1-.71*rain-.97*night
+	sun.rotation_degrees=Vector3(-34+golden*21,-47+106*golden,0)
+	env.background_energy_multiplier=1.38-1.1*rain-1.35*night
+	for mat in driver.coatings:mat.set_shader_parameter("daylight",1.0-.87*night-.64*rain)
 	env.ambient_light_energy=.38-.27*night-.08*rain
-	env.fog_density=.00061+rain*.0035+night*.0009
+	env.fog_density=.00043+rain*.0032+night*.0009
 	env.fog_light_color=Color("7897af").lerp(Color("e89463"),golden).lerp(Color("142637"),night)
 	road.route_road.roughness=.78-rain*.56
 	road.water.set_shader_parameter("brightness",1.0-night*.84-rain*.43)
@@ -261,7 +263,7 @@ func command(k:String)->void:
 				change("brief");return
 			if k.begins_with("color"):
 				data.paint=colors[k.right(1).to_int()]
-				driver.paint.albedo_color=Color(data.paint)
+				driver.repaint(data.paint)
 			elif data.has(k):data[k]=not data[k]
 	if not review:profile.save()
 	hud.queue_redraw()
@@ -345,7 +347,7 @@ func step_game(dt:float)->void:
 			mark.visible=true;mark.basis=road.orient(motor.along)
 			mark.position=road.pos(motor.along-1.27,motor.offset+x,.042)
 	if motor.hits!=previous_hits:
-		motor_audio.hit=1
+		if not review:motor_audio.hit=1
 		previous_hits=motor.hits
 		if profile.data.vibrate and OS.has_feature("android"):Input.vibrate_handheld(43)
 		memory(-7,0,0,0)
@@ -468,12 +470,14 @@ func shots()->void:
 	for i in 127:step_game(1.0/60)
 	await take("rain")
 	start(-1)
-	motor.place(road.length*.055)
+	motor.place(road.length*.018)
 	change("garage")
 	fleet.visible=false
 	camera.position=driver.position+driver.basis*Vector3(4.12,1.59,4.27)
 	camera.look_at(driver.position+Vector3.UP*.62)
 	await take("garage")
+	change("map")
+	await take("map")
 	get_tree().quit()
 
 func take(id:String)->void:

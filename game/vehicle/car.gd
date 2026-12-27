@@ -10,9 +10,38 @@ var body:String
 var shell:Node3D
 var light:SpotLight3D
 var spin:float=0
+var coatings:Array[ShaderMaterial]=[]
+var shadow:MeshInstance3D
+
+func repaint(tone:String)->void:
+	paint.albedo_color=Color(tone)
+	coatings[0].set_shader_parameter("lacquer",Color(tone))
+
+func coat(node:MeshInstance3D)->void:
+	for key in ["paint","glass"]:
+		var mat:=ShaderMaterial.new()
+		mat.shader=load("res://vehicle/finish.gdshader")
+		mat.set_shader_parameter("lacquer",g.mats[key].albedo_color)
+		mat.set_shader_parameter("scenery",load("res://assets/kloofendal_48d_partly_cloudy_puresky_2k.hdr"))
+		mat.set_shader_parameter("tinted",key=="glass")
+		for i in node.mesh.get_surface_count():
+			if node.mesh.surface_get_material(i)==g.mats[key]:node.set_surface_override_material(i,mat)
+		coatings.append(mat)
+	shadow=MeshInstance3D.new()
+	var plane:=PlaneMesh.new()
+	plane.size=Vector2(3.24,6.56)
+	var sm:=ShaderMaterial.new()
+	sm.shader=load("res://vehicle/contact.gdshader")
+	plane.material=sm
+	shadow.mesh=plane
+	shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shadow)
+	shadow.position.y=.034
 
 func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	body=spec.body
+	g.simplified=not detail
+	g.mat("batch","ffffff",.48,.15)
 	axle=float(spec.wheelbase)*.5
 	track=.914 if body=="sport" else .82
 	shell=Node3D.new()
@@ -71,7 +100,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		g.rod("paint",Vector3(s*.88,.205,-.94),Vector3(s*.984,.203,.8),.018)
 		g.rod("black",Vector3(s*.814,.8*h,.566),Vector3(s*.65,cap-.028,.43),.039)
 		g.box("carbon",Vector3(s*.97,.63*h,.1),Vector3(.025,.028,.173))
-		for i in 9:
+		for i in (9 if detail else 0):
 			var a:=PI*i/9
 			var b:=PI*(i+1)/9
 			for sign_z in [-1,1]:
@@ -122,7 +151,8 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	g.box("carbon",Vector3(0,.275,-2.191),Vector3(1.71*w,.254,.17))
 	g.box("black",Vector3(0,.164,-2.167),Vector3(1.851*w,.071,.3))
 	if body=="rally":g.box("carbon",Vector3(0,1.335,2.013),Vector3(2.0,.065,.22))
-	g.finish(shell,"Coachwork")
+	var node:=g.finish(shell,"Coachwork")
+	if detail:coat(node)
 	var disc:MeshInstance3D
 	for z in [-axle,axle]:
 		for x in [-track,track]:
@@ -130,7 +160,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 				for band in [[-.158,.347,"rubber"],[-.114,.379,"rubber"],[.095,.379,"rubber"],[.145,.348,"rubber"],[.154,.288,"grid"],[.158,.272,"steel"],[.163,.253,"black"]]:
 					g.rod(band[2],Vector3(band[0]-.048,0,0),Vector3(band[0],0,0),band[1],-1,Color.WHITE,detail_count(detail))
 				g.rod("rubber",Vector3(-.123,0,0),Vector3(.105,0,0),.38,-1,Color.WHITE,detail_count(detail))
-				for i in 10:
+				for i in (10 if detail else 0):
 					var rot:=Basis(Vector3.RIGHT,i*TAU/10)
 					g.box("steel",rot*Vector3(.166,.137,0),Vector3(.021,.218,.022),Color.WHITE,rot)
 				g.rod("grid",Vector3(.151,0,0),Vector3(.181,0,0),.06)

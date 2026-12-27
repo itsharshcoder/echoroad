@@ -44,10 +44,8 @@ func populate(road:Node3D,g:RefCounted)->void:
 				var b:=ridge(road,i+1,j,layer)
 				var c:=ridge(road,i+1,j+1,layer)
 				var d:=ridge(road,i,j+1,layer)
-				var hue:=Color("233e5b") if layer else Color("1a322d")
-				if c.y>124: hue=hue.lerp(Color("d6ddde"),clampf((c.y-124)/55,0,1))
-				g.quad("rock",a,b,c,d,hue,1.6,1.6)
-	g.finish(road,"Western Ghats")
+				g.quad("rock",a,b,c,d)
+	g.terrain(road,"Western Ghats")
 	var shades:=["cb6344","f4cf8b","58acb1","f1ad60","c28262","d7d3b7","559595"]
 	for block in 7:
 		for j in 10:
@@ -71,6 +69,13 @@ func populate(road:Node3D,g:RefCounted)->void:
 					g.box("stone",p-side*b.x*5.24+Vector3.UP*floor_id*3.32,Vector3(1.33,.16,width),Color.WHITE,b)
 				for n in 10:
 					g.box("rust" if n%2 else "white",p-side*b.x*5.86+b.z*(n-4.5)*width/10+Vector3.UP*2.97,Vector3(2.1,.17,width/10),Color.WHITE,b*Basis(Vector3.BACK,.254*side))
+				for pane in 6:
+					var at:Vector3=p-side*b.x*5.26+b.z*(pane-2.5)*width*.162
+					g.box("wood",at+Vector3.UP*1.4,Vector3(.1,2.8,.086),Color.WHITE,b)
+					if pane%3!=0:
+						g.box("stone",at-side*b.x*.22+Vector3.UP*.51,Vector3(.6,1.02,1.48),Color.WHITE,b)
+						for bin in 3:
+							g.box("building",at-side*b.x*.26+b.z*(bin-1)*.46+Vector3.UP*1.17,Vector3(.53,.27,.43),Color(shades[(j+bin)%7]),b)
 				if j%3==0:g.rod("tar",p+Vector3.UP*count*3.31,p+Vector3.UP*(count*3.31+2.2),1.22)
 		var built:MeshInstance3D=g.finish(road,"Bazaar")
 		built.visibility_range_end=240
@@ -107,7 +112,7 @@ func populate(road:Node3D,g:RefCounted)->void:
 func ridge(road:Node3D,i:int,j:int,layer:int)->Vector3:
 	var x:=i*8.0-820
 	var z:float=-414-j*9-layer*194
-	var h:float=(88+57*layer+29*sin(x*.015)+14*sin(x*.038)+54*road.terrain.get_noise_2d(x*.48,z*.48))*(j/21.0)-14
+	var h:float=(73+93*layer+28*sin(x*.018)+11*sin(x*.034)+51*road.terrain.get_noise_2d(x*.34,z*.34))*(j/21.0)-14
 	return Vector3(x,h,z)
 
 func instances(road:Node3D,transforms:Array[Transform3D],mesh:Mesh,reach:float)->void:
@@ -149,7 +154,13 @@ func tree(road:Node3D,g:RefCounted,palm:bool)->Mesh:
 	else:
 		for j in 7:
 			var p:=Vector3.UP*(2+j*1.53)+Vector3.RIGHT*.5
-			g.rod("leaf",p,p+Vector3.UP*(5.4-.2*j),3.8-j*.38,.044,Color("183e29").lightened(.022*j),9)
+			for k in 9:
+				var a:=Vector3.RIGHT.rotated(Vector3.UP,k*TAU/9+j*2.4)
+				var b:=a.rotated(Vector3.UP,.77)
+				var r:float=(3.65-j*.43)*random.randf_range(.72,1.12)
+				var tint:=Color("143621").lightened(.018*j+random.randf_range(0,.037))
+				g.quad("leaf",p+a*r,p+b*r*.74,p+Vector3.UP*3.81,p+a*r*.51+Vector3.UP*2.1,tint)
+				g.quad("leaf",p+a*r,p+a*r*.5+Vector3.UP*2.1,p+Vector3.UP*2.89,p-a*.11,tint)
 	var node:MeshInstance3D=g.finish(road,"Tree")
 	node.visible=false
 	return node.mesh

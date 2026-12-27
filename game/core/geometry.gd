@@ -2,6 +2,20 @@ extends RefCounted
 # Mesh batches by material. Coordinates are metres. Vehicle nose points down -Z.
 var batches: Dictionary = {}
 var mats: Dictionary = {}
+var simplified:=false
+var tint_key:=""
+
+func terrain(parent:Node3D,label:String)->void:
+	var st:SurfaceTool=batches.rock
+	st.generate_normals()
+	mats.rock.normal_enabled=false
+	var node:=finish(parent,label)
+	var material:=ShaderMaterial.new()
+	material.shader=load("res://world/slopes.gdshader")
+	material.set_shader_parameter("stone",mats.rock.albedo_texture)
+	material.set_shader_parameter("field",mats.grass.albedo_texture)
+	node.material_override=material
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func mat(key: String, color: String, rough: float = .8, metal: float = 0.0, glow: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -26,6 +40,9 @@ func texture(key: String, file: String, color: String, strength: float) -> void:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 func batch(k: String) -> SurfaceTool:
+	if simplified:
+		tint_key=k
+		k="batch"
 	if not batches.has(k):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -36,7 +53,7 @@ func batch(k: String) -> SurfaceTool:
 func point(st: SurfaceTool,v: Vector3,n: Vector3,uv: Vector2,tint: Color) -> void:
 	st.set_normal(n)
 	st.set_uv(uv)
-	st.set_color(tint)
+	st.set_color(tint*mats[tint_key].albedo_color if simplified else tint)
 	st.add_vertex(v)
 
 func quad(k:String,a:Vector3,b:Vector3,c:Vector3,d:Vector3,tint:Color=Color.WHITE,u:float=1,v:float=1) -> void:
@@ -69,7 +86,10 @@ func rod(k:String,a:Vector3,b:Vector3,r:float,end:float=-1,tint:Color=Color.WHIT
 		var u:=x.rotated(axis,TAU*i/count)
 		var w:=x.rotated(axis,TAU*(i+1)/count)
 		quad(k,a+u*r,a+w*r,b+w*end,b+u*end,tint)
-		quad(k,b,b+u*end,b+w*end,b,tint)
+		var st:=batch(k)
+		point(st,b,axis,Vector2.ZERO,tint)
+		point(st,b+w*end,axis,Vector2.UP,tint)
+		point(st,b+u*end,axis,Vector2.RIGHT,tint)
 
 func finish(parent: Node3D, label:String, collidable:bool=false) -> MeshInstance3D:
 	var mesh:=ArrayMesh.new()
