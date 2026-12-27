@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "TITLE_TOP"
+msgstr "ECHO"
+
+msgid "TITLE_BASE"
+msgstr "ROADS"
+
+msgid "CHECK"
+msgstr "ANDROID    /    BUILD  00"
+
+msgid "TEST_TAP"
+msgstr "Tap to check touch"
+
+msgid "TEST_OK"
+msgstr "Touch works"
+
+msgid "TEST_NOTE"
+msgstr "Launch test only    /    Driving starts in Phase 1"
