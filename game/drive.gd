@@ -280,6 +280,7 @@ func change(to:String)->void:
 	if is_instance_valid(motor_audio):motor_audio.stream_paused=mode!="drive"
 
 func start(idx:int,second:bool=false)->void:
+	fleet.visible=true
 	voice.stop_all()
 	hud.subtitle_time=0
 	hud.popup_time=0
@@ -339,7 +340,7 @@ func weather()->void:
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=night>.02
 	env.background_energy_multiplier=1.38-.95*rain-1.363*night-.82*golden
-	env.ambient_light_energy=.41+.29*night-.08*rain
+	env.ambient_light_energy=.43+.29*night-.08*rain+.16*golden
 	env.tonemap_exposure=.96-.12*golden-.07*rain+.1*night
 	env.fog_density=.00136+rain*.0031+night*.0011
 	env.fog_light_color=Color("89a6c3").lerp(Color("ba896b"),golden).lerp(Color("16283e"),night)
@@ -976,7 +977,9 @@ func take(id:String)->void:
 	update_post()
 	update_reflection()
 	hud.queue_redraw()
-	for j in 2:await RenderingServer.frame_post_draw
+	for j in (6 if quality==0 else 2):await RenderingServer.frame_post_draw
 	print("METRIC ",id," draw calls ",int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))," primitives ",int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+	if quality==0 and (not hud.targets.has("gas") or not fleet.visible or hud.panel.targets.is_empty()):
+		push_error("Low controls or traffic missing")
 	var im:=get_viewport().get_texture().get_image()
 	im.save_png(ProjectSettings.globalize_path("res://../out/"+id+".png"))

@@ -98,7 +98,7 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		car.position=track.pos(distances[i],x,.036)
 		car.basis=track.orient(distances[i])*Basis(Vector3.UP,PI if sign_z<0 else 0)
 		if absf(gap)<60:car.animate(v,0,false,dt)
-		for w in car.wheels:w.visible=absf(gap)<64.
+		for w in car.wheels:w.visible=absf(gap)<(42. if reach<150. else 64.)
 		if absf(gap)<4.15 and absf(state.offset-x)<1.93 and state.lift<1.1 and state.grace<=0:
 			var normal:Vector3=(state.car.position-car.position).normalized()
 			state.crash(normal,absf(state.speed-v))

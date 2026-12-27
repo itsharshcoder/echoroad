@@ -33,6 +33,7 @@ var river:MeshInstance3D
 var river_mat:ShaderMaterial
 var props:Dictionary={}
 var district_items:Array[MeshInstance3D]=[]
+var foliage:Dictionary={}
 var small_props:Array[Node3D]=[]
 var town_chunks:Array[MeshInstance3D]=[]
 
@@ -548,7 +549,10 @@ func apply_quality(q:int)->void:
 	for m in g.weather_mats:
 		m.set_shader_parameter("pom_steps",steps)
 	for obj in small_props:obj.visible=q>0
-	for block in town_chunks:block.visibility_range_end=[91.,151.,211.][q]
+	for obj in foliage:
+		obj.visibility_range_end=foliage[obj]*(.63 if q==0 else 1.)
+		obj.multimesh.visible_instance_count=ceili(obj.multimesh.instance_count*.68) if q==0 else -1
+	for block in town_chunks:block.visibility_range_end=[89.,151.,211.][q]
 
 func set_weather(rain:float,night:float,golden:float)->void:
 	for m in g.weather_mats:

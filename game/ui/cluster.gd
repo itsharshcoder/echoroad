@@ -24,6 +24,10 @@ var subtitle_time:float=0.0
 var popup_text:String=""
 var popup_time:float=0.0
 var speed_shown:float=0.0
+var controls_only:=false
+var control_view:SubViewport
+var panel:Control
+var panel_state:Array=[]
 
 func _ready()->void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -144,6 +148,9 @@ func _draw()->void:
 	pad=H-42
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*ratio)
 	targets.clear()
+	if controls_only:
+		instruments(game.profile.data.size)
+		return
 	if game.mode=="layout":
 		draw_rect(Rect2(0,0,W,H),INK)
 		label(Vector2(W*.5,78),tr("DRAG"),25,WHITE,true,true,W-570)
@@ -176,10 +183,6 @@ func hud()->void:
 	targets["map"]=Rect2(map_p-Vector2.ONE*89,Vector2.ONE*178)
 	if run.index<0 and not game.debug and not game.benchmark:
 		action("jobs",tr("JOBS"),map_p.x-84,218,168,44)
-	# Top right buttons.
-	disc("pause",Vector2(W-margin-31,62),30)
-	disc("camera",Vector2(W-margin-106,62),30)
-	disc("reset",Vector2(W-margin-181,62),30)
 	# Top centre banner.
 	if game.benchmark:
 		section(Rect2(W*.5-230,28,460,60))
@@ -213,8 +216,48 @@ func hud()->void:
 		section(Rect2(W*.5-260,y,520,62 if cut>0 else 39),Color("061422cf"),10)
 		label(Vector2(W*.5,y+25),subtitle.left(cut) if cut>0 else subtitle,17,WHITE,false,true,494)
 		if cut>0:label(Vector2(W*.5,y+48),subtitle.substr(cut+1),17,WHITE,false,true,494)
-	controls(scale_pad)
+	if game.quality==0:cached_controls(scale_pad)
+	else:instruments(scale_pad)
 	if game.debug or game.benchmark:stats()
+
+func instruments(scale_pad:float)->void:
+	disc("pause",Vector2(W-margin-31,62),30)
+	disc("camera",Vector2(W-margin-106,62),30)
+	disc("reset",Vector2(W-margin-181,62),30)
+	controls(scale_pad)
+
+func prepare_cache()->void:
+	control_view=SubViewport.new()
+	control_view.disable_3d=true
+	control_view.transparent_bg=true
+	control_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	add_child(control_view)
+	panel=get_script().new()
+	panel.controls_only=true
+	panel.game=game
+	control_view.add_child(panel)
+	panel.set_process_input(false)
+	panel.set_process(false)
+
+func cached_controls(scale_pad:float)->void:
+	# Touch targets stay in canvas coordinates. Refresh the static art only
+	# when a press, layout change or resize makes the previous texture stale.
+	if not control_view:
+		prepare_cache.call_deferred()
+		instruments(scale_pad)
+		return
+	var state:=[size,scale_pad,game.profile.data.large,game.profile.data.layout.hash(),pointers.hash()]
+	if panel_state!=state:
+		panel_state=state
+		control_view.size=Vector2i(size)
+		panel.pointers=pointers.duplicate()
+		panel.queue_redraw()
+		control_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+		instruments(scale_pad)
+	elif panel.targets.is_empty():instruments(scale_pad)
+	else:
+		draw_texture_rect(control_view.get_texture(),Rect2(0,0,W,H),false)
+		targets.merge(panel.targets,true)
 
 func _popup(p:Vector2,text:String,a:float)->void:
 	label(p,text,27,Color(GOLD,a),true,true,460)

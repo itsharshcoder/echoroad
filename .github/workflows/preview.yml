@@ -21,4 +21,3 @@ jobs:
           name: Gameplay
           path: out/
           retention-days: 10
-

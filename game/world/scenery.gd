@@ -168,6 +168,7 @@ func instances(transforms:Array[Transform3D],mesh:Mesh,reach:float)->void:
 			m.set_instance_color(i,Color(v*random.randf_range(.9,1.08),v,v*(0.85+0.25*random.randf()),1.0))
 		obj.multimesh=m
 		obj.visibility_range_end=reach
+		road.foliage[obj]=reach
 		obj.visibility_range_end_margin=18.0
 		obj.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		road.add_child(obj)
@@ -434,6 +435,7 @@ func shop_label(at:Vector3,b:Basis,side:float,text:String,col:Color)->void:
 	label.visibility_range_end=95.0
 	label.no_depth_test=false
 	road.add_child(label)
+	road.small_props.append(label)
 
 func stall(d:float,side:float)->void:
 	var b:=Basis.looking_at(road.tangent(d),Vector3.UP)
@@ -535,7 +537,7 @@ func flush_models()->void:
 				node.visibility_range_end=reach
 				node.visibility_range_end_margin=8.0
 				road.add_child(node)
-				if name in ["basket","planter","potted","bucket","buoy","pot","diya","ceramic"]:road.small_props.append(node)
+				if name in ["basket","planter","potted","bucket","buoy","pot","diya","ceramic","crate","table"]:road.small_props.append(node)
 				if not road.props.has(name):road.props[name]=node
 		root.free()
 
