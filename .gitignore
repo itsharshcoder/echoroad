@@ -1,0 +1,10 @@
+**/.godot/
+*.keystore
+*.jks
+*.apk
+*.aab
+*.idsig
+*.p12
+.env*
+out/
+system-commandline-sentinel-files/
