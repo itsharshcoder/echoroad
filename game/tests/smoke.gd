@@ -132,8 +132,12 @@ func verify()->void:
 	check(game.profile.data.coins==234,"backup recovery")
 	print("RESULT ", "FAIL" if failed else "PASS")
 	game.motor_audio.release()
-	# Let the audio server consume its queued stop before ending the scene tree.
-	await create_timer(.3).timeout
+	game.voice.release()
+	game.sfx.release()
+	game.ambience.release()
+	# Let the audio server drop every stopped OGG playback before ending the scene tree.
+	await create_timer(.9,true,false,true).timeout
 	game.queue_free()
 	await process_frame
+	await create_timer(.4,true,false,true).timeout
 	quit(1 if failed else 0)

@@ -775,9 +775,9 @@ func lighting()->void:
 	env.glow_hdr_threshold=1.05
 	env.glow_strength=1.0
 	env.ssao_enabled=true
-	env.ssao_radius=1.7
-	env.ssao_intensity=1.5
-	env.ssao_power=1.6
+	env.ssao_radius=1.2
+	env.ssao_intensity=1.05
+	env.ssao_power=1.4
 	env.adjustment_enabled=true
 	env.adjustment_brightness=1.0
 	env.adjustment_contrast=1.05
