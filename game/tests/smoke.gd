@@ -135,9 +135,9 @@ func verify()->void:
 	game.voice.release()
 	game.sfx.release()
 	game.ambience.release()
-	# Let the audio server drop every stopped OGG playback before ending the scene tree.
-	await create_timer(.9,true,false,true).timeout
+	# Block briefly so the audio thread drops every stopped playback before ending the scene tree.
+	OS.delay_msec(700)
 	game.queue_free()
 	await process_frame
-	await create_timer(.4,true,false,true).timeout
+	OS.delay_msec(500)
 	quit(1 if failed else 0)

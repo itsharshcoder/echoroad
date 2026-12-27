@@ -113,13 +113,15 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		var top:float=row[3]
 		var mid:float=row[4]
 		var gap:=absf(absf(z)-axle)
-		var rocker:float=maxf(.2,y-.1)
-		# Wheel wells: the body side rises into a round arch opening over each wheel.
-		var side_low:float=rocker
-		if gap<=.5:side_low=maxf(rocker,.3+sqrt(maxf(0,.25-gap*gap)))
+		# Wheel wells: the body side rises into a round arch opening over each wheel
+		# while the sill stays low between the wheels.
+		var arch_top:float=0.0
+		if gap<=.5:arch_top=.3+sqrt(maxf(0,.25-gap*gap))
+		var side_low:float=maxf(.2,arch_top)
+		var side_y:float=maxf(y,arch_top)
 		rows.append([
-			Vector3(r*.84,maxf(.17,y-.12),z),Vector3(.985*r,side_low,z),Vector3(r,maxf(y+.2,side_low),z),
-			Vector3(.985*r,maxf(top-.05,side_low),z),Vector3(.9*r,top,z),Vector3(.75*r,top-.018,z),
+			Vector3(r*.84,.165,z),Vector3(.985*r,side_low,z),Vector3(r,side_y,z),
+			Vector3(.985*r,maxf(top-.05,side_y),z),Vector3(.9*r,top,z),Vector3(.75*r,top-.018,z),
 			Vector3(.61*r,mid,z),Vector3(0,mid+.03,z)])
 	rows=sub_rows(rows,4)
 	skin(rows,["carbon","paint","paint","paint","paint","paint","paint"])

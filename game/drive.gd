@@ -316,7 +316,7 @@ func weather()->void:
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=night>.02
 	env.background_energy_multiplier=1.15-0.72*rain-1.0*night
-	env.ambient_light_energy=.56-.12*night-.15*rain
+	env.ambient_light_energy=.56+.3*night-.15*rain
 	env.tonemap_exposure=1.02-.14*golden-.08*rain+.1*night
 	env.fog_density=.00055+rain*.0031+night*.0011
 	env.fog_light_color=Color("93b6d2").lerp(Color("f0a878"),golden).lerp(Color("16283e"),night)
@@ -897,8 +897,10 @@ func shots()->void:
 	command("layout")
 	await take("controls")
 	release_audio()
-	# Give the audio server real time to drop stopped OGG playbacks before teardown.
-	await get_tree().create_timer(0.8,true,false,true).timeout
+	# Block briefly so the audio thread finishes dropping every stopped playback before teardown.
+	OS.delay_msec(700)
+	await get_tree().process_frame
+	OS.delay_msec(400)
 	get_tree().quit()
 
 func take(id:String)->void:
