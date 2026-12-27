@@ -61,14 +61,14 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	paint.clearcoat_enabled=true
 	paint.clearcoat=.9
 	paint.clearcoat_roughness=.1
-	g.mat("glass","0a141e",.06,.75)
+	g.mat("glass","1c3042",.07,.8)
 	g.mat("carbon","0e1116",.4,.35)
 	g.mat("rubber","0f1013",.86)
 	g.mat("sidewall","1a1b1f",.9)
 	g.mat("black","040508",.62)
-	g.mat("steel","8b9098",.24,.86)
-	g.mat("chrome","e9ecef",.08,.95)
-	g.mat("silver","f2f0e6",.26,.5)
+	g.mat("steel","9aa0a8",.26,.8)
+	g.mat("chrome","eef1f4",.08,.9)
+	g.mat("silver","f7f5ef",.22,.7)
 	g.mat("lamp","d6f4ff",.14,.25,2.8)
 	head_mat=g.mats.lamp
 	g.mat("red","ff1c12",.22,.1,1.5)
@@ -247,7 +247,7 @@ func build_wheels(detail:bool)->Mesh:
 		g.rod("chrome",Vector3(x+sx*.006,0,0),Vector3(x+sx*.014,0,0),.308,.298,Color.WHITE,segs)
 		g.rod("grid",Vector3(x+sx*.014,0,0),Vector3(x+sx*.018,0,0),.298,.292,Color.WHITE,segs)
 	# Rim barrel (recessed), brake disc, hub and caliper visible behind the spokes.
-	g.rod("grid",Vector3(-.115,0,0),Vector3(.115,0,0),.286,.286,Color.WHITE,segs)
+	g.rod("steel",Vector3(-.115,0,0),Vector3(.115,0,0),.286,.286,Color(.62,.64,.68),segs)
 	g.rod("disc",Vector3(-.07,0,0),Vector3(.07,0,0),.215,.215,Color.WHITE,segs)
 	g.rod("steel",Vector3(-.1,0,0),Vector3(.1,0,0),.075,.075,Color.WHITE,10)
 	if detail:
@@ -259,10 +259,10 @@ func build_wheels(detail:bool)->Mesh:
 		for twin in [-1.0,1.0]:
 			for sx in [-1.0,1.0]:
 				var rot:=Basis(Vector3.RIGHT,i*TAU/spokes+twin*.115)
-				var mid:Vector3=rot*Vector3(0,.16,0)+Vector3(sx*.126,0,0)
-				g.box("silver",mid,Vector3(.04,.21,.034),Color.WHITE,rot)
-				var lip:Vector3=rot*Vector3(0,.265,0)+Vector3(sx*.13,0,0)
-				g.box("silver",lip,Vector3(.034,.06,.05),Color.WHITE,rot)
+				var mid:Vector3=rot*Vector3(0,.165,0)+Vector3(sx*.13,0,0)
+				g.box("silver",mid,Vector3(.046,.235,.052),Color.WHITE,rot)
+				var lip:Vector3=rot*Vector3(0,.262,0)+Vector3(sx*.136,0,0)
+				g.box("silver",lip,Vector3(.036,.075,.08),Color.WHITE,rot)
 	# Hub cap and badge.
 	for sx in [-1.0,1.0]:
 		g.rod("chrome",Vector3(sx*.1,0,0),Vector3(sx*.146,0,0),.07,.05,Color.WHITE,12)
@@ -326,6 +326,10 @@ func skin(rows:Array,keys:Array,cabin:bool=false)->void:
 					var b:int=j+v[1]
 					var along:Vector3=rows[mini(a+1,rows.size()-1)][b]-rows[maxi(a-1,0)][b]
 					var across:Vector3=rows[a][mini(b+1,keys.size())]-rows[a][maxi(b-1,0)]
-					var normal:=across.cross(along).normalized()
-					if normal.length()<.001:normal=Vector3.UP
-					g.point(st,rows[a][b]*mirror,normal*mirror,Vector2.ZERO,Color.WHITE)
+					var normal:=across.cross(along)
+					if normal.length()<.0001:normal=Vector3.UP
+					normal=normal.normalized()*mirror
+					# Point every vertex normal outward (up on the deck, sideways on the flanks).
+					var outward:=Vector3(sign_x*(.6 if j<3 else .2),(.3 if j<3 else 1.0),0.0)
+					if normal.dot(outward)<0.0:normal=-normal
+					g.point(st,rows[a][b]*mirror,normal,Vector2.ZERO,Color.WHITE)

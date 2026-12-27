@@ -67,7 +67,7 @@ void fragment() {
 	float spec = pow(max(dot(normalize((VIEW_MATRIX * vec4(fwn, 0.0)).xyz), normalize((VIEW_MATRIX * vec4(hn, 0.0)).xyz)), 0.0), tinted ? 220.0 : 160.0);
 	float glint = pow(max(dot(reflect(-sun_dir, fwn), wv), 0.0), 48.0) * smoothstep(0.62, 0.95, h1) * (tinted ? 0.1 : 1.0);
 
-	vec3 base = lacquer * (tinted ? 0.3 : 1.0);
+	vec3 base = lacquer * (tinted ? 0.55 : 1.0);
 	float dn = hash13(floor(wp * 1.7) + 3.1);
 	float low = 1.0 - smoothstep(0.15, 1.15, wp.y);
 	float dirt_mask = clamp(dirt, 0.0, 1.0) * smoothstep(0.22, 0.95, dn * 0.6 + low * 0.8);
@@ -75,8 +75,8 @@ void fragment() {
 
 	float wet = clamp(wetness, 0.0, 1.0);
 	ALBEDO = base * mix(1.0, 0.86, wet);
-	ROUGHNESS = tinted ? 0.05 : mix(mix(0.24, 0.62, dirt_mask), 0.09, wet * 0.7);
-	METALLIC = tinted ? 0.85 : mix(0.38, 0.15, dirt_mask);
+	ROUGHNESS = tinted ? 0.07 : mix(mix(0.24, 0.62, dirt_mask), 0.09, wet * 0.7);
+	METALLIC = tinted ? 0.7 : mix(0.38, 0.15, dirt_mask);
 	SPECULAR = 0.62;
 
 	EMISSION = refl * fres * gloss * reflection_strength

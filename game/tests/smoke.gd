@@ -74,8 +74,10 @@ func verify()->void:
 	check(run.daily("2026-04-05")==run.daily("2026-04-05"),"daily")
 	for idx in 5:
 		game.start(idx)
+		print("Care before mission ",idx,": ",data.care," gate ",road.gate)
 		for leg in (2 if idx==3 else 1):
 			var f:=0
+			var _h0:int=m.hits
 			while game.mode=="drive" and run.role==leg and f<5400:
 				var target:float=clampf(12.0+run.elapsed,12,18 if idx==2 else 21)
 				var d:float=m.along+clampf(m.speed*.64,6,15)
@@ -85,6 +87,9 @@ func verify()->void:
 				game.hud.pointers[1]="gas" if m.speed<target else ""
 				game.hud.pointers[2]=("left" if angle>0 else "right") if absf(angle)>.045 else ""
 				game.step_game(1.0/60)
+				if m.hits>_h0:
+					print("  HIT frac %.3f offset %.2f speed %.1f care %d" % [m.along/road.length,m.offset,m.speed,int(data.care)])
+					_h0=m.hits
 				f+=1
 			print("Mission ",idx," leg ",leg," ",run.reason," time ",run.elapsed," hits ",m.hits," distance ",run.distance)
 		check(run.solved,"mission "+str(idx))

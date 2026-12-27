@@ -312,11 +312,12 @@ func weather()->void:
 	sun.light_energy=1.3-.72*rain-1.1*night-.2*golden
 	sun.rotation_degrees=Vector3(-47+golden*23,-67+126*golden+night*14,0)
 	# Cool moon fill so the city stays readable at night.
-	moon.light_energy=.85*night
+	moon.light_energy=.9*night
+	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=night>.02
 	env.background_energy_multiplier=1.15-0.72*rain-1.0*night
 	env.ambient_light_energy=.56-.12*night-.15*rain
-	env.tonemap_exposure=1.02-.14*golden-.08*rain
+	env.tonemap_exposure=1.02-.14*golden-.08*rain+.1*night
 	env.fog_density=.00055+rain*.0031+night*.0011
 	env.fog_light_color=Color("93b6d2").lerp(Color("f0a878"),golden).lerp(Color("16283e"),night)
 	env.glow_intensity=.4+night*.45
@@ -792,7 +793,7 @@ func lighting()->void:
 	env.fog_sun_scatter=.32
 	env.fog_height=12.0
 	env.fog_height_density=.018
-	moon.rotation_degrees=Vector3(-52,148,0)
+	moon.rotation_degrees=Vector3(-56,90,0)
 	moon.light_color=Color("a9bdf0")
 	moon.light_energy=0.0
 	moon.shadow_enabled=false
