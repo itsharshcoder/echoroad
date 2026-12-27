@@ -756,7 +756,6 @@ func _process(dt:float)->void:
 		ambience.update(rain,0,0,night,0,0.8,profile.data.audio,road.valley(motor.along)*.6)
 	if road.ferris:road.ferris.rotation.x+=dt*.16
 	for t in road.turbines:t.rotation.z+=dt*.9
-	if sky_ref:sky_ref.sky_rotation.y+=dt*.0032
 	if birds:birds.update(dt)
 	road.follow_sea(camera.position)
 	sea_pulse+=dt
@@ -944,7 +943,6 @@ func shots()->void:
 func take(id:String)->void:
 	if mode=="drive":follow(1,true)
 	if birds:birds.update(.04)
-	if sky_ref:sky_ref.sky_rotation.y+=.02
 	weather()
 	update_post()
 	update_reflection()

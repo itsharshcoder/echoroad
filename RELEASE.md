@@ -23,7 +23,7 @@ On desktop, use WASD or the arrow keys, Space for drift, Shift for boost, C for 
 ## Realism pass and countryside valley (27 December 2026)
 
 - 13 Poly Haven CC0 scanned models: real lamp posts on the start promenade and pier, painted benches, brass diya lanterns, brass and earthen pots, planters, crates, baskets, buckets, potted plants, picnic tables, river boulders and sea buoys. Instanced with MultiMesh; small props hide on Low.
-- Sky changes with the clock: blue day sky, Belfast sunset for golden hour, Qwantani night sky, with slow panorama drift. Birds fly in flocks over the valley and coast.
+- Sky changes with the clock: blue day sky, Belfast sunset for golden hour, Qwantani night sky. Birds fly in flocks over the valley and coast.
 - Radio host and dispatcher voices are new neural TTS lines (Piper) with subtitles.
 - New countryside valley on the northbound coast leg (about 600 m, blending into the coast at both ends): weathered cracked asphalt with gravel shoulders, fallen stones and faded paint; a turquoise flowing river with boulders and foam on the left beside towering cliffs; a grassy slope with collision that the car can drive down on the right, opening onto a wide basin, the distant town and three layers of far mountains.
 - River sound grows as the car nears the water.
