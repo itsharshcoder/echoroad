@@ -88,7 +88,7 @@ func touch(id:int,pos:Vector2,down:bool,moving:bool=false)->void:
 			if key in ["left","right","gas","brake","nitro","drift"]:pointers[id]=key
 			elif not moving:
 				pointers.clear();targets.clear()
-				game.command(key)
+				game.command("job"+key.right(1) if key.begins_with("pin") else key)
 			return
 	if moving:pointers[id]=""
 
@@ -207,6 +207,7 @@ func draw_map(center:Vector2,r:float,full:bool)->void:
 		for i in 4:
 			var pt:Vector3=route.at(game.run.jobs[i].start*route.length)
 			var at:=center+Vector2(pt.x-320,pt.z+15)*r/530
+			targets["pin"+str(i)]=Rect2(at-Vector2.ONE*23,Vector2.ONE*46)
 			draw_circle(at,16,GOLD)
 			label(at+Vector2(0,7),str(i+1),19,INK,true,true)
 	if not full and game.run.index>=0:
@@ -234,6 +235,7 @@ func menu()->void:
 		action("settings",tr("SETTINGS"),l+210,488+y,194)
 		action("credits",tr("CREDITS"),l,561+y,404)
 		return
+	if mode=="garage":section(Rect2(l-16,y+42,252,179),Color("071522aa"))
 	label(Vector2(l,96+y),tr(mode.to_upper()),45,GOLD,true)
 	var back:="resume" if mode=="pause" else "back"
 	action(back,tr("RESUME" if mode=="pause" else "BACK"),x+301,48+y,190)
@@ -256,7 +258,7 @@ func menu()->void:
 			var key:String=run.jobs[game.selected].id.to_upper()
 			label(Vector2(l,220+y),tr(key),58,WHITE,true)
 			label(Vector2(l,311+y),tr(key+"_INFO"),28,WHITE,false,false,976)
-			label(Vector2(l,403+y),tr(key+"_GOAL"),26,BLUE,true,false,976)
+			label(Vector2(l,403+y),game.goal_copy(key),26,BLUE,true,false,976)
 			action("launch",tr("LAUNCH"),l,y+521,390,81,true)
 		"garage":
 			label(Vector2(l,153+y),str(int(data.coins))+"   "+tr("COINS"),24,WHITE,true)

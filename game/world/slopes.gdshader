@@ -17,8 +17,9 @@ void fragment(){
 	vec3 leaves=scrub*mix(vec3(.12,.27,.095),vec3(.92,.92,.38),smoothstep(.18,.62,mask));
 	vec3 cliff=grit*vec3(.77,.73,.66);
 	float fogline=smoothstep(32.,102.,point.y);
-	float snow=smoothstep(91.,156.,point.y+46.*(grit.r-.39)-grade*60.);
-	vec3 tint=mix(vec3(.66,.80,.73),vec3(.95,.93,1.),fogline);
-	ALBEDO=mix(mix(leaves,cliff,slope)*tint,grit+.36,snow);
+	float snow=smoothstep(126.,192.,point.y+27.*(grit.r-.39)-grade*60.);
+	vec3 alpine=mix(grit*vec3(.30,.31,.35),vec3(.36,.39,.41),snow);
+	vec3 hills=mix(leaves*.52,cliff*.65,slope);
+	ALBEDO=mix(hills,alpine,smoothstep(26.,87.,point.y+19.*(mask-.5)))*mix(.78,1.,fogline);
 	ROUGHNESS=.93;
 }

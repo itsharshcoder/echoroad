@@ -12,8 +12,8 @@ void fragment(){
 	vec3 sky=textureLod(scenery,sphere,1.5).rgb;
 	vec3 land=vec3(.024,.037,.065)*(1.+.55*sin(r.x*36.+r.z*14.));
 	vec3 reflected=mix(land,sky,smoothstep(.06,.11,r.y+.05*sin(r.x*8.)));
-	ALBEDO=lacquer;
+	ALBEDO=lacquer*(tinted?1.:.78);
 	ROUGHNESS=tinted?.12:.24;
 	METALLIC=tinted?.68:.43;
-	EMISSION=daylight*min(reflected,vec3(2.))*(tinted?.084+f*.31:.031+f*.33);
+	EMISSION=daylight*min(reflected,vec3(2.))*(tinted?.084+f*.31:.019+f*.28);
 }

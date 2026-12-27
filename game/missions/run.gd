@@ -33,6 +33,7 @@ var chase:float
 var limit:float
 var training:bool
 var rewind_used:bool
+var patrol:float
 
 func daily(date:String)->Dictionary:
 	var random:=RandomNumberGenerator.new()
@@ -51,6 +52,7 @@ func begin(which:int,save:Dictionary,second:bool=false)->void:
 	name=job.id
 	if index==4:name+=day
 	role=1 if second else 0
+	patrol=1.09 if save.care<30 else 1.0
 	distance=0;elapsed=0;checkpoint=0;clock_at_gate=0;stage=0;danger=0;spilled=0
 	cooldown=0;solved=false;reason="";stars=0;cash=0;rescued=false;alternate=false
 	sample_tick=0;last_hits=0;delta=0;frozen=false;rewind_used=false;chase=-34
@@ -88,7 +90,7 @@ func tick(dt:float,physics:RefCounted,store:Dictionary)->String:
 			if physics.submerged or elapsed>=limit:return fail("FLOODED")
 		3:
 			var ghost_lead:bool=role==1 and elapsed<leg.count_frames()/20.0 and physics.car.position.distance_to(physics.ghost_target)<48.0
-			chase+=dt*(7.0+minf(elapsed*1.1,15.0))*(.64 if ghost_lead else 1)
+			chase+=dt*patrol*(7.0+minf(elapsed*1.1,15.0))*(.64 if ghost_lead else 1)
 			if role==1 and distance-chase<3:return fail("CAUGHT")
 	if distance<goal():return ""
 	if index==2 and stage==0:rescued=true
@@ -105,7 +107,7 @@ func tick(dt:float,physics:RefCounted,store:Dictionary)->String:
 	if index==0:bonus=physics.drift_time>.12
 	if index==1:bonus=spilled<.2
 	if index==2:bonus=alternate
-	stars=1+int(elapsed<=par)+int(bonus)
+	stars=1+int((physics.hits==0) if index==2 else (elapsed<=par))+int(bonus)
 	cash=int(job.coins)+stars*35
 	store.coins+=cash
 	store.stars[job.id]=maxi(store.stars.get(job.id,0),stars)

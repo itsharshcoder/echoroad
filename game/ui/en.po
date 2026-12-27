@@ -130,7 +130,7 @@ msgid "TIDE_INFO"
 msgstr "Meet the van and lead it home. Take the narrow road above the water."
 
 msgid "TIDE_GOAL"
-msgstr "Rescue   /   Take the detour   /   Beat 37 seconds"
+msgstr "Rescue   /   No crashes   /   Take the detour"
 
 msgid "DOUBLE"
 msgstr "Double Trouble"

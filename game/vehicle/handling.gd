@@ -15,6 +15,8 @@ var lift:float
 var bounce:float
 var nitro:float=1
 var tire_slip:float
+var load_front:=.52
+var wheel_load:=1.0
 var drift:bool
 var boosting:bool
 var wet:float
@@ -61,6 +63,7 @@ func setup(track:Node3D,vehicle:Node3D,data:Dictionary)->void:
 func place(at:float,lane:float=-1.8)->void:
 	along=fposmod(at,road.length)
 	offset=lane
+	load_front=.52; wheel_load=1
 	gear=1; crash_cd=0; throttle=0; compression=0; jump_spot=false; engine_rpm=0
 	steer=0; yaw_rate=0; gas=0; bounce=0; lift=0; shake=0; speed=0; lean=0; pitch=0
 	velocity=Vector3.ZERO
@@ -104,7 +107,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var look:Vector3=road.tangent(along+clampf(v*.53,5,30))
 	var aim:float=forward.signed_angle_to(look,Vector3.UP)
 	var target:=input.x
-	if speed>1 and absf(aim)<1.0 and not handbrake :
+	if speed>1 and absf(aim)<1.0 and not handbrake:
 		var lane:=-1.8
 		if absf(path)>1.0 and (absf(offset)>5.4 and offset*path>0 or (road.flooding and along/road.length>.85)):
 			lane=path
@@ -127,7 +130,9 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	if sand:drag+=speed*mass*.24
 	if submerged:drag+=speed*mass*1.75
 	accel=(force-drag)/mass-9.8*tangent.y*forward.dot(tangent)
-	var traction:=grip*(10.8+.0015*v*v)
+	# Weight transfers to the nose under braking. Wheel travel reduces grip at a crest.
+	load_front=lerpf(load_front,clampf(.52-.45*accel/(9.81*float(spec.wheelbase)),.28,.79),dt*9)
+	var traction:=grip*(10.8+.0015*v*v)*wheel_load
 	var turn:=speed*tan(wheel_angle)/float(spec.wheelbase)
 	var max_spin:=minf(1.95,traction/maxf(v,5)*1.72)
 	turn=clampf(turn,-max_spin,max_spin)
@@ -136,8 +141,14 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	yaw_rate=lerpf(yaw_rate,-turn,1-exp(-dt*(5.4 if handbrake else 9.5)))
 	tire_slip=atan2(sideways,maxf(3,v))
 	var available:=sqrt(maxf(.08,1.0-pow(clampf(accel/traction,-.91,.91),2)))
-	var side_force:float=-tanh(tire_slip*12.5)*traction*available
-	if handbrake:side_force*=.32
+	var axle_speed:=yaw_rate*float(spec.wheelbase)*.5
+	var steer_slip:=wheel_angle*signf(speed)*clampf(v/4,0,1)
+	var front_slip:=atan2(sideways-axle_speed,maxf(v,3))-steer_slip
+	var rear_slip:=atan2(sideways+axle_speed,maxf(v,3))
+	var front:float=-tanh(front_slip*11.5)*load_front
+	var rear:float=-tanh(rear_slip*12.5)*(1.-load_front)*(.22 if handbrake else 1.)
+	var side_force:float=(front+rear)*traction*available
+	if handbrake:side_force*=.55
 	if lift<=.22:
 		velocity+=(forward*clampf(accel,-traction*1.2,traction+float(boosting)*6)+lateral*side_force)*dt
 		if v<.4 and throttle<.05 and input.z==0:velocity=velocity.move_toward(Vector3.ZERO,dt*3.8)
@@ -212,8 +223,10 @@ func suspension(dt:float,y:float,ramp_h:float)->void:
 		var dist:float=clampf(hit.position.y+ramp_h-origin.y,-.13,.13) if hit else clampf(y+ramp_h-origin.y,-.13,.13)
 		if hit and lift<.23:contact+=1
 		var travel:=wheel.position.y-.379
-		spring[i]+=(dist-travel)*dt*210-spring[i]*dt*24
+		var anti_roll:float=(car.wheels[i^1].position.y-wheel.position.y)*51.0
+		spring[i]+=((dist-travel)*210+anti_roll-spring[i]*24)*dt
 		wheel.position.y=clampf(wheel.position.y+spring[i]*dt,.238,.521)
 		sum+=travel
 	compression=lerpf(compression,sum*.25,dt*11)
+	wheel_load=lerpf(wheel_load,clampf(.99+compression*.54-maxi(0,3-contact)*.055,.76,1.09),dt*10)
 	car.shell.position.y=compression+.02

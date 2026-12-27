@@ -11,7 +11,7 @@ var gate:Node3D
 var lamps:StandardMaterial3D
 var lanes:=[-5.15,5.2,1.91,-1.76,5.24,-5.18]
 var forward:=[1,-1,-1,1,-1,1]
-var halo:Node3D
+var pass_by:=Vector2.ZERO
 
 func build(game:Node)->void:
 	track=game.road
@@ -43,7 +43,6 @@ func build(game:Node)->void:
 		g.box("goal",Vector3(5.78*s,5,0),Vector3(1.5,.18,.17))
 		g.rod("goal",Vector3(0,4.7,0),Vector3(s*1.28,5.25,0),.179)
 	gate=g.finish(self,"Dispatch gate")
-	halo=gate
 
 func reset(d:float)->void:
 	for i in cars.size():
@@ -53,6 +52,7 @@ func reset(d:float)->void:
 
 func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool)->void:
 	var d:float=state.along
+	pass_by=Vector2.ZERO
 	for i in cars.size():
 		var car:=cars[i]
 		var sign_z:int=forward[i]
@@ -65,6 +65,12 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		car.visible=gap<200 and not benchmark
 		if not car.visible:continue
 		var x:float=lanes[i]
+		var loudness:=clampf(1.-absf(gap)/36.,0,1)
+		if loudness>pass_by.x:pass_by=Vector2(loudness*loudness,signf(gap)*(state.speed-v)*.55)
+		var frac:float=fposmod(distances[i],track.length)/track.length
+		if track.flooding and frac>.85 and frac<.95:
+			x=track.bypass(frac*track.length)+signf(x)*1.65
+		elif frac>.026 and frac<.044 and x>3:x=1.45
 		car.position=track.pos(distances[i],x,.036)
 		car.basis=track.orient(distances[i])*Basis(Vector3.UP,PI if sign_z<0 else 0)
 		car.animate(v,0,false,dt)
@@ -93,6 +99,7 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		police.basis=track.orient(f)
 	van.visible=run.index==2
 	if van.visible:
-		var z:float=start+(130.0 if not run.rescued else run.distance-9)
-		van.position=track.pos(z,5.0 if not run.rescued else track.bypass(z)-1.1)
+		var z:float=start+(130.0 if not run.rescued else maxf(130,run.distance-9))
+		var van_lane:=lerpf(5.0,float(track.bypass(z))-1.1,smoothstep(130,166,run.distance))
+		van.position=track.pos(z,van_lane)
 		van.basis=track.orient(z)

@@ -1,6 +1,7 @@
 extends AudioStreamPlayer
 var playback:AudioStreamGeneratorPlayback
 var phase:float
+var pass_phase:float
 var hiss:float
 var hit:float
 var rand:=RandomNumberGenerator.new()
@@ -13,7 +14,7 @@ func _ready()->void:
 	play()
 	playback=get_stream_playback()
 
-func update(rpm:float,pitch:float,throttle:float,slip:bool,rain:float)->void:
+func update(rpm:float,pitch:float,throttle:float,slip:bool,rain:float,gravel:bool=false,nearby:Vector2=Vector2.ZERO)->void:
 	if not playback:return
 	var frames:=playback.get_frames_available()
 	var mix:=PackedVector2Array()
@@ -25,7 +26,15 @@ func update(rpm:float,pitch:float,throttle:float,slip:bool,rain:float)->void:
 		hiss+=.16*(noise-hiss)
 		var s:=vol*(sin(phase)+.35*sin(phase*2)+.23*rpm*sin(phase*4)+.22*sin(phase*3))
 		s+=hiss*(.14*rpm+.15*rain+hit)+noise*.026*rain
+		if gravel:s+=.075*noise*rpm
+		pass_phase=fmod(pass_phase+TAU*(135+nearby.y)/22050,TAU)
+		s+=nearby.x*(sin(pass_phase)*.07+noise*.055)
 		if slip:s+=sin(phase*9+hiss*2)*.054
 		mix[i]=Vector2(s,s)
 		hit=maxf(0,hit-.00013)
-	playback.push_buffer(mix)
+	if frames>0:playback.push_buffer(mix)
+
+func _exit_tree()->void:
+	stop()
+	playback=null
+	stream=null

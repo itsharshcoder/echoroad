@@ -54,7 +54,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	g.mat("carbon","101419",.43,.28)
 	g.mat("rubber","111215",.84)
 	g.mat("black","040509",.64)
-	g.mat("steel","939ba2",.26,.81)
+	g.mat("steel","767b80",.26,.81)
 	g.mat("silver","f4f2e5",.28,.38)
 	g.mat("lamp","c7f5ff",.16,.2,2.2)
 	brake=g.mat("red","f6000c",.18,.12,1.45)
@@ -125,7 +125,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 				g.box("grid",Vector3(s*(.23+i*.052),.56*h,2.225),Vector3(.008,.086,.011))
 			for i in 5:
 				g.box("carbon",Vector3(s*(.17+i*.073),.886*h+i*.002,1.83),Vector3(.048,.02,.362))
-			for i in 4:g.box("grid",Vector3(i*s*.14,.173,2.13),Vector3(.026,.15,.321))
+			for i in 4:g.box("grid",Vector3(i*s*.14,.173,2.13),Vector3(.026,.104,.255))
 		if body=="rally":
 			g.box("carbon",Vector3(.547*s,1.109,2.01),Vector3(.056,.42,.116))
 	g.box("carbon",Vector3(0,.294,2.089),Vector3(1.80*w,.244,.241))
@@ -135,18 +135,18 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		g.box("steel",Vector3((i-3)*.049,.306,2.238),Vector3(.024,.059,.005))
 	for sign_x in [-1.0,1.0]:
 		var s:float=sign_x*w
-		g.quad("carbon",Vector3(0,.14,2.38),Vector3(.61*s,.18,2.28),Vector3(.83*s,.19,2.16),Vector3(0,.08,1.74))
+		g.quad("carbon",Vector3(0,.14,2.38),Vector3(.61*s,.18,2.27),Vector3(.83*s,.19,2.16),Vector3(0,.08,1.74))
 		g.quad("carbon",Vector3(.01*s,.15,2.374),Vector3(.605*s,.155,2.31),Vector3(.51*s,.29,2.232),Vector3(0,.23,2.233))
 		g.quad("paint",Vector3(.77*s,.26,2.238),Vector3(.98*s,.236,2.045),Vector3(.94*s,.667,2.217),Vector3(.812*s,.441,2.28))
 		g.rod("carbon",Vector3(.80*s,.207,2.286),Vector3(1.003*s,.182,1.98),.042,.056)
-		g.rod("paint",Vector3(.73*s,.417,2.263),Vector3(.98*s,.28,2.143),.042,.025)
+		g.quad("carbon",Vector3(.5*s,.17,2.24),Vector3(.948*s,.182,2.122),Vector3(.87*s,.395,2.233),Vector3(.517*s,.439,2.243))
 		g.rod("paint",Vector3(0,.815*h,2.26),Vector3(.8*s,.824*h,2.221),.055,.066)
 		g.rod("carbon",Vector3(.04*s,.552*h,2.251),Vector3(.61*s,.547*h,2.247),.034,.017)
 		for i in 6:
 			var x:=.408+float(i)*.041
 			g.rod("red",Vector3(x*s,.591*h,2.241),Vector3((x+.047)*s,.635*h,2.251),.007)
 		for i in 3:
-			g.rod("carbon",Vector3((.24+i*.104)*s,.105,2.374),Vector3((.24+i*.104)*s,.261,2.21),.016)
+			g.rod("carbon",Vector3((.24+i*.104)*s,.142,2.27),Vector3((.24+i*.104)*s,.261,2.21),.016)
 	g.box("steel",Vector3(0,.674*h,2.256),Vector3(.085,.085,.02),Color.WHITE,Basis(Vector3.BACK,.785))
 	g.box("carbon",Vector3(0,.275,-2.191),Vector3(1.71*w,.254,.17))
 	g.box("black",Vector3(0,.164,-2.167),Vector3(1.851*w,.071,.3))

@@ -15,7 +15,7 @@ func populate(road:Node3D,g:RefCounted)->void:
 		var town:bool=d/road.length>.327 and d/road.length<.706
 		if town or d/road.length>.75 or d<126:
 			if random.randf()<.42:x=-x
-		if absf(x-road.bypass(d))<6:continue
+		if absf(x-road.bypass(d))<6 or (d<126 and x<0):continue
 		var p:Vector3=road.land(d,x)
 		if p.y<-.9:continue
 		if town and absf(x)>14 and absf(x)<45:continue
@@ -148,7 +148,7 @@ func tree(road:Node3D,g:RefCounted,palm:bool)->Mesh:
 				var b:Vector3=crown+side*t*3.81+Vector3.UP*(t*4.9*tilt-t*t*3.81)
 				var w:Vector3=normal*sin(t*PI)*.51
 				for sign_x in [-1,1]:
-					g.quad("leaf",tip,b,b+w*sign_x-Vector3.UP*.16,tip+width*sign_x+side*.17-Vector3.UP*.14,Color("526625") if sign_x==1 else Color("2d5a26"))
+					g.quad("leaf",tip,b,b+w*sign_x-Vector3.UP*.16,tip+width*sign_x+side*.17-Vector3.UP*.14,Color("435124") if sign_x==1 else Color("213d17"))
 				width=w
 				tip=b
 	else:

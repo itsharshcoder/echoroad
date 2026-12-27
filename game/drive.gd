@@ -74,8 +74,8 @@ func _ready()->void:
 	add_child(layer)
 	layer.add_child(hud)
 	hud.game=self
-	if not review:add_child(motor_audio)
-	else:motor_audio.free()
+	add_child(motor_audio)
+	if review:motor_audio.volume_db=-80
 	apply_quality()
 	make_marks()
 	start(-1)
@@ -122,7 +122,7 @@ func change(to:String)->void:
 	mode=to
 	hud.pointers.clear()
 	hud.queue_redraw()
-	if not review:motor_audio.stream_paused=mode!="drive"
+	motor_audio.stream_paused=mode!="drive"
 
 func start(idx:int,second:bool=false)->void:
 	run.begin(idx,profile.data,second)
@@ -161,13 +161,13 @@ func weather()->void:
 	road.market_gate.visible=not road.shop
 	road.obstacles.visible=road.gate
 	sun.light_color=Color("ffe9ca").lerp(Color("ff9953"),golden).lerp(Color("93bcfe"),night)
-	sun.light_energy=1.17-.8*rain-.98*night
-	sun.rotation_degrees=Vector3(-34+golden*21,-47+106*golden,0)
+	sun.light_energy=.94-.66*rain-.78*night
+	sun.rotation_degrees=Vector3(-34+golden*21,-67+126*golden,0)
 	env.background_energy_multiplier=1.38-1.1*rain-1.35*night
 	for mat in driver.coatings:mat.set_shader_parameter("daylight",1.0-.87*night-.64*rain)
-	env.ambient_light_energy=.38-.27*night-.08*rain
-	env.fog_density=.00043+rain*.0032+night*.0009
-	env.fog_light_color=Color("7897af").lerp(Color("e89463"),golden).lerp(Color("142637"),night)
+	env.ambient_light_energy=.29-.20*night-.06*rain
+	env.fog_density=.00054+rain*.0032+night*.0009
+	env.fog_light_color=Color("7596b5").lerp(Color("e89463"),golden).lerp(Color("142637"),night)
 	road.route_road.roughness=.78-rain*.56
 	road.water.set_shader_parameter("brightness",1.0-night*.84-rain*.43)
 	driver.light.visible=night+rain>.29
@@ -191,6 +191,8 @@ func _notification(what:int)->void:
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:command("pause" if mode=="drive" else "back")
 
 func command(k:String)->void:
+	if mode=="result" and k=="reset":return
+	if k in ["camera","reset"] and mode!="drive" and mode!="settings":return
 	var data:=profile.data
 	if mode=="garage":
 		fleet.visible=true
@@ -205,7 +207,6 @@ func command(k:String)->void:
 			return
 		"resume":
 			if finished:command("coast");return
-			race_started=true
 			change("drive");follow(1,true);return
 		"home":change("home");return
 		"jobs":change("map");last_menu="drive";return
@@ -299,6 +300,12 @@ func objective()->String:
 func help_text()->String:
 	return tr("HELP") if not OS.has_feature("android") else tr("DRIFT_HELP")
 
+func goal_copy(key:String)->String:
+	var text:=tr(key+"_GOAL")
+	if selected==4:return text
+	var ref:float=run.jobs[selected].par
+	return text.replace(str(int(ref))+" seconds","%.1f s"%(ref*[1.32,1.0,.9][int(profile.data.difficulty)]))
+
 func status_text()->String:
 	var s:="%.1f s   /   %.1f s"%[run.elapsed,run.par]
 	if run.index==1:s=tr("SPILL")+" %d%%    %.1f s"%[run.spilled*100,run.time_left()]
@@ -347,13 +354,16 @@ func step_game(dt:float)->void:
 			mark.visible=true;mark.basis=road.orient(motor.along)
 			mark.position=road.pos(motor.along-1.27,motor.offset+x,.042)
 	if motor.hits!=previous_hits:
-		if not review:motor_audio.hit=1
+		motor_audio.hit=1
 		previous_hits=motor.hits
 		if profile.data.vibrate and OS.has_feature("android"):Input.vibrate_handheld(43)
 		memory(-7,0,0,0)
 	if motor.jumps!=prev_jumps:
 		prev_jumps=motor.jumps
 		memory(0,7,1,0)
+	if run.index<0 and motor.submerged:
+		motor.place(motor.along,road.bypass(motor.along))
+		notify("RESET")
 	if run.index<0 and motor.travelled>float(turn_count+1)*500:
 		turn_count+=1;memory(4,int(motor.drift_time),0,0)
 	if run.index<0:
@@ -411,7 +421,7 @@ func _process(dt:float)->void:
 		if benchmark:timings.append(dt)
 		if profile.data.audio:
 			motor_audio.volume_db=-5
-			motor_audio.update(motor.engine_rpm,motor.spec.pitch,motor.throttle,motor.drift,rain)
+			motor_audio.update(motor.engine_rpm,motor.spec.pitch,motor.throttle,motor.drift,rain,motor.sand,fleet.pass_by)
 		else:motor_audio.volume_db=-80
 	elif mode=="garage" or mode=="home":
 		garage_angle+=dt*.34
@@ -421,6 +431,7 @@ func _process(dt:float)->void:
 	hud.queue_redraw()
 
 func finish_benchmark()->void:
+	if timings.is_empty():timings.append(1.0)
 	benchmark=false
 	timings.sort()
 	var total:=0.0
@@ -460,9 +471,12 @@ func lighting()->void:
 
 func shots()->void:
 	profile.data.auto=true
+	motor_audio.update(.45,1,.75,true,0)
 	start(0)
 	for i in 161:step_game(1.0/60)
 	await take("coast")
+	for i in 58:step_game(1.0/60)
+	await take("highway")
 	start(1)
 	for i in 185:step_game(1.0/60)
 	await take("market")
@@ -478,6 +492,8 @@ func shots()->void:
 	await take("garage")
 	change("map")
 	await take("map")
+	change("settings")
+	await take("settings")
 	get_tree().quit()
 
 func take(id:String)->void:

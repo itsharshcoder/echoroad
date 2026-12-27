@@ -20,6 +20,15 @@ func verify()->void:
 	var data=game.profile.data
 	var run=game.run
 	print("Track ",road.length)
+	for time in [301,361,545]:
+		game.world_time=time
+		game.weather()
+		check(road.flooding==(time==361) and (time!=301 or game.warning!=""),"tide timing")
+	game.world_time=0
+	game.command("jobs")
+	game.command("job0")
+	game.command("launch")
+	check(game.mode=="drive" and run.index==0,"menu flow")
 	for model in ["hatch","rally","sport"]:
 		game.command(model)
 		game.start(-1)
@@ -71,6 +80,15 @@ func verify()->void:
 	check(run.tick(.02,m,data)=="FAIL" and run.reason=="FLOODED","flood")
 	game.start(3,true)
 	check(run.tick(8,m,data)=="FAIL","caught")
+	game.start(-1)
+	m.place(road.length*.027,4.2)
+	m.velocity=-game.driver.basis.z*22
+	for i in 90:m.tick(1./60,Vector3.ZERO,false,false)
+	check(m.jumps==1,"jump")
+	game.start(-1)
+	m.velocity=-game.driver.basis.z*20
+	for i in 32:m.tick(1./60,Vector3(-1,0,0),true,false)
+	check(m.drift_time>0,"handbrake slide")
 	var path:="user://check.json"
 	data.coins=234
 	game.profile.save(path)
