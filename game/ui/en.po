@@ -12,6 +12,12 @@ msgstr "Drag each button to a comfortable spot."
 msgid "DEFAULTS"
 msgstr "Reset layout"
 
+msgid "CREDIT5"
+msgstr "CarConcept · Eric Chadwick © 2024 Darmstadt Graphics Group GmbH"
+
+msgid "CREDIT6"
+msgstr "Adapted body · CC BY 4.0 · creativecommons.org/licenses/by/4.0"
+
 msgid "TITLE_TOP"
 msgstr "ECHO"
 

@@ -10,7 +10,7 @@ var model_props:Dictionary={}
 var stall_count:=0
 # Real scanned CC0 models (Poly Haven) instanced with one MultiMesh per part.
 const MODEL_FILES:={"lamp":"street_lamp_02_2k.gltf","bench":"painted_wooden_bench_2k.gltf","diya":"brass_diya_lantern_2k.gltf","pot":"brass_pot_02_2k.gltf","ceramic":"ceramic_pot_2k.gltf","planter":"planter_pot_clay_2k.gltf","crate":"wooden_crate_02_2k.gltf","bucket":"wooden_bucket_01_2k.gltf","basket":"wicker_basket_02_2k.gltf","table":"wooden_picnic_table_2k.gltf","rock":"rock_09_2k.gltf","buoy":"ocean_buoy_2k.gltf","potted":"potted_plant_04_2k.gltf"}
-const MODEL_REACH:={"lamp":130.0,"bench":80.0,"diya":58.0,"pot":46.0,"ceramic":50.0,"planter":46.0,"crate":58.0,"bucket":48.0,"basket":50.0,"table":100.0,"rock":230.0,"buoy":200.0,"potted":46.0}
+const MODEL_REACH:={"lamp":130.0,"bench":80.0,"diya":58.0,"pot":46.0,"ceramic":50.0,"planter":46.0,"crate":58.0,"bucket":48.0,"basket":50.0,"table":100.0,"rock":128.0,"buoy":200.0,"potted":46.0}
 
 const SHOPS:=["CHAI CORNER","SARI BAZAAR","SPICE MARKET","TAILOR","FRUIT STALL","TEA HOUSE","MOBILES","SWEETS","FLOWERS","BOOKS","MASALA","CAFE","BANGLE HOUSE","POTTERS","KIRANA","JUICE BAR"]
 const PAINT:=[Color(1.42,.64,.42),Color(1.45,1.12,.48),Color(.48,1.02,1.05),Color(.62,1.18,.72),Color(1.4,1.3,1.12),Color(1.38,.72,.82),Color(.72,.78,1.32),Color(1.45,.88,.36),Color(.94,.68,1.12),Color(1.3,1.24,1.05)]
@@ -479,7 +479,8 @@ func collect_parts(node:Node,xf:Transform3D,out:Array)->void:
 
 func flush_models()->void:
 	for name in model_props:
-		var path:String="res://assets/models/"+String(name)+"/"+String(MODEL_FILES.get(name,""))
+		var file:String=MODEL_FILES[name]
+		var path:String="res://assets/models/"+file.trim_suffix("_2k.gltf")+"/"+file
 		if not ResourceLoader.exists(path):continue
 		var scene:PackedScene=load(path) as PackedScene
 		if scene==null:continue
@@ -573,8 +574,8 @@ func valley_basin()->void:
 func valley_props()->void:
 	var n:float=road.length
 	# Scanned river boulders with water foaming around them.
-	for i in 2:
-		var d:=n*(.128+.075*i+random.randf_range(-.012,.012))
+	for i in 7:
+		var d:=n*(.084+.032*i+random.randf_range(-.004,.004))
 		var x:float=-random.randf_range(19.0,30.0)
 		var hgt:=random.randf_range(1.5,2.2)
 		var p:Vector3=road.pos(d,x)
@@ -782,7 +783,7 @@ func landmarks()->void:
 	clock_tower(road.length*.52)
 	# Wind turbines on the far ridge.
 	for i in 6:
-		turbine(Vector3(96+i*62,0,-268-i*26),i)
+		turbine(Vector3(504+i*42,30,-495-i*17),i)
 	g.finish(road,"Landmarks")
 
 func ferris_wheel(center:Vector3)->void:

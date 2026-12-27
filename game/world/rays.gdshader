@@ -10,11 +10,11 @@ uniform float haze = 0.0;
 uniform float speed_blur = 0.0;
 uniform float dof = 0.0;
 uniform float vignette = 0.3;
-uniform float saturation = 1.08;
-uniform float contrast = 1.06;
+uniform float saturation = 1.0;
+uniform float contrast = 1.015;
 uniform float warmth = 0.0;
 uniform float night = 0.0;
-uniform float grain = 0.022;
+uniform float grain = 0.003;
 uniform float flash = 0.0;
 
 void fragment() {
@@ -29,7 +29,7 @@ void fragment() {
 	// Radial speed blur (per-object motion blur approximation).
 	vec2 centre = vec2(0.5, 0.52);
 	vec2 dir = uv - centre;
-	float amt = speed_blur * smoothstep(0.06, 0.62, length(dir));
+	float amt = speed_blur * smoothstep(0.26, 0.62, length(dir));
 	vec3 col = textureLod(screen_tex, uv, 0.0).rgb;
 	if (amt > 0.001) {
 		vec3 acc = col;

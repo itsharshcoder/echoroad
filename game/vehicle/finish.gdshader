@@ -24,6 +24,8 @@ float hash13(vec3 p) {
 	return fract((p.x + p.y) * p.z);
 }
 
+varying vec3 local_pos;
+void vertex(){local_pos=VERTEX;}
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	vec3 v = normalize(VIEW);
@@ -34,7 +36,7 @@ void fragment() {
 	// Metallic flakes: small cells that tilt the mirror normal slightly. The
 	// smooth normal drives the diffuse look and the reflection lookup so the
 	// body stays clean at distance; flakes only add glints in the highlight.
-	vec3 cell = floor(wp * flake_scale);
+	vec3 cell = floor(local_pos * flake_scale);
 	float h1 = hash13(cell);
 	float h2 = hash13(cell + 1.7);
 	vec3 frnd = vec3(h1, h2, hash13(cell + 5.3)) - 0.5;
@@ -54,7 +56,8 @@ void fragment() {
 		if (clip.w > 0.0) {
 			vec2 puv = clip.xy / clip.w * 0.5 + 0.5;
 			if (puv.x > 0.01 && puv.x < 0.99 && puv.y > 0.01 && puv.y < 0.99) {
-				refl = textureLod(reflection_tex, puv, 1.5).rgb * env;
+				vec2 edge=min(puv,1.-puv);
+				refl = mix(refl, textureLod(reflection_tex,vec2(puv.x,1.-puv.y),0.).rgb * daylight,smoothstep(.01,.16,min(edge.x,edge.y))*.76);
 			}
 		}
 	}
@@ -68,8 +71,8 @@ void fragment() {
 	float glint = pow(max(dot(reflect(-sun_dir, fwn), wv), 0.0), 48.0) * smoothstep(0.62, 0.95, h1) * (tinted ? 0.1 : 1.0);
 
 	vec3 base = lacquer * (tinted ? 0.55 : 1.0);
-	float dn = hash13(floor(wp * 1.7) + 3.1);
-	float low = 1.0 - smoothstep(0.15, 1.15, wp.y);
+	float dn = hash13(floor(local_pos * 1.7) + 3.1);
+	float low = 1.0 - smoothstep(0.15, 1.15, local_pos.y);
 	float dirt_mask = clamp(dirt, 0.0, 1.0) * smoothstep(0.22, 0.95, dn * 0.6 + low * 0.8);
 	base = mix(base, vec3(0.22, 0.18, 0.13) * (0.55 + 0.5 * dn), dirt_mask * 0.72);
 
@@ -77,7 +80,9 @@ void fragment() {
 	ALBEDO = base * mix(1.0, 0.86, wet);
 	ROUGHNESS = tinted ? 0.07 : mix(mix(0.24, 0.62, dirt_mask), 0.09, wet * 0.7);
 	METALLIC = tinted ? 0.7 : mix(0.38, 0.15, dirt_mask);
-	SPECULAR = 0.62;
+	SPECULAR = 0.49;
+	CLEARCOAT = tinted ? 0.15 : 0.82;
+	CLEARCOAT_ROUGHNESS = 0.13;
 
 	EMISSION = refl * fres * gloss * reflection_strength
 		+ sun_color * (spec * 0.6 + glint * flake_amt * 3.0) * clamp(daylight, 0.0, 1.2) * (tinted ? 0.9 : 1.0);

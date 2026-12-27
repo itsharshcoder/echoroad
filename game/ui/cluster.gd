@@ -175,16 +175,8 @@ func hud()->void:
 	var map_p:=Vector2(margin+79,118)
 	draw_map(map_p,87,false)
 	targets["map"]=Rect2(map_p-Vector2.ONE*89,Vector2.ONE*178)
-	# Clock / district chip under the minimap.
-	var phase:=fposmod(game.world_time,720.0)
-	var weather_name:="CLEAR"
-	if game.rain>.35:weather_name="RAIN"
-	elif phase>=190 and phase<330:weather_name="GOLDEN"
-	elif phase>=540 and phase<680:weather_name="NIGHT"
-	section(Rect2(map_p.x-86,214,172,42),Color("071d2ad0"),21)
-	label(Vector2(map_p.x,243),weather_name,17,GOLD if weather_name!="CLEAR" else WHITE,true,true,160)
 	if run.index<0 and not game.debug and not game.benchmark:
-		action("jobs",tr("JOBS"),map_p.x-86,266,172,48,true)
+		action("jobs",tr("JOBS"),map_p.x-84,218,168,44)
 	# Top right buttons.
 	disc("pause",Vector2(W-margin-31,62),30)
 	disc("camera",Vector2(W-margin-106,62),30)
@@ -201,9 +193,6 @@ func hud()->void:
 		label(p+Vector2(-211,66),game.status_text(),18,BLUE,false,false,444)
 		draw_rect(Rect2(p.x-214,p.y+75,428,5),Color("ffffff22"))
 		draw_rect(Rect2(p.x-214,p.y+75,428*clampf(run.distance/maxf(1.0,float(run.job.gates.back())),0,1),5),GOLD)
-	else:
-		section(Rect2(W*.5-150,28,300,46),Color("071826d8"),23)
-		label(Vector2(W*.5,59),tr("BAZAAR" if state.along/game.road.length>.32 and state.along/game.road.length<.71 else "COAST"),19,WHITE,true,true)
 	# Notice / warning.
 	if game.notice_time>0 or state.wrong_way or game.warning!="":
 		var words:String=tr("WRONG") if state.wrong_way else (game.warning if game.warning!="" else game.notice)
@@ -214,26 +203,17 @@ func hud()->void:
 	if run.index>=0:
 		arrow(run,state)
 	# Speedometer dial (bottom centre).
-	speedo(Vector2(W*.5,H-100),74,state)
+	speedo(Vector2(W*.5,H-54),state)
 	# Drift combo popup, beside the car so it never covers it.
 	if popup_time>0:
 		var a:=clampf(popup_time/.4,0,1)
 		_popup(Vector2(W*.5+250,H-250-(1.9-popup_time)*14),popup_text,a)
-	# Radio subtitle above the steering pad, in two lines.
-	if subtitle_time>0 and subtitle!="":
-		var a2:=clampf(subtitle_time/.5,0,1)
-		var bx:float=margin
-		var bw:float=minf(548.0,W-620)
-		var by:float=H-238
-		section(Rect2(bx,by,bw,92),Color("04121ee6"),14)
-		draw_rect(Rect2(bx+14,by+14,4,64),Color(GOLD))
-		label(Vector2(bx+28,by+27),subtitle_who+"   /   RADIO",13,GOLD,true,false,bw-44)
-		var cut:=subtitle.length()
-		if cut>60:
-			cut=subtitle.find(" ",58)
-			if cut<0:cut=subtitle.length()
-		label(Vector2(bx+28,by+54),subtitle.substr(0,cut),16,Color(WHITE,a2),false,false,bw-44)
-		if cut<subtitle.length():label(Vector2(bx+28,by+78),subtitle.substr(cut+1),16,Color(WHITE,a2),false,false,bw-44)
+	if subtitle_time>0 and subtitle!="" and game.notice_time<=0 and not state.wrong_way and game.warning=="":
+		var y:=119 if run.index>=0 else 31
+		var cut:=subtitle.find(" ",46) if subtitle.length()>54 else -1
+		section(Rect2(W*.5-260,y,520,62 if cut>0 else 39),Color("061422cf"),10)
+		label(Vector2(W*.5,y+25),subtitle.left(cut) if cut>0 else subtitle,17,WHITE,false,true,494)
+		if cut>0:label(Vector2(W*.5,y+48),subtitle.substr(cut+1),17,WHITE,false,true,494)
 	controls(scale_pad)
 	if game.debug or game.benchmark:stats()
 
@@ -254,48 +234,13 @@ func arrow(run:RefCounted,state:RefCounted)->void:
 	draw_colored_polygon([at+d*20,at-d*8+side*12,at-d*8-side*12],GOLD)
 	draw_arc(at-d*4,24,0,TAU,24,Color(GOLD,.5),2,true)
 
-func speedo(c:Vector2,r:float,state:RefCounted)->void:
-	var a0:=PI*.72
-	var a1:=PI*2.28
-	var maxv:=280.0
-	draw_circle(c,r+9,Color("041220dd"))
-	draw_arc(c,r+9,0,TAU,64,Color("ffffff26"),2,true)
-	draw_arc(c,r-22,a0,a1,48,Color("ffffff1c"),7,true)
-	var kmh:=speed_shown
-	var frac:=clampf(kmh/maxv,0,1)
-	for i in 29:
-		var t:=float(i)/28.0
-		var a:=lerpf(a0,a1,t)
-		var dir:=Vector2(cos(a),sin(a))
-		var major:=i%4==0
-		var col:=RED if t>.82 else Color("d6dfea")
-		draw_line(c+dir*(r-2),c+dir*(r-(13 if major else 7)),Color(col,.9),3.2 if major else 2,true)
-		if major:_tick_label(c+dir*(r-27.0),str(int(t*maxv/20)*20),col)
-	draw_arc(c,r-22,a0,lerpf(a0,a1,frac),48,GOLD if frac<.82 else RED,7,true)
-	# NOS arc.
-	var nitro:=clampf(state.nitro,0,1)
-	draw_arc(c,r-36,a0,a1,44,Color("54e8f425"),5,true)
-	draw_arc(c,r-36,a0,lerpf(a0,a1,nitro),44,BLUE,5,true)
-	# Needle.
-	dial_angle=lerpf(a0,a1,frac)
-	var nd:=Vector2(cos(dial_angle),sin(dial_angle))
-	draw_line(c+nd*10,c+nd*(r-30),RED,3.4,true)
-	draw_circle(c,6,Color("e8eef5"))
-	label(c+Vector2(0,26),str(roundi(absf(state.speed)*3.6)),38,WHITE,true,true,120)
-	label(c+Vector2(0,48),"KM/H",13,MUTED,true,true,90)
-	# Gear pill.
-	section(Rect2(c.x-22,c.y-r-16,44,30),Color("071826ee"),10)
-	label(c+Vector2(0,-r+6),"R" if state.speed<-.5 else str(state.gear),20,GOLD,true,true,40)
-	# Drift / nitro status.
-	if state.drift or state.boosting:
-		var txt:=tr("SLIDE") if state.drift else "NOS"
-		var col:=RED if state.drift else BLUE
-		section(Rect2(c.x-52,c.y-r-58,104,32),Color("071826e0"),16)
-		label(c+Vector2(0,-r-35),txt,18,col,true,true,98)
-
-func _tick_label(p:Vector2,t:String,col:Color)->void:
-	if int(t)==0 or int(t)%40!=0:return
-	draw_string(font,p+Vector2(-13,5),t,HORIZONTAL_ALIGNMENT_LEFT,-1,11,col)
+func speedo(c:Vector2,state:RefCounted)->void:
+	section(Rect2(c.x-111,c.y-37,222,71),Color("04121eda"),14)
+	label(c+Vector2(-49,10),str(roundi(absf(state.speed)*3.6)),41,WHITE,true,true,96)
+	label(c+Vector2(21,7),"KM/H",15,MUTED,true,true)
+	draw_line(c+Vector2(52,-22),c+Vector2(52,11),Color("ffffff50"),2)
+	label(c+Vector2(76,10),"R" if state.speed<-.5 else str(state.gear),24,GOLD,true,true)
+	for i in 16:draw_rect(Rect2(c.x-95+i*12,c.y+20,10,4),BLUE if state.nitro*16>i else Color("345463"))
 
 func controls(scale_pad:float)->void:
 	disc("left",Vector2(margin+62,pad-62),55*scale_pad)
@@ -453,7 +398,7 @@ func menu()->void:
 			action("map",tr("JOBS"),l+457,462+y,426,77)
 			action("coast",tr("CRUISE"),l,562+y,422)
 		"credits":
-			for i in 5:label(Vector2(l,y+200+i*73),tr("CREDIT"+str(i)),25,WHITE,false,false,985)
+			for i in 7:label(Vector2(l,y+170+i*68),tr("CREDIT"+str(i)),25,WHITE,false,false,985)
 		"report":
 			for i in game.report.size():label(Vector2(l,y+182+i*54),game.report[i],26,WHITE)
 			action("copy",tr("COPY"),l,561+y,370,72,true)

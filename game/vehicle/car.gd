@@ -67,15 +67,15 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	g.mat("sidewall","1a1b1f",.9)
 	g.mat("black","040508",.62)
 	g.mat("steel","9aa0a8",.26,.8)
-	g.mat("chrome","eef1f4",.08,.9)
+	g.mat("chrome","888f96",.08,.9)
 	g.mat("silver","f7f5ef",.22,.7)
-	g.mat("alloy","e6e9ee",.34,.28)
+	g.mat("alloy","72767c",.25,.68)
 	g.mat("lamp","d6f4ff",.14,.25,2.8)
 	# Shells are thin single-layer skins: render both faces so no panel can drop out.
 	for m in g.mats.values():
 		if m is StandardMaterial3D:m.cull_mode=BaseMaterial3D.CULL_DISABLED
 	head_mat=g.mats.lamp
-	g.mat("red","ff1c12",.22,.1,1.5)
+	g.mat("red","e90802",.22,.1,1.5)
 	brake=g.mats.red
 	g.mat("grid","22252c",.5,.5)
 	g.mat("disc","6d727a",.36,.8)
@@ -89,6 +89,24 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	else:
 		blur_mat=null
 
+	if detail and body=="sport":
+		var source:Node=preload("res://assets/suri.glb").instantiate()
+		var part:MeshInstance3D=source.find_child("Suri",true,false) as MeshInstance3D
+		if source is MeshInstance3D:part=source as MeshInstance3D
+		if not part:part=source.find_children("*","MeshInstance3D",true,false)[0]
+		body_mesh=MeshInstance3D.new()
+		body_mesh.name="Suri"
+		body_mesh.mesh=part.mesh.duplicate()
+		for i in body_mesh.mesh.get_surface_count():
+			var key:String=body_mesh.mesh.surface_get_material(i).resource_name
+			body_mesh.mesh.surface_set_material(i,g.mats[key])
+		shell.add_child(body_mesh)
+		source.free()
+	else:
+		build_panels(detail)
+	finish_car(detail)
+
+func build_panels(detail:bool)->void:
 	var h:=1.0 if body=="sport" else (1.12 if body=="rally" else 1.16)
 	var w:=1.0 if body=="sport" else (0.985 if body=="rally" else .93)
 	# Transverse control stations: rocker, shoulder, deck and rear haunches.
@@ -214,7 +232,11 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		g.box("screen",Vector3(-.36,.92,-.6),Vector3(.3,.1,.05))
 		g.rod("black",Vector3(-.38,.82,-.34),Vector3(-.38,1.0,-.16),.03,.025)
 		g.box("black",Vector3(-.38,1.0,-.16),Vector3(.3,.06,.04))
+	g.box("grid",Vector3(0,.52,2.132),Vector3(1.7,.51,.114))
+	g.box("carbon",Vector3(0,.268,-2.1),Vector3(1.72,.241,.18))
 	body_mesh=g.finish(shell,"Coachwork")
+
+func finish_car(detail:bool)->void:
 	if detail:
 		coat(body_mesh)
 		light=SpotLight3D.new()
@@ -237,7 +259,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 			wheels.append(disc)
 
 func build_wheels(detail:bool)->Mesh:
-	var segs:=24 if detail else 10
+	var segs:=36 if detail else 10
 	var bands:Array=[[-.135,.335,"rubber"],[.135,.335,"rubber"],[-.112,.362,"rubber"],[-.08,.368,"rubber"],[.08,.368,"rubber"],[.112,.362,"rubber"]]
 	# Tread and shoulders.
 	for i in 5:
@@ -251,7 +273,7 @@ func build_wheels(detail:bool)->Mesh:
 		var x:float=sx*.138
 		g.rod("sidewall",Vector3(x,0,0),Vector3(x+sx*.006,0,0),.368,.305,Color.WHITE,segs)
 		g.rod("chrome",Vector3(x+sx*.006,0,0),Vector3(x+sx*.014,0,0),.308,.298,Color.WHITE,segs)
-		g.rod("grid",Vector3(x+sx*.014,0,0),Vector3(x+sx*.018,0,0),.298,.292,Color.WHITE,segs)
+		g.rod("black",Vector3(x+sx*.014,0,0),Vector3(x+sx*.018,0,0),.298,.292,Color.WHITE,segs)
 	# Rim barrel (recessed), brake disc, hub and caliper visible behind the spokes.
 	g.rod("steel",Vector3(-.115,0,0),Vector3(.115,0,0),.286,.286,Color(.8,.82,.86),segs)
 	g.rod("disc",Vector3(-.07,0,0),Vector3(.07,0,0),.215,.215,Color.WHITE,segs)
@@ -266,9 +288,9 @@ func build_wheels(detail:bool)->Mesh:
 			for sx in [-1.0,1.0]:
 				var rot:=Basis(Vector3.RIGHT,i*TAU/spokes+twin*.115)
 				var mid:Vector3=rot*Vector3(0,.165,0)+Vector3(sx*.142,0,0)
-				g.box("alloy",mid,Vector3(.036,.24,.055),Color.WHITE,rot)
+				g.box("alloy",mid,Vector3(.036,.24,.031),Color.WHITE,rot)
 				var lip:Vector3=rot*Vector3(0,.262,0)+Vector3(sx*.146,0,0)
-				g.box("alloy",lip,Vector3(.03,.075,.085),Color.WHITE,rot)
+				g.box("alloy",lip,Vector3(.03,.075,.051),Color.WHITE,rot)
 	# Hub cap and badge.
 	for sx in [-1.0,1.0]:
 		g.rod("chrome",Vector3(sx*.1,0,0),Vector3(sx*.146,0,0),.07,.05,Color.WHITE,12)
