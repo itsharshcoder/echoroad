@@ -83,7 +83,7 @@ func pbr(key:String, tex:String, tint:Color=Color.WHITE, opts:Dictionary={})->Sh
 		glow_mats.append(m)
 	return m
 
-func pbr_uv(key:String, tex:String, tint:Color=Color.WHITE, opts:Dictionary={})=>ShaderMaterial:
+func pbr_uv(key:String, tex:String, tint:Color=Color.WHITE, opts:Dictionary={})->ShaderMaterial:
 	var merged:Dictionary={"use_uv":true}
 	for k in opts:merged[k]=opts[k]
 	return pbr(key,tex,tint,merged)
