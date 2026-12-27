@@ -107,7 +107,7 @@ func hud()->void:
 	var state:RefCounted=game.motor
 	var run:RefCounted=game.run
 	var speed:=roundi(absf(state.speed)*3.6)
-	var c:=Vector2(W*.5,H-86)
+	var c:=Vector2(W*.5,H-60)
 	var scale_pad:float=game.profile.data.size
 	if game.rain>.35:
 		var time:float=game.world_time
@@ -122,6 +122,7 @@ func hud()->void:
 	var map_p:=Vector2(margin+79,118)
 	draw_map(map_p,87,false)
 	targets["map"]=Rect2(map_p-Vector2.ONE*89,Vector2.ONE*178)
+	if run.index<0 and not game.debug and not game.benchmark:action("jobs",tr("JOBS"),map_p.x-86,218,172,50,true)
 	disc("pause",Vector2(W-margin-31,62),30)
 	disc("camera",Vector2(W-margin-106,62),30)
 	disc("reset",Vector2(W-margin-181,62),30)
@@ -140,16 +141,15 @@ func hud()->void:
 		label(Vector2(W*.5,60),tr("BAZAAR" if state.along/game.road.length>.32 and state.along/game.road.length<.71 else "COAST"),20,WHITE,true,true)
 	if game.notice_time>0 or state.wrong_way or game.warning!="":
 		var words:String=tr("WRONG") if state.wrong_way else (game.warning if game.warning!="" else game.notice)
-		section(Rect2(W*.5-218,H-241,436,45))
-		label(Vector2(W*.5,H-211),words,20,GOLD,true,true,406)
-	draw_circle(c,93,Color("071624b8"))
-	draw_arc(c,88,PI*.82,PI*2.18,86,Color("edf2f759"),5,true)
-	draw_arc(c,88,PI*.82,PI*.82+PI*1.36*clampf(speed/float(state.spec.top),.002,1),86,GOLD,6,true)
-	label(c+Vector2(0,7),str(speed),53,WHITE,true,true,118)
-	label(c+Vector2(-14,34),"KM/H",16,WHITE,true,true)
-	label(c+Vector2(38,35),"R" if state.speed<-.5 else str(state.gear),21,GOLD,true,true)
-	for i in 10:draw_rect(Rect2(c.x-60+i*12,c.y+49,9,6),BLUE if state.nitro*10>i else MUTED.darkened(.55))
-	label(c+Vector2(0,-43),tr("SLIDE") if state.drift else ("NITRO" if state.boosting else ""),15,BLUE,true,true)
+		section(Rect2(W*.5-218,120,436,45))
+		label(Vector2(W*.5,150),words,20,GOLD,true,true,406)
+	section(Rect2(c.x-113,c.y-37,226,75),Color("061522ce"))
+	label(c+Vector2(-52,10),str(speed),42,WHITE,true,true,89)
+	label(c+Vector2(18,7),"KM/H",16,WHITE,true,true)
+	label(c+Vector2(75,9),"R" if state.speed<-.5 else str(state.gear),26,GOLD,true,true)
+	draw_line(c+Vector2(50,-24),c+Vector2(50,11),Color("ffffff55"),2)
+	for i in 16:draw_rect(Rect2(c.x-95+i*12,c.y+21,10,5),BLUE if state.nitro*16>i else MUTED.darkened(.55))
+	if state.drift or state.boosting:label(c+Vector2(0,-46),tr("SLIDE") if state.drift else "NITRO",20,BLUE,true,true)
 	disc("left",Vector2(margin+62,pad-62),55*scale_pad)
 	disc("right",Vector2(margin+62+127*scale_pad,pad-62),55*scale_pad)
 	for pedal in ["gas","brake"]:
@@ -177,13 +177,22 @@ func draw_map(center:Vector2,r:float,full:bool)->void:
 	var path:=PackedVector2Array()
 	draw_circle(center,r,Color("071d2ada"))
 	draw_arc(center,r,0,TAU,80,Color("ebf6f788"),2,true)
+	if not full:
+		for i in 24:
+			var v:=Vector2.RIGHT.rotated(TAU*i/24)
+			draw_line(center+v*(r-(9 if i%6==0 else 4)),center+v*(r-1),Color("bcefff85"),2)
+		for i in game.fleet.cars.size():
+			var car:Node3D=game.fleet.cars[i]
+			if not car.visible:continue
+			var diff:Vector3=car.position-game.driver.position
+			if diff.length()<142:draw_circle(center+Vector2(diff.x,diff.z).rotated(state.heading)*r/154,5,Color("ff8962"))
 	for i in (181 if full else 45):
 		var d:float=i*route.length/180 if full else state.along+(i-22)*6
 		var pt:Vector3=route.at(d)
 		var local:Vector2=Vector2(pt.x-320,pt.z+15)*r/530 if full else Vector2(pt.x-game.driver.position.x,pt.z-game.driver.position.z).rotated(state.heading)*r/154
 		path.append(center+local)
-	draw_polyline(path,Color("22384d"),16,true)
-	draw_polyline(path,WHITE,6,true)
+	draw_polyline(path,Color("577f8e99"),20,true)
+	draw_polyline(path,WHITE,4,true)
 	for route_path in route.settings.bypasses:
 		var pts:=PackedVector2Array()
 		for i in 17:
@@ -215,7 +224,7 @@ func menu()->void:
 	var data:Dictionary=game.profile.data
 	var run:RefCounted=game.run
 	var mode:String=game.mode
-	draw_rect(Rect2(0,0,W,H),Color("04132184") if mode=="garage" else Color("041321d1"))
+	draw_rect(Rect2(0,0,W,H),Color("0413210a") if mode=="garage" else Color("041321d1"))
 	if mode=="home":
 		label(Vector2(l,162+y),"ECHO",107,WHITE,true)
 		label(Vector2(l,250+y),"ROADS",107,GOLD,true)

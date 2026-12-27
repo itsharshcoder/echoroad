@@ -2,7 +2,7 @@ extends Node3D
 const Road=preload("res://world/road.gd")
 const Car=preload("res://vehicle/car.gd")
 var road:=Road.new()
-var driver:=Car.new()
+var driver:Car
 var camera:=Camera3D.new()
 var env:=Environment.new()
 var sun:=DirectionalLight3D.new()
@@ -74,15 +74,15 @@ func _ready()->void:
 	add_child(layer)
 	layer.add_child(hud)
 	hud.game=self
-	if not review:add_child(motor_audio)
+	add_child(motor_audio)
 	apply_quality()
 	make_marks()
 	start(-1)
 	if profile.data.first and not review:notify("TAP",6)
-	if review:shots.call_deferred()
+	if review and DisplayServer.get_name()!="headless":shots.call_deferred()
 
 func load_car()->void:
-	if driver.is_inside_tree():driver.queue_free()
+	if is_instance_valid(driver):driver.queue_free()
 	driver=Car.new()
 	add_child(driver)
 	var spec:Dictionary=specs[profile.data.car]
@@ -150,10 +150,10 @@ func weather()->void:
 	rain=smoothstep(345,394,phase)*(1.0-smoothstep(484,542,phase))
 	motor.wet=rain
 	road.flooding=(phase>=360 and phase<540) if run.index<0 else (run.index==2 and run.rescued)
-	road.sea.position.y=1.42 if road.flooding else -1.6
+	road.sea.position.y=0.45 if road.flooding else -1.6
 	warning=""
 	if phase>=300 and phase<360 and run.index<0:warning=tr("TIDE_WARN")
-	if road.flooding and motor.along/road.length>.8:warning=tr("WATER")
+	if road.flooding and motor.along/road.length>.814 and motor.along/road.length<.925:warning=tr("WATER")
 	for barricade in road.closed:barricade.visible=road.flooding
 	road.gate=profile.data.care<30 and run.index!=4 and not benchmark
 	road.shop=profile.data.help>=3 or run.index==4 or benchmark
@@ -206,6 +206,7 @@ func command(k:String)->void:
 			race_started=true
 			change("drive");follow(1,true);return
 		"home":change("home");return
+		"jobs":change("map");last_menu="drive";return
 		"garage","credits","settings","map":
 			last_menu="home" if mode=="home" else "pause"
 			change(k);return
@@ -306,6 +307,9 @@ func status_text()->String:
 
 func _physics_process(dt:float)->void:
 	if mode!="drive" or review:return
+	step_game(dt)
+
+func step_game(dt:float)->void:
 	var input_x:float=float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D) or hud.held("right"))-float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A) or hud.held("left"))
 	if profile.data.tilt:input_x=clampf(input_x+Input.get_gravity().x*.22,-1,1)
 	var gas:bool=hud.held("gas") or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
@@ -314,7 +318,7 @@ func _physics_process(dt:float)->void:
 	var boost:bool=hud.held("nitro") or Input.is_key_pressed(KEY_SHIFT)
 	if gas or stop or profile.data.auto:race_started=true
 	if not race_started:return
-	if profile.data.first:
+	if profile.data.first and not review:
 		profile.data.first=false;notice_time=0;profile.save()
 	if benchmark:
 		run.elapsed+=dt
@@ -355,7 +359,8 @@ func _physics_process(dt:float)->void:
 			if int(profile.data.secrets)&(1<<i):continue
 			if absf(road.delta(motor.along,road.length*[.213,.645][i]))<9 and absf(motor.offset)>13:
 				profile.data.secrets=int(profile.data.secrets)|(1<<i)
-				profile.data.coins+=100;profile.save();notify("HIDDEN")
+				profile.data.coins+=100;notify("HIDDEN")
+				if not review:profile.save()
 	var event:=run.tick(dt,motor,profile.data)
 	if event=="GATE":
 		rewind.clear()
@@ -365,14 +370,14 @@ func _physics_process(dt:float)->void:
 		if run.solved:memory(6,int(motor.drift_time),0,1 if run.index in [0,1,2] else 0)
 		result_note=tr("PRIZE")+"   "+str(mini(int(profile.data.help),3))+"/3    ·    "+tr("COINS")+"   "+str(int(profile.data.coins))
 		finished=true
-		profile.save()
+		if not review:profile.save()
 		change("result")
 
 func memory(c:int,s:int,j:int,h:int)->void:
 	var note:=profile.remember(c,s,j,h)
 	if note!="":notify(note)
 	if note=="RAMP_OK":road.ramp=true;road.update_ramp()
-	profile.save()
+	if not review:profile.save()
 
 func follow(dt:float,snap:bool=false)->void:
 	var cam:int=profile.data.camera
@@ -452,21 +457,18 @@ func lighting()->void:
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
 func shots()->void:
+	profile.data.auto=true
 	start(0)
-	race_started=true
-	motor.velocity=-driver.basis.z*23
-	for i in 31:
-		motor.tick(1.0/60,Vector3(0,1,0),false,false)
-		run.tick(1.0/60,motor,profile.data)
-		fleet.traffic(motor,1.0/60,run,start_d,false)
+	for i in 161:step_game(1.0/60)
 	await take("coast")
 	start(1)
-	motor.place(road.length*.55)
-	fleet.reset(motor.along)
-	fleet.traffic(motor,0,run,start_d,false)
+	for i in 185:step_game(1.0/60)
 	await take("market")
 	start(3)
+	for i in 127:step_game(1.0/60)
 	await take("rain")
+	start(-1)
+	motor.place(road.length*.055)
 	change("garage")
 	fleet.visible=false
 	camera.position=driver.position+driver.basis*Vector3(4.12,1.59,4.27)

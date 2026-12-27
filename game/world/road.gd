@@ -188,9 +188,16 @@ func barrier(d:float,x:float)->MeshInstance3D:
 func build_barriers()->void:
 	obstacles=barrier(.47*length,3.5)
 	market_gate=barrier(.457*length,bypass(.457*length))
-	for f in [.866,.939]:
+	for i in 24:
+		var d:=length*(.878+.047*i/24)
+		var e:=length*(.878+.047*(i+1)/24)
+		strip("asphalt",d,e,-8.2,8.2,.23,.23)
+	var flood:=g.finish(self,"High tide")
+	flood.material_override=water
+	closed.append(flood)
+	for f in [.878,.925]:
 		closed.append(barrier(f*length,0))
-	closed[1].position.y=-.05
+	
 
 func make_water()->void:
 	var mesh:=PlaneMesh.new()

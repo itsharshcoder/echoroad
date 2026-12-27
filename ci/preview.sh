@@ -14,4 +14,8 @@ export LIBGL_ALWAYS_SOFTWARE=1
 timeout 260 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --audio-driver Dummy --fixed-fps 60 --quit-after 200 -- --review > ../out/drive.log 2>&1
 cat ../out/drive.log | tail -30
 if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi
-test -s ../out/coast.png
+for name in coast market rain garage; do test -s "../out/$name.png"; done
+timeout 100 "$g" --headless --script res://tests/smoke.gd >> ../out/drive.log 2>&1
+tail -30 ../out/drive.log
+grep -q 'RESULT PASS' ../out/drive.log
+if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi

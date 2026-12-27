@@ -30,9 +30,9 @@ cd "$root/game"
 "$godot" --headless --editor --import
 "$godot" --headless --script res://tests/smoke.gd
 export LIBGL_ALWAYS_SOFTWARE=1
-xvfb-run -a -s "-screen 0 1600x900x24" "$godot" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/smoke.gd -- --capture
-test -s "$out/launch.png"
-test -s "$out/touch.png"
+xvfb-run -a -s "-screen 0 1600x900x24" "$godot" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --quit-after 200 -- --review
+test -s "$out/coast.png"
+test -s "$out/market.png"
 
 export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/phone.keystore"
 trap 'rm -f "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"' EXIT

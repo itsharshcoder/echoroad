@@ -61,6 +61,7 @@ func setup(track:Node3D,vehicle:Node3D,data:Dictionary)->void:
 func place(at:float,lane:float=-1.8)->void:
 	along=fposmod(at,road.length)
 	offset=lane
+	gear=1; crash_cd=0; throttle=0; compression=0; jump_spot=false; engine_rpm=0
 	steer=0; yaw_rate=0; gas=0; bounce=0; lift=0; shake=0; speed=0; lean=0; pitch=0
 	velocity=Vector3.ZERO
 	car.position=road.pos(along,lane,.04+road.rest_height(along,lane))
@@ -95,16 +96,21 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var path:float=road.bypass(along)
 	var on_path:=absf(offset-path)<4.05
 	sand=absf(offset)>7.22 and not on_path
-	var tidal:bool=road.flooding and along/road.length>.865 and along/road.length<.941
-	submerged=tidal and absf(offset)<6.7
+	var tidal:bool=road.flooding and along/road.length>.878 and along/road.length<.925
+	submerged=tidal and offset> -8.2
 	var road_grip:float=(.63 if sand else (1.0-.31*wet))
 	if sand and spec.body=="rally":road_grip=.9
 	grip=road_grip*float(spec.grip)
 	var look:Vector3=road.tangent(along+clampf(v*.53,5,30))
 	var aim:float=forward.signed_angle_to(look,Vector3.UP)
 	var target:=input.x
-	if speed>1 and absf(aim)<1.0 and not handbrake and absf(path)<1.0:
-		target-=clampf(aim*1.14-(offset+1.8)*.042,-.61,.61)*assist*(1.0-absf(target))
+	if speed>1 and absf(aim)<1.0 and not handbrake :
+		var lane:=-1.8
+		if absf(path)>1.0 and (absf(offset)>5.4 and offset*path>0 or (road.flooding and along/road.length>.85)):
+			lane=path
+			look=(road.pos(along+10,road.bypass(along+10))-road.pos(along,path)).normalized()
+			aim=forward.signed_angle_to(look,Vector3.UP)
+		target-=clampf(aim*2.3+(offset-lane)*.061,-.84,.84)*assist*(1.0-absf(target))
 	steer=move_toward(steer,clampf(target,-1,1),dt*(4.3 if absf(target)>.05 else 6.4))
 	var wheel_angle:=steer*deg_to_rad(float(spec.steer))/(1+v*v*.00235)
 	throttle=move_toward(throttle,input.y,dt*5)

@@ -277,7 +277,7 @@ msgid "RAIN"
 msgstr "Rain in 60 s · Less grip"
 
 msgid "WATER"
-msgstr "High tide · Take the hill"
+msgstr "High tide · Take the left fork"
 
 msgid "TIDE_WARN"
 msgstr "Beach closes in 60 s"
