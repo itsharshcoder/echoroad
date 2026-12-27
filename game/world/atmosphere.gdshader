@@ -18,7 +18,7 @@ void sky() {
 	sky = mix(sky,vec3(gray),.09+cloud*.64);
 	sky += (1.-dark)*air*(.09+.29*mist);
 	vec3 radiance = mix(vec3(1.,.86,.62),vec3(1.,.56,.26),dusk);
-	float halo = .43*exp(-distance_to_sun*5.)+1.84*exp(-distance_to_sun*28.);
+	float halo = .19*exp(-distance_to_sun*5.)+.62*exp(-distance_to_sun*24.);
 	float disc = 1.-smoothstep(.011,.013,distance_to_sun);
 	sky += (1.-dark)*(1.-cloud)*radiance*(halo+disc*8.);
 	COLOR = sky;

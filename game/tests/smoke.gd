@@ -55,6 +55,13 @@ func verify()->void:
 	game.world_time=610
 	game.weather()
 	check(game.sky_key==game.HDR_NIGHT,"night sky swap")
+	road.apply_quality(2)
+	road.shop_lights(road.length*.52,1.)
+	check(road.lanterns[0].visible,"pool illuminates night market")
+	road.apply_quality(0)
+	road.shop_lights(road.length*.52,1.)
+	for lamp in road.lanterns:check(not lamp.visible,"no local lamps on Low")
+	road.apply_quality(game.quality)
 	game.world_time=120
 	game.weather()
 	check(game.sky_key==game.HDR,"day sky")

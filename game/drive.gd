@@ -333,17 +333,17 @@ func weather()->void:
 	road.market_gate.visible=not road.shop
 	road.obstacles.visible=road.gate
 	sun.light_color=Color("fff0db").lerp(Color("ffb673"),golden).lerp(Color("8fb2ff"),night)
-	sun.light_energy=.92-.51*rain-.8*night-.18*golden
+	sun.light_energy=lerpf(.92-.51*rain-.18*golden,.12,night)
 	var canyon:=smoothstep(.021,.08,road.frac(motor.along))*(1.-smoothstep(.381,.432,road.frac(motor.along)))
-	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-11+golden*3,canyon),-67+126*golden+night*14+canyon*(-122-126*golden),0)
+	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-14+golden*3,canyon),-67+126*golden+night*14+canyon*(-118-126*golden),0)
 	# Cool moon fill so the city stays readable at night.
 	moon.light_energy=.9*night
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=night>.02
 	env.background_energy_multiplier=lerpf(1.34-.88*rain-.8*golden,.046,night)
 	env.ambient_light_color=Color("afc9e3").lerp(Color("dfcadd"),golden).lerp(Color("6d88bc"),night)
-	env.ambient_light_sky_contribution=.78-.4*night-.23*golden
-	env.ambient_light_energy=.49-.22*night-.05*rain+.18*golden
+	env.ambient_light_sky_contribution=.56-.21*night-.12*golden
+	env.ambient_light_energy=.62-.32*night-.1*rain+.09*golden
 	env.tonemap_exposure=.96-.12*golden-.07*rain+.1*night
 	env.fog_density=.00105+rain*.0031+night*.0011
 	env.fog_light_color=Color("89a6c3").lerp(Color("ba896b"),golden).lerp(Color("16283e"),night)
@@ -352,7 +352,7 @@ func weather()->void:
 	env.adjustment_contrast=1.01-golden*.025
 	road.show_district(motor.along)
 	road.set_weather(rain,night,golden)
-	road.shop_lights(motor.along,night+.66*golden+.35*rain)
+	road.shop_lights(motor.along,night+.66*golden+.35*rain+.16*(1.-night))
 	# Sky panorama follows the time of day: blue day sky, warm sunset, starry night.
 	var want:String=HDR
 	if night>.55:want=HDR_NIGHT
@@ -995,6 +995,8 @@ func take(id:String)->void:
 	hud.queue_redraw()
 	for j in (6 if quality==0 else 2):await RenderingServer.frame_post_draw
 	print("METRIC ",id," draw calls ",int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))," primitives ",int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+	if quality==0 and (Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)>=150 or Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)>=150000):
+		push_error("Low geometry budget exceeded in "+id)
 	if quality==0 and (not hud.targets.has("gas") or not fleet.visible or hud.panel.targets.is_empty()):
 		push_error("Low controls or traffic missing")
 	var im:=get_viewport().get_texture().get_image()

@@ -570,11 +570,11 @@ func shop_lights(d:float,evening:float)->void:
 	var count:=0
 	for shop in shop_fronts:
 		var gap:=float(shop.d)-d
-		if gap < -11. or gap > 27.:continue
+		if gap < -6. or gap > 27.:continue
 		var lamp:=lanterns[count]
 		lamp.position=shop.p
 		lamp.light_color=shop.color
-		lamp.light_energy=evening*shop.energy*smoothstep(-11.,-3.,gap)*(1.-smoothstep(18.,27.,gap))
+		lamp.light_energy=evening*shop.energy*smoothstep(-6.,-1.,gap)*(1.-smoothstep(18.,27.,gap))
 		lamp.visible=true
 		count+=1
 		if count>=(5 if tier==2 else 3):break
@@ -584,7 +584,9 @@ func apply_quality(q:int)->void:
 	var steps:float=float([4.0,6.0,9.0][clampi(q,0,2)])
 	for m in g.weather_mats:
 		m.set_shader_parameter("pom_steps",steps)
-	for obj in small_props:obj.visible=q>0
+	for obj in small_props:
+		if obj is Label3D:obj.visibility_range_end=30. if q==0 else 58.
+		else:obj.visible=q>0
 	for obj in foliage:
 		obj.visibility_range_end=foliage[obj]*(.63 if q==0 else 1.)
 		obj.multimesh.visible_instance_count=ceili(obj.multimesh.instance_count*.68) if q==0 else -1
@@ -603,7 +605,7 @@ func set_weather(rain:float,night:float,golden:float)->void:
 		river_mat.set_shader_parameter("brightness",1.0-night*.78-rain*.32)
 		river_mat.set_shader_parameter("sun_dir",(water.get_shader_parameter("sun_dir") as Vector3))
 		river_mat.set_shader_parameter("sun_color",water.get_shader_parameter("sun_color"))
-	g.mats.window.set_shader_parameter("evening",night*.94+golden*.38+rain*.14)
+	g.mats.window.set_shader_parameter("evening",night*.88+golden*.33+rain*.14+.066)
 	for m in g.glow_mats:
 		var base:=float(m.get_meta("day_energy",0.0))
 		m.set_shader_parameter("emission_energy",base*(1.0-night*0.75)+night*(2.4 if m.get_meta("night_glow",false) else 0.4))

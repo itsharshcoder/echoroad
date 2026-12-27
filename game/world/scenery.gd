@@ -164,8 +164,8 @@ func cedar_groves()->void:
 	forest.seed=2501
 	var stands:Array[Transform3D]=[]
 	for i in 3:
-		var right:=Vector3.RIGHT.rotated(Vector3.UP,PI*i/3.)*2.45
-		var top:=Vector3.UP*10.
+		var right:=Vector3.RIGHT.rotated(Vector3.UP,PI*i/3.)*(2.85+i*.33)
+		var top:=Vector3.UP*(10.-i*.38)
 		g.quad("cedar",-right,right,top+right,top-right)
 	var tree:MeshInstance3D=g.finish(road,"Himalayan cedar")
 	tree.visible=false
@@ -177,10 +177,10 @@ func cedar_groves()->void:
 			var x:=offset+forest.randfn(0,6)
 			if (x<13. and x>-41.) or absf(x-road.bypass(d))<8.:continue
 			var p:Vector3=road.land(d,x)
-			var size:=forest.randf_range(.53,1.49)
-			var scale_x:=size*forest.randf_range(.76,1.31)
+			var size:=forest.randf_range(.49,1.19)
+			var scale_x:=size*forest.randf_range(.81,1.37)
 			var axes:=Basis(Vector3.UP,forest.randf()*TAU).scaled(Vector3(scale_x,size,scale_x))
-			stands.append(Transform3D(axes,p-Vector3.UP*size*.91))
+			stands.append(Transform3D(axes,p-Vector3.UP*(size+.49)))
 	instances(stands,tree.mesh,329.)
 
 func instances(transforms:Array[Transform3D],mesh:Mesh,reach:float)->void:
@@ -430,6 +430,12 @@ func building(side:float,d:float,width:float,slot:int)->void:
 				var zz:=lerpf(bz0,bz1,float(k)/6.0)
 				g.rod("steel",bp(d,b,bx-side*.92,base_y+storey+.18,zz),bp(d,b,bx-side*.92,base_y+storey+1.0,zz),.028,.028,Color.WHITE,5)
 			g.rod("steel",bp(d,b,bx-side*.92,base_y+storey+1.02,bz0),bp(d,b,bx-side*.92,base_y+storey+1.02,bz1),.045,.045,Color.WHITE,5)
+			if slot%4<2:
+				# Cloth on the railing fixes at the top and moves with the flags.
+				for j in 3:
+					var p:=bp(d,b,bx-side*.99,base_y+storey+1.05,bz0+.48+j*1.22)
+					var low:=p-Vector3.UP*(.67+.19*(j%2))
+					g.quad("fabric",p,p+b.z,low+b.z,low,CLOTH[(slot+j*2)%7].lightened(.19))
 	# Side wall windows and drain pipe.
 	if floors>1:
 		for sg in [-1.0,1.0]:
@@ -446,7 +452,7 @@ func room_tint(slot:int,floor_id:int,col:int)->Color:
 	var power:=fposmod(cos(key)*327.,1.)
 	var hue:=Color("ff984a").lerp(Color("ffe2ab"),heat)
 	if (slot+floor_id)%5==1 or heat>.89:hue=Color("94bddf").lerp(Color("f5f5da"),heat)
-	hue.a=smoothstep(.31,.98,power)*.94
+	hue.a=smoothstep(.18,.92,power)*.98
 	return hue
 
 func storefront(o:Vector3,b:Basis,side:float,width:float,id:int,accent:Color,light:Color,slot:int)->void:
@@ -488,7 +494,10 @@ func storefront(o:Vector3,b:Basis,side:float,width:float,id:int,accent:Color,lig
 				g.rod("wood",p+up*h,p+up*(h+.065),.155,.086,Color.WHITE,6)
 			else:
 				g.box("wood",p+up*.12,Vector3(.64,.26,.68),Color.WHITE,b)
-				g.ball("f_green" if i%3==0 else ("f_orange" if i%2 else "f_red"),p+up*.26,.24,Color.WHITE,5,3)
+				var produce:="f_green" if i%3==0 else ("f_orange" if i%2 else "f_red")
+				for k in 3:
+					var center:=p+up*(.28+.068*(k%2))+b.z*(k-1)*.17
+					g.ball(produce,center,.135,Color(.91,.79,.65),4,2)
 	if cafe or textile:
 		var stripes:=9 if cafe else 1
 		for i in stripes:
@@ -506,7 +515,7 @@ func storefront(o:Vector3,b:Basis,side:float,width:float,id:int,accent:Color,lig
 	var sign_at:=edge+up*.37 if not textile else o+out*.64+up*3.53
 	g.box("sign",sign_at,Vector3(.23,.72,half*1.62),board,b)
 	shop_label(sign_at+out*.14,b,side,SHOPS[id],Color("fff2ce"))
-	if slot%3==1:
+	if slot%3==1 and SHOPS[id].contains(" "):
 		var blade:=o+bay+out*1.28+up*3.78
 		g.box("sign",blade,Vector3(2.01,1.05,.16),board,b)
 		shop_label(blade+b.z*.1,b.rotated(Vector3.UP,side*PI*.5),side,SHOPS[id].get_slice(" ",0),Color("ffdb89"))
@@ -992,8 +1001,8 @@ func east_ranges()->void:
 	for layer in 3:
 		var foot:=947.0+layer*175.0
 		var spread:=210.0
-		var cols:=96
-		var rows:=14
+		var cols:=144
+		var rows:=9
 		for i in cols:
 			var z0:float=-760.0+i*(1400.0/cols)
 			var z1:float=z0+1400.0/cols
@@ -1019,15 +1028,15 @@ func massif(s:float,t:float,layer:int,seed_z:float)->float:
 	var drift:=noise.get_noise_2d(s*.42,seed_z)*42.
 	var u:=s+drift+t*47.
 	var broad:=noise.get_noise_2d(u*.28,seed_z+t*18.)
-	var ridge_line:=1.-absf(noise.get_noise_2d(u*.88,seed_z+t*35.))
+	var ridge_line:=1.-absf(noise.get_noise_2d(u*.53,seed_z+t*29.))
 	var facets:=noise.get_noise_2d(s*2.3,seed_z+t*170.)
 	var spine:=smoothstep(.34,.93,t+facets*.13)
-	return pow(t,1.24)*(83.+layer*68.+broad*122.+facets*26.)+spine*ridge_line*ridge_line*54.
+	return pow(t,1.24)*(83.+layer*68.+broad*109.+facets*16.)+spine*ridge_line*ridge_line*38.
 
 func mountains()->void:
 	for layer in 2:
-		for i in 150:
-			for j in 24:
+		for i in 240:
+			for j in 15:
 				var a:=ridge(i,j,layer)
 				var b:=ridge(i+1,j,layer)
 				var c:=ridge(i+1,j+1,layer)
@@ -1039,8 +1048,8 @@ func mountains()->void:
 	g.terrain(road,"Western Ghats")
 
 func ridge(i:int,j:int,layer:int)->Vector3:
-	var x:=i*12.4-940.0
-	var z:float=-815-j*7.2-layer*210
-	var t:=float(j)/(24.0 if layer==0 else 23.0)
+	var x:=i*7.75-940.0
+	var z:float=-815-j*11.52-layer*210
+	var t:=float(j)/15.
 	var h:=massif(x,t,layer,-815.-layer*210.)-16.
 	return Vector3(x,h,z)

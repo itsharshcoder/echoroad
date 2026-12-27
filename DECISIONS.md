@@ -38,3 +38,11 @@
 - The revised pass is about 1.1 km of the 3.04 km circuit. Ghost times use separate keys for this route, preserving existing progression. The slope height is shared by rendering and vehicle contact.
 - The new sports body uses licensed geometry. Low loads a clustered version for the player. Scenery is grouped into local batches so that distant streets and scans can be culled. High adds tyre smoke integrated through small volumes and a separate motion pass on nearby traffic panels. Wheel blur uses rotating disc shaders.
 - The reflection camera looks back from above the roof. Its projection blends into the active sky away from its field of view. The technique does not trace rays or cover all angles.
+
+
+## Valley and bazaar lighting pass
+
+- Match the sky disc to shadow and water direction, compress HDR hotspots and preserve asphalt material tuning. Use material occlusion and vertex shading in Compatibility.
+- Cedar and sprig silhouettes are original vector assets. Crossed planes use mipmaps and seeded clusters. Slope noise, height and grade separate scree, grass and rock.
+- Market displays follow the shop name. Per-room tint controls light and blinds. Use up to five nearby lights on High, three on Medium and emissive windows only on Low.
+- Compare the same market camera in shops and night. The preview checks shader interfaces, the two Low geometry budgets and the light pool. Hosted rendering cannot measure phone frame rate or thermals.

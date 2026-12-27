@@ -44,8 +44,8 @@ void fragment() {
 		float along = UV.y;
 		float across = abs(p.x);
 		float taper = 1.0 - smoothstep(0.1, 1.0, along) * 0.8;
-		float serr = 0.5 + 0.5 * sin(along * 42.0 + 0.6);
-		mask = step(across, taper * (0.35 + 0.65 * serr));
+		float serr = fract(along*35.-across*.92+sin(along*17.)*.5);
+		mask = step(across, taper * (.13+.87*smoothstep(.05,.4,serr)));
 		mask *= smoothstep(0.0, 0.05, along);
 	} else {
 		float a = atan(p.y,p.x);
@@ -54,11 +54,16 @@ void fragment() {
 	ALPHA = mask;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	vec3 col = COLOR.rgb * leaf_tint * variation * detail;
+	if (leaf_shape > 3.5) {
+		col *= .72 + .27*UV.y;
+	} else if (leaf_shape > 1.5) {
+		col *= vec3(.68,.63,.76);
+	}
 	col *= mix(0.82, 1.14, smoothstep(-0.6, 0.8, p.y));
 	ALBEDO = col;
 	ROUGHNESS = roughness;
-	SPECULAR = 0.09;
-	BACKLIGHT = col * translucency * .61;
+	SPECULAR = .016;
+	BACKLIGHT = col * translucency * (leaf_shape>3.5 ? .06 : .21);
 	AO = ao_v * COLOR.a;
 	vec3 n = vec3(sin(UV.x * 8.0 + TIME * 3.1 + UV.y * 3.0), 0.4, cos(UV.y * 6.0 + TIME * 2.4)) * flutter;
 	vec3 up = (VIEW_MATRIX * vec4(0.,1.,0.,0.)).xyz;
