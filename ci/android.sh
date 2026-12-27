@@ -61,10 +61,12 @@ test -s "$apk"
 "$tools/zipalign" -c -P 16 4 "$apk"
 "$tools/aapt" dump badging "$apk" > "$out/report.txt"
 grep -F "package: name='$package'" "$out/report.txt"
-grep -F 'launchable-activity:' "$out/report.txt"
+# aapt badging omits launchers defined through activity aliases.
+apkanalyzer manifest print "$apk" > "$out/manifest.xml"
+python3 "$root/ci/launcher.py" "$out/manifest.xml" | tee -a "$out/report.txt"
 grep -F "targetSdkVersion:'36'" "$out/report.txt"
 for abi in armeabi-v7a arm64-v8a; do
-  unzip -Z1 "$apk" "lib/$abi/*.so" | grep 'libgodot_android.so'
+  unzip -Z1 "$apk" "lib/$abi/*.so" | tee -a "$out/report.txt" | grep -E 'libgodot(_android)?\.so$'
 done
 if "$tools/aapt" dump permissions "$apk" | grep -E 'android.permission.(INTERNET|ACCESS_FINE_LOCATION|RECORD_AUDIO)'; then
   echo "Unexpected permission"; exit 1

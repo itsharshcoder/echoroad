@@ -33,7 +33,7 @@ func _draw() -> void:
 	var title_font := FontVariation.new()
 	title_font.base_font = font
 	title_font.variation_embolden = 1.35
-	title_font.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.17, 1), Vector2.ZERO)
+	title_font.variation_transform = Transform2D(Vector2(1, 0.14), Vector2(0, 1), Vector2.ZERO)
 	draw_string(title_font, Vector2(107, 268), tr("TITLE_TOP"), HORIZONTAL_ALIGNMENT_LEFT, -1, 139, CREAM)
 	draw_string(title_font, Vector2(89, 386), tr("TITLE_BASE"), HORIZONTAL_ALIGNMENT_LEFT, -1, 139, SUN)
 	draw_rect(Rect2(101, 483, 344, 78), Color("#81e8bd") if passed else CREAM)

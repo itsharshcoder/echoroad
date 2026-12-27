@@ -36,4 +36,5 @@ jobs:
           path: |
             out/*.png
             out/report.txt
+            out/manifest.xml
           if-no-files-found: warn
