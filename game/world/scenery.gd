@@ -123,7 +123,7 @@ func foliage_meshes()->void:
 		else:tufts.append(xf)
 	# Wild grass and flowers along the valley riverbanks and the slope beside the road.
 	for i in 520:
-		var d:=road.length*random.randf_range(.062,.318)
+		var d:float=road.length*random.randf_range(.062,.318)
 		var x:float=random.randf_range(-13.2,-9.0) if random.randf()<.55 else random.randf_range(8.9,13.0)
 		if absf(x-road.bypass(d))<4.8:continue
 		var p:Vector3=road.land(d,x)
@@ -563,10 +563,10 @@ func valley_basin()->void:
 		var a:=lerpf(d0,d1,float(i)/cols)
 		var b:=lerpf(d0,d1,float(i+1)/cols)
 		for k in rows.size()-1:
-			var p0:=road.land(a,rows[k])
-			var q0:=road.land(a,rows[k+1])
-			var r0:=road.land(b,rows[k+1])
-			var t0:=road.land(b,rows[k])
+			var p0:Vector3=road.land(a,rows[k])
+			var q0:Vector3=road.land(a,rows[k+1])
+			var r0:Vector3=road.land(b,rows[k+1])
+			var t0:Vector3=road.land(b,rows[k])
 			g.quad("rock",p0,q0,r0,t0,Color(.97,.98,.94),(rows[k+1]-rows[k])/7.0,(b-a)/7.0)
 	g.terrain(road,"Valley basin")
 
@@ -577,7 +577,7 @@ func valley_props()->void:
 		var d:=n*(.128+.075*i+random.randf_range(-.012,.012))
 		var x:float=-random.randf_range(19.0,30.0)
 		var hgt:=random.randf_range(1.5,2.2)
-		var p:=road.pos(d,x)
+		var p:Vector3=road.pos(d,x)
 		p.y=road.river_y(d)-hgt*.42
 		model_add("rock",p,random.randf()*TAU,hgt)
 	# Riverbank and roadside boulders, loose stones and fallen rocks on the tarmac edges.
