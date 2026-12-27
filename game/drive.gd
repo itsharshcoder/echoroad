@@ -312,10 +312,11 @@ func weather()->void:
 	sun.light_energy=1.3-.72*rain-1.1*night-.2*golden
 	sun.rotation_degrees=Vector3(-47+golden*23,-67+126*golden+night*14,0)
 	# Cool moon fill so the city stays readable at night.
-	moon.light_energy=.42*night
+	moon.light_energy=.85*night
 	moon.visible=night>.02
 	env.background_energy_multiplier=1.15-0.72*rain-1.0*night
-	env.ambient_light_energy=.56-.3*night-.15*rain
+	env.ambient_light_energy=.56-.12*night-.15*rain
+	env.tonemap_exposure=1.02-.14*golden-.08*rain
 	env.fog_density=.00055+rain*.0031+night*.0011
 	env.fog_light_color=Color("93b6d2").lerp(Color("f0a878"),golden).lerp(Color("16283e"),night)
 	env.glow_intensity=.4+night*.45
@@ -787,7 +788,7 @@ func lighting()->void:
 	env.fog_light_color=Color("a9c6dd")
 	env.fog_density=.0006
 	env.fog_sky_affect=.08
-	env.fog_aerial_perspective=.45
+	env.fog_aerial_perspective=.22
 	env.fog_sun_scatter=.32
 	env.fog_height=12.0
 	env.fog_height_density=.018
@@ -858,6 +859,7 @@ func shots()->void:
 	fleet.visible=false
 	dirt=.06
 	driver.repaint(colors[0])
+	driver.animate(0,0,false,0)
 	camera.position=driver.position+driver.basis*Vector3(3.4,1.3,-4.75)
 	camera.look_at(driver.position+Vector3.UP*.55)
 	camera.fov=36
@@ -882,6 +884,7 @@ func shots()->void:
 	motor.place(road.length*.018)
 	change("garage")
 	fleet.visible=false
+	driver.animate(0,0,false,0)
 	camera.position=driver.position+driver.basis*Vector3(4.12,1.59,4.27)
 	camera.look_at(driver.position+Vector3.UP*.62)
 	camera.fov=52

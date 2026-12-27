@@ -109,10 +109,13 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		var top:float=row[3]
 		var mid:float=row[4]
 		var gap:=absf(absf(z)-axle)
-		var arch:=minf(y,.17)+.03 if gap>.5 else .3+sqrt(maxf(0,.5*.5-gap*gap))
+		var rocker:float=maxf(.2,y-.1)
+		# Wheel wells: the body side rises into a round arch opening over each wheel.
+		var side_low:float=rocker
+		if gap<=.5:side_low=maxf(rocker,.3+sqrt(maxf(0,.25-gap*gap)))
 		rows.append([
-			Vector3(r*.84,maxf(.17,y-.12),z),Vector3(.985*r,maxf(.2,y-.1),z),Vector3(r,maxf(y+.2,arch),z),
-			Vector3(.985*r,maxf(top-.05,arch),z),Vector3(.9*r,top,z),Vector3(.75*r,top-.018,z),
+			Vector3(r*.84,maxf(.17,y-.12),z),Vector3(.985*r,side_low,z),Vector3(r,maxf(y+.2,side_low),z),
+			Vector3(.985*r,maxf(top-.05,side_low),z),Vector3(.9*r,top,z),Vector3(.75*r,top-.018,z),
 			Vector3(.61*r,mid,z),Vector3(0,mid+.03,z)])
 	rows=sub_rows(rows,4)
 	skin(rows,["carbon","paint","paint","paint","paint","paint","paint"])
@@ -152,16 +155,21 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 				for sign_z in [-1,1]:
 					var x:float=s*(1.03 if sign_z<0 else 1.062)
 					g.rod("carbon",Vector3(x,.37+.4*sin(a),axle*sign_z+.42*cos(a)),Vector3(x,.37+.4*sin(b),axle*sign_z+.42*cos(b)),.024,-1,Color.WHITE,4)
-		# Front intake and LED headlight blades.
-		g.rod("lamp",Vector3(.4*s,.478*h,-2.21),Vector3(.92*s,.628*h,-1.96),.026,.055)
-		g.rod("lamp",Vector3(.42*s,.446*h,-2.225),Vector3(.8*s,.476*h,-2.18),.017)
-		g.box("black",Vector3(s*.84,.34,-2.06),Vector3(.26,.16,.42))
+		# Headlight blades on the nose face, with a slim daytime strip under each.
+		g.box("lamp",Vector3(s*.56,.615*h,-2.305),Vector3(.38,.07,.045),Color.WHITE,Basis(Vector3.UP,s*.32)*Basis(Vector3.RIGHT,-.2))
+		g.box("lamp",Vector3(s*.66,.475*h,-2.27),Vector3(.2,.028,.03),Color.WHITE,Basis(Vector3.UP,s*.4))
+		g.box("black",Vector3(s*.8,.335*h,-2.12),Vector3(.28,.15,.34),Color.WHITE,Basis(Vector3.UP,s*.18))
+		g.box("grid",Vector3(s*.8,.335*h,-2.295),Vector3(.2,.1,.03),Color.WHITE,Basis(Vector3.UP,s*.18))
 	# Front fascia: grille, splitter, badge.
-	g.box("black",Vector3(0,.36*h,-2.235),Vector3(.92,.22,.08))
+	g.box("black",Vector3(0,.3*h,-2.275),Vector3(1.0,.2,.07))
 	for i in 7:
-		g.box("grid",Vector3((i-3)*.12,.36*h,-2.28),Vector3(.03,.17,.02))
-	g.box("carbon",Vector3(0,.135,-2.22),Vector3(1.86,.06,.42))
-	g.box("chrome",Vector3(0,.49*h,-2.3),Vector3(.12,.09,.03))
+		g.box("grid",Vector3((i-3)*.13,.3*h,-2.313),Vector3(.035,.16,.02))
+	g.box("carbon",Vector3(0,.11,-2.27),Vector3(1.88,.045,.44))
+	g.box("paint",Vector3(0,.095,-2.44),Vector3(1.72,.03,.07))
+	g.box("chrome",Vector3(0,.5*h,-2.325),Vector3(.1,.075,.025))
+	# Hood vents.
+	for side in [-1.0,1.0]:
+		g.box("carbon",Vector3(side*.3*w,.775*h,-1.62),Vector3(.26,.014,.46),Color.WHITE,Basis(Vector3.RIGHT,-.1))
 	# Rear fascia: blade tail lights, mesh grille, diffuser, quad exhausts.
 	for side in [-1.0,1.0]:
 		var s:float=side*w
@@ -171,8 +179,9 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		g.rod("red",Vector3(s*.84,.66*h,2.225),Vector3(s*.63,.545*h,2.232),.026,.012)
 		g.rod("red",Vector3(s*.63,.545*h,2.232),Vector3(s*.32,.55*h,2.236),.012,.008)
 		g.rod("red",Vector3(s*.84,.66*h,2.215),Vector3(s*1.005,.73*h,2.02),.026,.014)
-		g.rod("chrome",Vector3(s*.58,.27,2.14),Vector3(s*.58,.27,2.36),.062,.056,Color.WHITE,12)
-		g.rod("black",Vector3(s*.58,.27,2.362),Vector3(s*.58,.27,2.368),.044,.04,Color.WHITE,12)
+		for ex in [.44,.66]:
+			g.rod("chrome",Vector3(s*ex,.235,2.16),Vector3(s*ex,.235,2.35),.052,.048,Color.WHITE,12)
+			g.rod("black",Vector3(s*ex,.235,2.352),Vector3(s*ex,.235,2.358),.038,.034,Color.WHITE,12)
 		if detail:
 			for i in 9:
 				g.box("grid",Vector3(s*(.25+i*.055),.54*h,2.236),Vector3(.008,.075,.01))
@@ -305,7 +314,7 @@ func skin(rows:Array,keys:Array,cabin:bool=false)->void:
 			for j in keys.size():
 				var k:String=keys[j]
 				if cabin:
-					if i<=12 or i>=20:
+					if i<=8 or i>=20:
 						# Windscreen (front rows) and rear window (back rows): glass across the width with painted pillars.
 						if j==0 or j==2:k="paint"
 						else:k="glass"

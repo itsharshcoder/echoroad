@@ -699,7 +699,7 @@ func mountains()->void:
 				var d:=ridge(i,j+1,layer)
 				var h:float=(a.y+b.y+c.y+d.y)*.25
 				# Forest green lower slopes fading to hazy brown-grey rock at the summits.
-				var col:Color=Color(.3,.42,.26).lerp(Color(.56,.52,.46),clampf(h/235.0,0.0,1.0)).darkened(.1*float(layer))
+				var col:Color=Color(.2,.34,.19).lerp(Color(.4,.42,.38),clampf(h/235.0,0.0,1.0)).darkened(.12*float(layer))
 				g.quad("rock",a,b,c,d,col)
 	g.terrain(road,"Western Ghats")
 
