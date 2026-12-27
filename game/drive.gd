@@ -17,7 +17,7 @@ var driver:Car
 var camera:=Camera3D.new()
 var env:=Environment.new()
 var sun:=DirectionalLight3D.new()
-var world_env:=WorldEnvironment
+var world_env:WorldEnvironment
 var review:=OS.get_cmdline_user_args().has("--review")
 var profile:=Profile.new()
 var run:=Job.new()
@@ -242,8 +242,7 @@ func apply_quality()->void:
 	refl_on=quality>=1
 	refl_viewport.size=Vector2i(320,180) if quality==2 else Vector2i(192,108)
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if refl_on else SubViewport.UPDATE_DISABLED
-	for m in road.g.weather_mats:
-		m.set_shader_parameter("pom_steps",[4.0,6.0,9.0][quality])
+	road.apply_quality(quality)
 	if smoke_l:smoke_l.amount=[12,18,26][quality]
 	if smoke_r:smoke_r.amount=[12,18,26][quality]
 	Engine.max_fps=30 if quality==0 else 60
@@ -700,7 +699,7 @@ func update_reflection()->void:
 	var y2:=z2.cross(x2).normalized()
 	refl_cam.global_transform=Transform3D(Basis(x2,y2,z2),Vector3(xf.origin.x,-xf.origin.y,xf.origin.z))
 	refl_cam.fov=camera.fov*1.06
-	var rp:=refl_cam.get_camera_projection()*refl_cam.global_transform.affine_inverse()
+	var rp:Projection=refl_cam.get_camera_projection()*Projection(refl_cam.global_transform.affine_inverse())
 	var tex:=refl_viewport.get_texture()
 	for m in driver.coatings:
 		m.set_shader_parameter("use_planar",true)

@@ -335,6 +335,11 @@ func follow_sea(p:Vector3)->void:
 	sea.position.x=snapped(p.x,8.0)
 	sea.position.z=snapped(p.z,8.0)
 
+func apply_quality(q:int)->void:
+	var steps:float=float([4.0,6.0,9.0][clampi(q,0,2)])
+	for m in g.weather_mats:
+		m.set_shader_parameter("pom_steps",steps)
+
 func set_weather(rain:float,night:float,golden:float)->void:
 	for m in g.weather_mats:
 		m.set_shader_parameter("wetness",rain)
