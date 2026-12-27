@@ -587,7 +587,7 @@ func landmarks()->void:
 		g.rod("steel",pp,pp+Vector3.UP*1.05,.05,.05,Color.WHITE,4)
 	g.rod("steel",base+Vector3.UP*31.15,base+Vector3.UP*31.25,4.78,4.78,Color.WHITE,16)
 	g.rod("glass",base+Vector3.UP*30.1,base+Vector3.UP*32.9,2.55,2.35,Color.WHITE,14)
-	g.rod("bulb",base+Vector3.UP*31.25,base+Vector3.5+Vector3.UP*31.05,1.5,1.4,Color.WHITE,12)
+	g.rod("bulb",base+Vector3.UP*31.25,base+Vector3(0,3.5,0)+Vector3.UP*31.05,1.5,1.4,Color.WHITE,12)
 	g.rod("rust",base+Vector3.UP*32.95,base+Vector3.UP*35.3,3.1,.12,Color(.82,.25,.16),14)
 	g.ball("gold",base+Vector3.UP*35.35,.26,Color.WHITE,6,4)
 	# Pier with planks, posts, lamps and a small kiosk.
