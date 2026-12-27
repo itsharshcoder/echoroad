@@ -25,6 +25,15 @@ func verify()->void:
 		game.weather()
 		check(road.flooding==(time==361) and (time!=301 or game.warning!=""),"tide timing")
 	game.world_time=0
+	game.command("settings")
+	game.command("layout")
+	game.hud.ratio=1
+	game.hud.pointers[1]="gas"
+	game.hud.touch(1,Vector2(1000,535),true,true)
+	check(data.layout.has("gas"),"move pedal")
+	game.command("defaults")
+	game.command("back")
+	check(data.layout.is_empty() and game.mode=="settings","reset pedal")
 	game.command("jobs")
 	game.command("job0")
 	game.command("launch")
