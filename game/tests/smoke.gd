@@ -103,6 +103,8 @@ func verify()->void:
 	game.profile.load_profile(path)
 	check(game.profile.data.coins==234,"backup recovery")
 	print("RESULT ", "FAIL" if failed else "PASS")
+	game.motor_audio.release()
+	for i in 4:await process_frame
 	game.queue_free()
 	await process_frame
 	quit(1 if failed else 0)

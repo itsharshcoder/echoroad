@@ -1,6 +1,6 @@
 extends RefCounted
 const FILE:="user://echo-data.json"
-const DEFAULTS:={"version":1,"coins":0,"care":60,"style":0,"help":0,"jumps":0,"stars":{},"best":{},"times":{},"car":"sport","paint":"","audio":true,"assist":true,"large":false,"shake":true,"vibrate":true,"quality":-1,"tilt":false,"auto":false,"size":1.0,"difficulty":1,"camera":0,"secrets":0,"first":true}
+const DEFAULTS:={"version":1,"layout":{},"coins":0,"care":60,"style":0,"help":0,"jumps":0,"stars":{},"best":{},"times":{},"car":"sport","paint":"","audio":true,"assist":true,"large":false,"shake":true,"vibrate":true,"quality":-1,"tilt":false,"auto":false,"size":1.0,"difficulty":1,"camera":0,"secrets":0,"first":true}
 var data:Dictionary=DEFAULTS.duplicate(true)
 
 func load_profile(path:String=FILE)->void:

@@ -51,7 +51,14 @@ func action(id:String,txt:String,x:float,y:float,w:float,h:float=59,hot:bool=fal
 func held(id:String)->bool:
 	return pointers.values().has(id)
 
+func control_at(id:String,pos:Vector2)->Vector2:
+	if game.profile.data.layout.has(id):
+		var pt:Array=game.profile.data.layout[id]
+		return Vector2(clampf(pt[0]*W,margin+61,W-margin-61),clampf(pt[1]*H,215,H-104))
+	return pos
+
 func disc(id:String,p:Vector2,r:float,txt:String="")->void:
+	p=control_at(id,p)
 	targets[id]=Rect2(p-Vector2.ONE*(r+5),Vector2.ONE*(2*r+10))
 	var c:=GOLD if held(id) else WHITE
 	draw_circle(p,r,Color("041321aa"))
@@ -77,10 +84,15 @@ func _input(event:InputEvent)->void:
 		touch(event.index,event.position,event.pressed)
 	elif event is InputEventScreenDrag and pointers.has(event.index):
 		touch(event.index,event.position,true,true)
+	elif event is InputEventMouseMotion and pointers.has(-1):touch(-1,event.position,true,true)
 	elif event is InputEventMouseButton and event.button_index==1 and event.device!=-1:
 		touch(-1,event.position,event.pressed)
 
 func touch(id:int,pos:Vector2,down:bool,moving:bool=false)->void:
+	if moving and game.mode=="layout" and pointers.has(id):
+		game.profile.data.layout[pointers[id]]=[pos.x/size.x,pos.y/size.y]
+		queue_redraw()
+		return
 	pointers.erase(id)
 	if not down or ratio<=0:return
 	for key in targets:
@@ -90,7 +102,7 @@ func touch(id:int,pos:Vector2,down:bool,moving:bool=false)->void:
 				pointers.clear();targets.clear()
 				game.command("job"+key.right(1) if key.begins_with("pin") else key)
 			return
-	if moving:pointers[id]=""
+	if moving and game.mode!="layout":pointers[id]=""
 
 func _draw()->void:
 	if not game or size.x==0:return
@@ -100,7 +112,13 @@ func _draw()->void:
 	pad=H-42
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*ratio)
 	targets.clear()
-	if game.mode=="drive":hud()
+	if game.mode=="layout":
+		draw_rect(Rect2(0,0,W,H),INK)
+		label(Vector2(W*.5,78),tr("DRAG"),25,WHITE,true,true,W-570)
+		action("defaults",tr("DEFAULTS"),margin,38,216)
+		action("back",tr("BACK"),W-margin-200,38,193,59,true)
+		controls(game.profile.data.size)
+	elif game.mode=="drive":hud()
 	else:menu()
 
 func hud()->void:
@@ -150,6 +168,10 @@ func hud()->void:
 	draw_line(c+Vector2(50,-24),c+Vector2(50,11),Color("ffffff55"),2)
 	for i in 16:draw_rect(Rect2(c.x-95+i*12,c.y+21,10,5),BLUE if state.nitro*16>i else MUTED.darkened(.55))
 	if state.drift or state.boosting:label(c+Vector2(0,-46),tr("SLIDE") if state.drift else "NITRO",20,BLUE,true,true)
+	controls(scale_pad)
+	if game.debug or game.benchmark:stats()
+
+func controls(scale_pad:float)->void:
 	disc("left",Vector2(margin+62,pad-62),55*scale_pad)
 	disc("right",Vector2(margin+62+127*scale_pad,pad-62),55*scale_pad)
 	for pedal in ["gas","brake"]:
@@ -158,6 +180,7 @@ func hud()->void:
 		var h:=157*scale_pad if pedal=="gas" else 90*scale_pad
 		var x:float=W-margin-w-(0 if pedal=="gas" else 106*scale_pad)
 		var r:=Rect2(x,pad-h,w,h)
+		r.position=control_at(pedal,r.get_center())-r.size*.5
 		section(r.grow(5),Color("08111ad7"))
 		section(r,fill)
 		for i in 5:
@@ -166,6 +189,8 @@ func hud()->void:
 		targets[pedal]=r.grow(9)
 	disc("drift",Vector2(W-margin-167*scale_pad,pad-162*scale_pad),47*scale_pad,"DRIFT")
 	disc("nitro",Vector2(W-margin-45*scale_pad,pad-226*scale_pad),46*scale_pad,tr("POWER"))
+
+func stats()->void:
 	if game.debug or game.benchmark:
 		section(Rect2(margin,226,285,88))
 		label(Vector2(margin+13,260),"%d FPS   %d MB"%[Engine.get_frames_per_second(),OS.get_static_memory_usage()/1048576],22)
@@ -272,6 +297,7 @@ func menu()->void:
 				targets["color"+str(i)]=Rect2(at-Vector2.ONE*27,Vector2.ONE*54)
 			label(Vector2(l,198+y),str(int(game.motor.spec.top))+" KM/H",23,BLUE,true)
 		"settings":
+			action("layout",tr("LAYOUT"),l,627+y,982,52)
 			var keys:=["quality","camera","assist","tilt","auto","size","audio","vibrate","shake","large","difficulty","debug"]
 			for i in keys.size():
 				var k:String=keys[i]

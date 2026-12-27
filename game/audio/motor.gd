@@ -34,7 +34,11 @@ func update(rpm:float,pitch:float,throttle:float,slip:bool,rain:float,gravel:boo
 		hit=maxf(0,hit-.00013)
 	if frames>0:playback.push_buffer(mix)
 
-func _exit_tree()->void:
+func release()->void:
+	stream_paused=false
 	stop()
 	playback=null
 	stream=null
+
+func _exit_tree()->void:
+	if stream:release()

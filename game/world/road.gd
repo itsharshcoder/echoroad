@@ -174,11 +174,23 @@ func update_ramp()->void:
 	var d:=length*.029
 	var h:=2.4 if ramp else 1.3
 	var end:=length*.041
-	strip("metal",d,d+18,2,6.7,.012,h)
-	strip("metal",d+18,end,2,6.7,h,h)
+	# Height follows the direction of travel, not the cross-section.
+	for i in 13:
+		var a:=lerpf(d,end,i/13.0)
+		var b:=lerpf(d,end,(i+1)/13.0)
+		var y:=.027+h*clampf((a-d)/18,0,1)
+		var z:=.027+h*clampf((b-d)/18,0,1)
+		g.quad("tar",pos(a,2,y),pos(a,6.7,y),pos(b,6.7,z),pos(b,2,z))
+		for side in [2.,6.7]:
+			g.quad("tar",pos(a,side),pos(b,side),pos(b,side,z),pos(a,side,y))
+			var inner:float=side+.11*signf(4.-side)
+			g.quad("line",pos(a,side,y+.012),pos(a,inner,y+.012),pos(b,inner,z+.012),pos(b,side,z+.012))
 	for i in 4:
 		var a:=d+3+i*4
-		strip("line",a,a+.55,2.05,6.65,h*(a-d)/18+.039,h*(a+.55-d)/18+.039)
+		var y:=h*(a-d)/18+.055
+		for side in [2.22,6.48]:
+			g.quad("line",pos(a,side,y),pos(a+1.12,4.35,y+h*1.12/18),pos(a+1.79,4.35,y+h*1.79/18),pos(a+.67,side,y+h*.67/18))
+	g.quad("rust",pos(end,2),pos(end,2,h),pos(end,6.7,h),pos(end,6.7))
 	ramp_node=g.finish(self,"Jump")
 
 func barrier(d:float,x:float)->MeshInstance3D:

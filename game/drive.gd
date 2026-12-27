@@ -192,6 +192,11 @@ func _notification(what:int)->void:
 
 func command(k:String)->void:
 	if mode=="result" and k=="reset":return
+	if k=="layout":change("layout");return
+	if k=="defaults":data.layout={};hud.queue_redraw();return
+	if mode=="layout" and k=="back":
+		if not review:profile.save()
+		change("settings");return
 	if k in ["camera","reset"] and mode!="drive" and mode!="settings":return
 	var data:=profile.data
 	if mode=="garage":
@@ -494,6 +499,8 @@ func shots()->void:
 	await take("map")
 	change("settings")
 	await take("settings")
+	motor_audio.release()
+	for i in 4:await get_tree().process_frame
 	get_tree().quit()
 
 func take(id:String)->void:

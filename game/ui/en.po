@@ -3,6 +3,15 @@ msgstr ""
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "LAYOUT"
+msgstr "Move controls"
+
+msgid "DRAG"
+msgstr "Drag each button to a comfortable spot."
+
+msgid "DEFAULTS"
+msgstr "Reset layout"
+
 msgid "TITLE_TOP"
 msgstr "ECHO"
 

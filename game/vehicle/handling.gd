@@ -190,6 +190,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var base:Vector3=road.pos(along,offset)
 	var ramp_h:float=road.rest_height(along,offset)
 	var floor_y:=base.y+ramp_h
+	if airborne:lift+=car.position.y-.024-lift-floor_y
 	if not airborne and ramp_h>1.1 and v>12 and ramp_h>=road.rest_height(along+1,offset) and not jump_spot:
 		airborne=true; bounce=clampf(v*.193,3,9);jump_spot=true;jumps+=1
 	if along/road.length>.05:jump_spot=false
