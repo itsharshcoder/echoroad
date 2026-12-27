@@ -35,10 +35,12 @@ func populate(road_node:Node3D,builder:RefCounted)->void:
 
 func materials()->void:
 	road.foliage_mat("palm_leaf",Color(0.34,0.56,0.19),2.0,{"translucency":0.92,"sway":0.5,"wind_time":0.95,"flutter":0.22,"roughness":0.52,"alpha_cut":0.4})
-	road.foliage_mat("leaf_a",Color(0.25,0.48,0.16),1.0,{"translucency":0.76,"sway":0.3,"wind_time":1.1,"flutter":0.16,"alpha_cut":0.45})
-	road.foliage_mat("leaf_b",Color(0.4,0.6,0.2),1.0,{"translucency":0.82,"sway":0.3,"wind_time":1.05,"flutter":0.18,"alpha_cut":0.45})
+	road.foliage_mat("cedar",Color(.29,.44,.29),4.,{"canopy":canopy("cedar"),"sway":.19,"alpha_cut":.28})
+	var sprig:=canopy("sprig")
+	road.foliage_mat("leaf_a",Color(0.25,0.48,0.16),1.0,{"canopy":sprig,"translucency":0.76,"sway":0.12,"wind_time":1.1,"flutter":0.16,"alpha_cut":0.31})
+	road.foliage_mat("leaf_b",Color(0.4,0.6,0.2),1.0,{"canopy":sprig,"translucency":0.82,"sway":0.12,"wind_time":1.05,"flutter":0.18,"alpha_cut":0.31})
 	road.foliage_mat("grass_blade",Color(0.47,0.63,0.22),3.0,{"translucency":0.65,"sway":0.2,"wind_time":1.3,"flutter":0.3,"roughness":0.75,"alpha_cut":0.4})
-	road.foliage_mat("flower",Color(1.0,0.94,0.88),1.0,{"translucency":0.5,"sway":0.12,"wind_time":1.2,"flutter":0.08,"alpha_cut":0.38})
+	road.foliage_mat("flower",Color(1.0,0.94,0.88),0.0,{"translucency":0.5,"sway":0.12,"wind_time":1.2,"flutter":0.08,"alpha_cut":0.38})
 	g.pbr("boulder","coast_land_rocks_01",Color(.84,.8,.74),{"tile":.32,"normal_strength":1.0,"weathering":.08,"dirt_base":0.0})
 	g.mat("f_orange","ff8a1e",.6)
 	g.mat("f_red","e2322a",.55)
@@ -50,6 +52,13 @@ func bp(d:float,b:Basis,lat:float,h:float,along:float=0.0)->Vector3:
 	return road.pos(d,lat)+Vector3.UP*h+b.z*along
 
 # ---------------------------------------------------------------- vegetation
+
+func canopy(key:String)->Texture2D:
+	var tex:=load("res://assets/"+key+".svg") as Texture2D
+	var img:=tex.get_image()
+	if not img or img.is_empty():return tex
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 func foliage_meshes()->void:
 	var palm_mesh:=make_palm()
@@ -147,11 +156,38 @@ func foliage_meshes()->void:
 	instances(bushy,bush_mesh,90.0)
 	instances(tufts,grass_mesh,62.0)
 	instances(blooms,flower_mesh,58.0)
+	cedar_groves()
+
+func cedar_groves()->void:
+	# Crossed branch silhouettes keep distant stands inexpensive.
+	var forest:=RandomNumberGenerator.new()
+	forest.seed=2501
+	var stands:Array[Transform3D]=[]
+	for i in 3:
+		var right:=Vector3.RIGHT.rotated(Vector3.UP,PI*i/3.)*2.45
+		var top:=Vector3.UP*10.
+		g.quad("cedar",-right,right,top+right,top-right)
+	var tree:MeshInstance3D=g.finish(road,"Himalayan cedar")
+	tree.visible=false
+	for i in 156:
+		var along:float=road.length*forest.randf_range(.061,.39)
+		var offset:=forest.randf_range(-88.,-46.) if i%3 else forest.randf_range(18.,70.)
+		for j in forest.randi_range(6,21):
+			var d:=along+forest.randfn(0,12)
+			var x:=offset+forest.randfn(0,6)
+			if (x<13. and x>-41.) or absf(x-road.bypass(d))<8.:continue
+			var p:Vector3=road.land(d,x)
+			var size:=forest.randf_range(.53,1.49)
+			var scale_x:=size*forest.randf_range(.76,1.31)
+			var axes:=Basis(Vector3.UP,forest.randf()*TAU).scaled(Vector3(scale_x,size,scale_x))
+			stands.append(Transform3D(axes,p-Vector3.UP*size*.91))
+	instances(stands,tree.mesh,329.)
 
 func instances(transforms:Array[Transform3D],mesh:Mesh,reach:float)->void:
 	var bins:Dictionary={}
 	for xf in transforms:
-		var cell:=Vector2i(floori(xf.origin.x/80.0),floori(xf.origin.z/80.0))
+		var span:=160. if reach>300. else 80.
+		var cell:=Vector2i(floori(xf.origin.x/span),floori(xf.origin.z/span))
 		if not bins.has(cell):bins[cell]=[]
 		bins[cell].append(xf)
 	for cell in bins:
@@ -242,7 +278,7 @@ func branch(start:Vector3,dir:Vector3,length:float,radius:float,depth:int)->void
 	leaf_cluster(end+dir*length*.2,radius*6.0+1.1)
 
 func leaf_cluster(c:Vector3,size:float)->void:
-	var cards:=8
+	var cards:=5
 	for i in cards:
 		var ang:=random.randf()*TAU
 		var el:=random.randf_range(-.5,1.0)
@@ -256,13 +292,13 @@ func leaf_cluster(c:Vector3,size:float)->void:
 		g.quad(key,c+off-side*s-up*s,c+off+side*s-up*s,c+off+side*s+up*s,c+off-side*s+up*s,tint)
 
 func make_bush()->Mesh:
-	for i in 26:
+	for i in 19:
 		var a:=random.randf()*TAU
 		var r:=random.randf_range(.15,1.0)
 		var h:=random.randf_range(.25,1.15)
-		var c:=Vector3(cos(a)*r,h,sin(a)*r)
+		var c:=Vector3(cos(a)*r,h*.73,sin(a)*r)
 		var side:=Vector3(-sin(a),0,cos(a))*random.randf_range(.35,.6)
-		var up:=Vector3(0,random.randf_range(.3,.55),0)
+		var up:=Vector3(cos(a)*.29,random.randf_range(.44,.8),sin(a)*.29)
 		var tint:=Color(random.randf_range(.8,1.05),random.randf_range(.9,1.1),random.randf_range(.75,1.0))
 		g.quad("leaf_a" if i%3 else "leaf_b",c-side-up,c+side-up,c+side+up,c-side+up,tint)
 	var node:MeshInstance3D=g.finish(road,"Bush")
@@ -364,30 +400,14 @@ func building(side:float,d:float,width:float,slot:int)->void:
 			g.box("iron",bp(d,b,lat_c-side*1.5,base_y+hgt+.05+1.05,width*.2),Vector3(3.2,2.1,3.6),tint.lightened(.2),b)
 	# Front facade.
 	var f_lat:=face-side*.06
-	# Shop mouth on the ground floor.
-	var shop_z:=random.randf_range(-width*.14,width*.14)
-	g.box("black",bp(d,b,face-side*.35,base_y+1.42,shop_z),Vector3(.9,2.55,width*.58),Color.WHITE,b)
-	g.box("wood",bp(d,b,face-side*.18,base_y+2.78,shop_z),Vector3(.3,.2,width*.62),Color(.8,.72,.62),b)
-	# Lit interior shelf and hanging bulbs.
-	for i in 3:
-		g.ball("bulb",bp(d,b,face-side*.72,base_y+2.3,shop_z-width*.2+i*width*.2),.09,Color.WHITE,6,4)
-	g.box("wood",bp(d,b,face-side*.55,base_y+.52,shop_z),Vector3(.75,.95,width*.5),Color(.74,.62,.48),b)
-	g.box("window",bp(d,b,face-side*.55,base_y+.62,shop_z),Vector3(.7,.7,width*.4),Color.WHITE,b)
-	# Striped awning over the shop (wind-swaying cloth, sun translucent).
-	var aw_z0:=shop_z-width*.36
-	var aw_z1:=shop_z+width*.36
-	var stripes:=7
+	var shop_z:=random.randf_range(-width*.09,width*.09)
+	var shop_id:=(slot*3)%SHOPS.size()
 	var accent:Color=CLOTH[(slot*3+random.randi())%CLOTH.size()]
-	for i in stripes:
-		var za:=lerpf(aw_z0,aw_z1,float(i)/stripes)
-		var zb:=lerpf(aw_z0,aw_z1,float(i+1)/stripes)
-		var c:=Color(.96,.94,.88) if i%2==0 else accent
-		g.quad_uv("fabric",bp(d,b,face-side*.08,base_y+3.02,za),bp(d,b,face-side*.08,base_y+3.02,zb),bp(d,b,face-side*2.15,base_y+2.36,zb),bp(d,b,face-side*2.15,base_y+2.36,za),Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1),c)
-	for sgn in [-1.0,1.0]:
-		g.rod("steel",bp(d,b,face-side*.1,base_y+3.04,shop_z+sgn*width*.36),bp(d,b,face-side*2.1,base_y+2.38,shop_z+sgn*width*.36),.03,.03,Color.WHITE,5)
-	# Sign board.
-	var sign_col:Color=CLOTH[(slot*5+2)%CLOTH.size()].darkened(.15)
-	g.box("sign",bp(d,b,face-side*.22,base_y+3.52,shop_z),Vector3(.16,.72,width*.6),sign_col,b)
+	var warm:=room_tint(slot,0,0)
+	warm.a=.76
+	var front:=bp(d,b,face,base_y,shop_z)
+	storefront(front,b,side,width,shop_id,accent,warm,slot)
+	road.shop_fronts.append({"d":d,"p":front-b.x*side*1.72+Vector3.UP*2.17,"color":Color(warm,1.),"energy":3.1+float(slot%4)*.67})
 	# Upper floor windows with frames, sills and shutters.
 	for f in range(1,floors):
 		var wy:=base_y+f*storey+1.85
@@ -395,7 +415,7 @@ func building(side:float,d:float,width:float,slot:int)->void:
 		for c in cols:
 			var wz:=lerpf(-width*.3,width*.3,float(c)/maxf(1.0,float(cols-1)))
 			g.box("wood",bp(d,b,f_lat,wy,wz),Vector3(.1,1.72,1.28),Color(.62,.5,.38),b)
-			g.box("window" if (slot+f+c)%3 else "window_cool",bp(d,b,f_lat-side*.04,wy,wz),Vector3(.08,1.46,1.04),Color.WHITE,b)
+			g.box("window",bp(d,b,f_lat-side*.065,wy,wz),Vector3(.08,1.46,1.04),room_tint(slot,f,c),b)
 			g.box("kerb",bp(d,b,f_lat-side*.1,wy-.9,wz),Vector3(.22,.14,1.5),tint.lightened(.5),b)
 			if (slot+c+f)%2==0:
 				for sg in [-1.0,1.0]:
@@ -414,25 +434,94 @@ func building(side:float,d:float,width:float,slot:int)->void:
 	if floors>1:
 		for sg in [-1.0,1.0]:
 			for f in range(1,floors):
-				g.box("window",bp(d,b,lat_c,base_y+f*storey+1.85,sg*(width*.5+.04)),Vector3(1.0,1.35,.08),Color.WHITE,b)
+				g.box("window",bp(d,b,lat_c,base_y+f*storey+1.85,sg*(width*.5+.04)),Vector3(1.0,1.35,.08),room_tint(slot,f,3+int(sg)),b)
 	g.rod("steel",bp(d,b,face-side*.14,base_y+.2,width*.47),bp(d,b,face-side*.14,base_y+hgt-.1,width*.47),.055,.055,Color(.7,.72,.74),5)
 	# Wall lamp.
 	g.rod("black",bp(d,b,face-side*.05,base_y+3.85,-width*.44),bp(d,b,face-side*.5,base_y+4.0,-width*.44),.04,.04,Color.WHITE,5)
 	g.ball("bulb",bp(d,b,face-side*.56,base_y+3.93,-width*.44),.11,Color.WHITE,6,4)
-	if slot%2==0:
-		shop_label(bp(d,b,face-side*.34,base_y+3.53,shop_z),b,side,SHOPS[(slot*3)%SHOPS.size()],sign_col.lightened(.55))
+
+func room_tint(slot:int,floor_id:int,col:int)->Color:
+	var key:=float(slot*753+floor_id*117+col*43)
+	var heat:=fposmod(sin(key+6.)*397.,1.)
+	var power:=fposmod(cos(key)*327.,1.)
+	var hue:=Color("ff984a").lerp(Color("ffe2ab"),heat)
+	if (slot+floor_id)%5==1 or heat>.89:hue=Color("94bddf").lerp(Color("f5f5da"),heat)
+	hue.a=smoothstep(.31,.98,power)*.94
+	return hue
+
+func storefront(o:Vector3,b:Basis,side:float,width:float,id:int,accent:Color,light:Color,slot:int)->void:
+	var out:Vector3=-b.x*side
+	var up:=Vector3.UP
+	var half:=width*(.35 if id%3 else .29)
+	var bay:=b.z*half
+	var textile:=id in [1,3,12]
+	var cafe:=id in [0,5,7,11,15]
+	var glazed:=id in [6,9,14]
+	var deep:=1.23 if glazed else (2.46 if cafe else 1.84)
+	var edge:=o+out*deep+up*(2.91 if glazed else 2.64)
+	var board:=accent.darkened(.54)
+	# Separate the glazing, joinery and goods so the street sees real depth.
+	g.box("wood",o+out*.13+up*1.37,Vector3(.26,2.68,half*2.+.42),Color(.6,.53,.44),b)
+	var sill:=o+out*.29+up*.19
+	var bays:=4 if glazed else 3
+	for i in bays:
+		var a:=sill+bay*(2.*i/bays-1.)
+		var end:=a+bay*2./bays
+		var pane:=Color(light,.24 if i==0 else .72+.13*sin(slot+i))
+		g.quad("window",a,end,end+up*2.36,a+up*2.36,pane)
+		g.box("wood",a+up*1.18+out*.05,Vector3(.15,2.4,.12),Color(.91,.84,.76),b)
+	if textile:
+		for i in 7:
+			var p:=o+out*.58+up*2.48+bay*(i*.24-.91)
+			var dy:=up*(1.27+.47*sin(i+slot))
+			g.quad("fabric",p,p+b.z*.55,p+b.z*.55-dy,p-dy,CLOTH[(slot+i)%7])
+			g.quad("fabric",p-dy,p+b.z*.55-dy,p+b.z*.55-dy-up*.14,p-dy-up*.14,Color("efc983"))
+	elif not glazed:
+		var counter:=o+out*.85+up*.46-bay*.22
+		g.box("brick" if cafe else "wood",counter,Vector3(.78,.89,half*1.5),Color(.88,.83,.74),b)
+		g.box("wood",counter+up*.5,Vector3(.93,.11,half*1.6),Color.WHITE,b)
+		for i in 5:
+			var p:=counter+up*.55+bay*(i*.295-.6)
+			if cafe or id==13:
+				var h:=.32+.17*cos(slot+i)
+				g.rod("metal" if cafe else "rust",p,p+up*h,.16,.126,Color.WHITE,6)
+				g.rod("wood",p+up*h,p+up*(h+.065),.155,.086,Color.WHITE,6)
+			else:
+				g.box("wood",p+up*.12,Vector3(.64,.26,.68),Color.WHITE,b)
+				g.ball("f_green" if i%3==0 else ("f_orange" if i%2 else "f_red"),p+up*.26,.24,Color.WHITE,5,3)
+	if cafe or textile:
+		var stripes:=9 if cafe else 1
+		for i in stripes:
+			var a:=bay*(2.*i/stripes-1.)
+			var end:=a+bay*2./stripes
+			var hue:=Color("fff1d1") if i%2 else accent
+			g.quad("fabric",o+up*3.16+a,o+up*3.16+end,edge+end,edge+a,hue)
+			g.quad("fabric",edge+a,edge+end,edge+end-up*.22,edge+a-up*.22,hue)
+	else:
+		g.box("iron" if glazed else "roof",edge-out*deep*.5,Vector3(deep,.17,2.*half+.42),Color.WHITE,b)
+	for s in [-1.,1.]:
+		var p:Vector3=edge+bay*s
+		if not glazed:g.rod("wood",p,p-up*2.64,.066,.084,Color.WHITE,5)
+		g.rod("bulb" if light.b<.8 else "bulb_cool",p-out*.33-bay*s*.34-up*.14,p-out*.33-bay*s*.34-up*.24,.054,.084,Color.WHITE,6)
+	var sign_at:=edge+up*.37 if not textile else o+out*.64+up*3.53
+	g.box("sign",sign_at,Vector3(.23,.72,half*1.62),board,b)
+	shop_label(sign_at+out*.14,b,side,SHOPS[id],Color("fff2ce"))
+	if slot%3==1:
+		var blade:=o+bay+out*1.28+up*3.78
+		g.box("sign",blade,Vector3(2.01,1.05,.16),board,b)
+		shop_label(blade+b.z*.1,b.rotated(Vector3.UP,side*PI*.5),side,SHOPS[id].get_slice(" ",0),Color("ffdb89"))
 
 func shop_label(at:Vector3,b:Basis,side:float,text:String,col:Color)->void:
 	var label:=Label3D.new()
 	label.text=text
 	label.font_size=64
-	label.pixel_size=.0062
-	label.outline_size=6
+	label.pixel_size=.009 if text.length()>7 else .0072
+	label.outline_size=3
 	label.modulate=col
 	label.outline_modulate=Color(.08,.05,.02)
 	label.position=at
 	label.basis=Basis.looking_at(b.x*signf(side),Vector3.UP)
-	label.visibility_range_end=95.0
+	label.visibility_range_end=58.0
 	label.no_depth_test=false
 	road.add_child(label)
 	road.small_props.append(label)
@@ -922,9 +1011,18 @@ func east_ranges()->void:
 
 func east_ridge(z:float,t:float,foot:float,spread:float,layer:int)->Vector3:
 	var x:float=foot+t*spread
-	var peaks:float=100.0+62.0*layer+46.0*sin(z*.006+layer*1.9)+30.0*sin(z*.017+layer)+60.0*road.terrain.get_noise_2d(z*.14+layer*33.0,foot*.01)+22.0*sin(z*.041+layer*2.0)
-	var h:float=peaks*pow(t,1.12)-8.0
+	var h:=massif(z,t,layer,foot)-8.
 	return Vector3(x,h,z)
+
+func massif(s:float,t:float,layer:int,seed_z:float)->float:
+	var noise:FastNoiseLite=road.terrain
+	var drift:=noise.get_noise_2d(s*.42,seed_z)*42.
+	var u:=s+drift+t*47.
+	var broad:=noise.get_noise_2d(u*.28,seed_z+t*18.)
+	var ridge_line:=1.-absf(noise.get_noise_2d(u*.88,seed_z+t*35.))
+	var facets:=noise.get_noise_2d(s*2.3,seed_z+t*170.)
+	var spine:=smoothstep(.34,.93,t+facets*.13)
+	return pow(t,1.24)*(83.+layer*68.+broad*122.+facets*26.)+spine*ridge_line*ridge_line*54.
 
 func mountains()->void:
 	for layer in 2:
@@ -944,6 +1042,5 @@ func ridge(i:int,j:int,layer:int)->Vector3:
 	var x:=i*12.4-940.0
 	var z:float=-815-j*7.2-layer*210
 	var t:=float(j)/(24.0 if layer==0 else 23.0)
-	var peaks:float=112.0+88.0*layer+40.0*sin(x*.011+layer)+18.0*sin(x*.027+1.7)+44.0*road.terrain.get_noise_2d(x*.21,z*.21)+18.0*sin(x*.061+layer*2.0)*sin(x*.019-1.1)
-	var h:float=(peaks)*pow(t,1.18)-16.0
+	var h:=massif(x,t,layer,-815.-layer*210.)-16.
 	return Vector3(x,h,z)

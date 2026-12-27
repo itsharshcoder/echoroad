@@ -11,7 +11,7 @@ uniform float speed_blur = 0.0;
 uniform float dof = 0.0;
 uniform float vignette = 0.3;
 uniform float saturation = 1.0;
-uniform float contrast = 1.015;
+uniform float contrast = 1.0;
 uniform float warmth = 0.0;
 uniform float night = 0.0;
 uniform float grain = 0.003;
@@ -57,9 +57,6 @@ void fragment() {
 	// God rays: bright sky pixels smeared toward the sun.
 	if (sun_amount > 0.001 && rays > 0.001) {
 		vec2 to_sun = sun_uv - uv;
-		float radius = length(to_sun*vec2(1.77778,1.));
-		float edge_light = smoothstep(.47,.78,dot(col,vec3(.26,.62,.12)))*(1.-smoothstep(.02,.22,warmth));
-		col += vec3(1.,.85,.55)*sun_amount*edge_light*(1.-smoothstep(.009,.016,radius)+.48*exp(-radius*16.));
 		vec3 shaft = vec3(0.0);
 		for (int i = 1; i <= 10; i++) {
 			float t = float(i) / 10.0;
@@ -76,8 +73,8 @@ void fragment() {
 	float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
 	col = mix(vec3(luma), col, saturation);
 	col = (col - 0.5) * contrast + 0.5;
-	col += warmth * (vec3(0.06, 0.028, -0.035) * smoothstep(0.42, 1.0, luma) + vec3(-0.02, 0.008, 0.04) * (1.0 - smoothstep(0.0, 0.42, luma)));
-	col += night * vec3(-0.012, 0.0, 0.035) * (1.0 - luma);
+	col += warmth * (vec3(0.06, 0.028, -0.035) * smoothstep(0.42, 1.0, luma) + vec3(0.018, 0.023, 0.03) * (1.0 - smoothstep(0.0, 0.42, luma)));
+	col += night * vec3(.006, .012, .024) * (1.0 - luma);
 	col += vec3(1.0, 0.32, 0.18) * flash * 0.4;
 	float v = distance(uv, vec2(0.5, 0.5));
 	col *= 1.0 - vignette * smoothstep(0.34, 0.98, v);

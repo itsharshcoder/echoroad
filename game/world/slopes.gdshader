@@ -24,6 +24,7 @@ void vertex() {
 
 void fragment() {
 	vec3 n = normalize(wnrm);
+	if (n.y < 0.) n = -n;
 	float grade = 1.0 - abs(n.y);
 	vec3 an = abs(n);
 	vec3 bw = pow(an, vec3(4.0));
@@ -43,24 +44,22 @@ void fragment() {
 	vec3 gn = texture(grass_nor, g_uv).xyz * 2.0 - 1.0;
 	vec3 sand = texture(sand_diff, wpos.xz * 0.2).rgb;
 
-	float slope = smoothstep(0.1, 0.42, grade + 0.5 * (mask - 0.45));
-	float beach = 1.0 - smoothstep(0.6, 2.6, wpos.y + 1.3 * (mask - 0.5));
-	vec3 scrub = grass * mix(vec3(0.17, 0.34, 0.14), vec3(0.59, 0.72, 0.37), smoothstep(0.25, 0.7, mask)) * 1.15;
-	vec3 cliff = rock * vec3(0.67, 0.64, 0.62);
-	vec3 low = mix(mix(scrub, cliff, slope), sand * 1.08, beach);
-
-	float alpine = smoothstep(52.0, 120.0, wpos.y + 28.0 * (mask - 0.5));
-	float snow = smoothstep(snow_line - 22.0, snow_line + 18.0, wpos.y + 30.0 * (rock.r - 0.38) - grade * 70.0);
-	vec3 high = mix(rock * vec3(0.35, 0.4, 0.44), vec3(0.40, 0.48, 0.53), snow);
-	vec3 col = mix(low, high, alpine) * brightness * (0.71+mask*.34);
-
-	float wet = clamp(wetness, 0.0, 1.0) * (1.0 - alpine);
-	col *= mix(1.0, 0.62, wet);
-
-	vec3 wn = normalize(n + vec3(rn.x, 0.0, rn.z) * 0.55 * slope + vec3(gn.x, 0.0, gn.y) * 0.35 * (1.0 - slope));
-	ALBEDO = col;
-	SPECULAR = .025;
-	ROUGHNESS = mix(mix(0.92, rr, slope), 0.06, wet * 0.75);
-	SPECULAR = 0.35;
-	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	float coarse = texture(rock_diff, wpos.xz * .004 + wpos.y * .001).g;
+	float exposure = clamp(.62*coarse+.38*mask,0.,1.);
+	float slope = smoothstep(.07,.34, grade + .38*(exposure-.38));
+	float beach = 1. - smoothstep(.55,2.45,wpos.y + 1.3*(mask-.5));
+	vec3 scrub = grass * mix(vec3(.22,.35,.19),vec3(.73,.77,.43),smoothstep(.24,.68,exposure));
+	vec3 cliff = rock * mix(vec3(.37,.41,.4),vec3(.82,.74,.61),exposure);
+	vec3 low = mix(mix(scrub,cliff,slope),sand*.93,beach);
+	float alpine = smoothstep(55.,128.,wpos.y+50.*(exposure-.42));
+	float snow = smoothstep(snow_line-12.,snow_line+8.,wpos.y+64.*(exposure-.4)-grade*113.);
+	vec3 high = mix(rock*vec3(.43,.46,.51),vec3(.8,.84,.86),snow);
+	float wet = wetness * (1.-alpine);
+	ALBEDO = mix(low,high,alpine)*brightness*(.74+exposure*.4)*(1.-.25*wet);
+	AO = .66+.34*smoothstep(.17,.64,exposure);
+	AO_LIGHT_AFFECT = .32;
+	SPECULAR = .046 + .09 * wet;
+	ROUGHNESS = mix(.96,max(rr,.76),slope)-.24*wet;
+	vec3 wn = normalize(n + mix(vec3(gn.x,0.,gn.y),vec3(rn.x,rn.y,0.),slope)*.27);
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn,0.)).xyz);
 }

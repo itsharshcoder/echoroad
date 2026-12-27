@@ -93,7 +93,8 @@ var smoke_mat_l:ShaderMaterial
 var smoke_mat_r:ShaderMaterial
 var sea_pulse:float=0.0
 # Sky and wildlife
-var pano_ref:PanoramaSkyMaterial
+var pano_ref:Texture2D
+var atmosphere:=ShaderMaterial.new()
 var sky_ref:Sky
 var sky_key:=""
 var birds:Node3D
@@ -334,35 +335,43 @@ func weather()->void:
 	sun.light_color=Color("fff0db").lerp(Color("ffb673"),golden).lerp(Color("8fb2ff"),night)
 	sun.light_energy=.92-.51*rain-.8*night-.18*golden
 	var canyon:=smoothstep(.021,.08,road.frac(motor.along))*(1.-smoothstep(.381,.432,road.frac(motor.along)))
-	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-14,canyon),-67+126*golden+night*14+canyon*(-131-126*golden),0)
+	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-11+golden*3,canyon),-67+126*golden+night*14+canyon*(-122-126*golden),0)
 	# Cool moon fill so the city stays readable at night.
 	moon.light_energy=.9*night
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=night>.02
-	env.background_energy_multiplier=1.38-.95*rain-1.363*night-.82*golden
-	env.ambient_light_energy=.43+.29*night-.08*rain+.16*golden
+	env.background_energy_multiplier=lerpf(1.34-.88*rain-.8*golden,.046,night)
+	env.ambient_light_color=Color("afc9e3").lerp(Color("dfcadd"),golden).lerp(Color("6d88bc"),night)
+	env.ambient_light_sky_contribution=.78-.4*night-.23*golden
+	env.ambient_light_energy=.49-.22*night-.05*rain+.18*golden
 	env.tonemap_exposure=.96-.12*golden-.07*rain+.1*night
-	env.fog_density=.00136+rain*.0031+night*.0011
+	env.fog_density=.00105+rain*.0031+night*.0011
 	env.fog_light_color=Color("89a6c3").lerp(Color("ba896b"),golden).lerp(Color("16283e"),night)
-	env.glow_intensity=.4+night*.45
-	env.adjustment_saturation=1.04+golden*.02-rain*.06
-	env.adjustment_contrast=1.04+golden*.02
+	env.glow_intensity=.32+night*.11
+	env.adjustment_saturation=.98-golden*.05-rain*.06
+	env.adjustment_contrast=1.01-golden*.025
 	road.show_district(motor.along)
 	road.set_weather(rain,night,golden)
+	road.shop_lights(motor.along,night+.66*golden+.35*rain)
 	# Sky panorama follows the time of day: blue day sky, warm sunset, starry night.
 	var want:String=HDR
 	if night>.55:want=HDR_NIGHT
 	elif golden>.55:want=HDR_SUNSET
 	if pano_ref!=null and sky_key!=want:
 		sky_key=want
-		pano_ref.panorama=load(want)
+		pano_ref=load(want)
+		atmosphere.set_shader_parameter("panorama",pano_ref)
 	var sun_dir:=sun.global_transform.basis.z.normalized()
+	atmosphere.set_shader_parameter("sun_dir",sun_dir)
+	atmosphere.set_shader_parameter("dark",night)
+	atmosphere.set_shader_parameter("cloud",rain)
+	atmosphere.set_shader_parameter("dusk",golden)
 	road.water.set_shader_parameter("sun_dir",sun_dir)
 	road.river_mat.set_shader_parameter("sun_dir",sun_dir)
-	for surface in [road.water,road.river_mat]:surface.set_shader_parameter("sky_tex",pano_ref.panorama)
+	for surface in [road.water,road.river_mat]:surface.set_shader_parameter("sky_tex",pano_ref)
 	if is_instance_valid(driver):
 		for mat in driver.coatings:
-			mat.set_shader_parameter("scenery",pano_ref.panorama)
+			mat.set_shader_parameter("scenery",pano_ref)
 			mat.set_shader_parameter("daylight",1.0-.8*night-.5*rain)
 			mat.set_shader_parameter("dirt",dirt)
 			mat.set_shader_parameter("wetness",rain)
@@ -715,7 +724,7 @@ func update_post()->void:
 		var dy:=sd.y/(-sd.z)/t
 		post_mat.set_shader_parameter("sun_uv",Vector2(.5+dx*.5,.5-dy*.5))
 		var visible_amount:=clampf((sd.y+.08)*5.0,.0,1.0)
-		post_mat.set_shader_parameter("sun_amount",visible_amount*(1.0-.72*rain)*(1.0-night*.8))
+		post_mat.set_shader_parameter("sun_amount",visible_amount*(1.0-.72*rain)*(1.0-night))
 		post_mat.set_shader_parameter("haze",(0.35+golden*.65)*(1.0-rain)*clampf(1.0-absf(sd.y)*1.6,0.0,1.0)*(1.0 if mode=="drive" else 0.0))
 	else:
 		post_mat.set_shader_parameter("sun_amount",0.0)
@@ -799,11 +808,11 @@ func lighting()->void:
 	add_child(w)
 	w.environment=env
 	var sky:=Sky.new()
-	var pano:=PanoramaSkyMaterial.new()
-	pano.panorama=load(HDR)
-	sky.sky_material=pano
+	atmosphere.shader=preload("res://world/atmosphere.gdshader")
+	pano_ref=load(HDR)
+	atmosphere.set_shader_parameter("panorama",pano_ref)
+	sky.sky_material=atmosphere
 	sky.radiance_size=Sky.RADIANCE_SIZE_128
-	pano_ref=pano
 	sky_ref=sky
 	sky_key=HDR
 	env.sky=sky
@@ -834,7 +843,7 @@ func lighting()->void:
 	env.fog_aerial_perspective=.22
 	env.fog_sun_scatter=.09
 	env.fog_height=12.0
-	env.fog_height_density=.018
+	env.fog_height_density=.002
 	moon.rotation_degrees=Vector3(-56,90,0)
 	moon.light_color=Color("a9bdf0")
 	moon.light_energy=0.0
@@ -868,6 +877,11 @@ func _exit_tree()->void:
 	release_audio()
 
 func shots()->void:
+	for file in DirAccess.get_files_at("res://world"):
+		if file.ends_with(".gdshader"):
+			var shader:=load("res://world/"+file) as Shader
+			if not shader or shader.get_shader_uniform_list().is_empty():
+				push_error("Missing shader interface for "+file)
 	profile.data.auto=true
 	motor_audio.update(.45,1,.75,true,0)
 	world_time=120
@@ -909,6 +923,8 @@ func shots()->void:
 	fleet.reset(motor.along)
 	for i in 70:step_game(1.0/60)
 	await take("night")
+	world_time=53
+	await take("shops")
 	world_time=140
 	start(-1)
 	motor.place(road.length*.018)

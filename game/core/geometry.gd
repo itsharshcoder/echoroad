@@ -18,6 +18,7 @@ func _tex(n:String)->Texture2D:
 	return load(TEX+n+"_1k.jpg") as Texture2D
 
 func terrain(parent:Node3D,label:String)->void:
+	for surface:SurfaceTool in batches.values():surface.generate_normals()
 	var node:=finish(parent,label)
 	if not mats.has("__terrain"):
 		var material:=ShaderMaterial.new()

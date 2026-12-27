@@ -10,6 +10,9 @@ var length:float
 var g:=Geo.new()
 var settings:Dictionary
 var rng:=RandomNumberGenerator.new()
+var shop_fronts:Array[Dictionary]=[]
+var lanterns:Array[OmniLight3D]=[]
+var tier:=1
 var terrain:=FastNoiseLite.new()
 var sea:MeshInstance3D
 var sea_far:MeshInstance3D
@@ -117,7 +120,10 @@ func valley_land(d:float,x:float)->float:
 	var t2:=clampf((a2-30.7)/92.3,0.0,1.0)
 	var flute:=sin(d*.049+n*3.2)*.34+.68*terrain.get_noise_2d(d*.36,x*.5+9.0)
 	var ledge:=terrain.get_noise_2d(d*.75+3.0,x*1.4)
-	var h2:=pow(t2,1.28)*(72.0+39.0*n)+t2*(flute-.4)*13.0+ledge*t2*8.0+sin(t2*PI)*n2*6.0
+	var fold:=1.-absf(terrain.get_noise_2d(d*1.1+x*.38,x*.48))
+	var escarpment:=smoothstep(.2,.61,t2+flute*.14)
+	var h2:=pow(t2,1.37)*(52.+49.*n)+t2*(flute-.4)*21.+ledge*t2*17.+sin(t2*PI)*n2*8.
+	h2+=escarpment*(12.+21.*fold*fold)
 	h2+=smoothstep(0.0,.12,t2)*2.2*(1.0-smoothstep(.1,.25,t2))
 	return y0+.25+maxf(0.0,h2)
 
@@ -195,7 +201,7 @@ func build()->void:
 		var town:=is_town(d) and is_town(e)
 		var wear:=Color(.91,.91,.92)
 		strip("asphalt",d,e,-7.8,7.8,0,0,step/9,step/9,wear)
-		if valley(d)>.5:valley_asphalt(d,e,step,i)
+		if valley(d)>.5 or (not town and i%19==1):valley_asphalt(d,e,step,i)
 		if town and absf(bypass(d))<.6 and absf(bypass(e))<.6:
 			# Cobbled drain channel along both kerbs adds relief and POM detail.
 			for s in [-1.0,1.0]:
@@ -287,9 +293,18 @@ func materials()->void:
 	g.pbr("sand","coast_sand_01",Color(1.0,.96,.86),{"tile":.3,"weathering":0.02,"dirt_base":0.0,"roughness_mul":1.0})
 	g.pbr("bark","bark_brown_02",Color(.88,.8,.7),{"tile":.75,"normal_strength":.95,"weathering":.18,"dirt_base":1.0})
 	g.pbr("gravel","coast_land_rocks_01",Color(.86,.82,.74),{"tile":.27,"normal_strength":1.0,"weathering":.05,"dirt_base":0.0})
-	g.pbr("window","clay_plaster",Color(.12,.18,.24),{"tile":.3,"roughness_mul":.22,"weathering":0.0,"dirt_base":0.0,"emission_color":Color(1.0,.72,.38),"emission_energy":0.0,"night_glow":true})
-	g.pbr("window_cool","clay_plaster",Color(.14,.2,.26),{"tile":.3,"roughness_mul":.25,"weathering":0.0,"dirt_base":0.0,"emission_color":Color(.62,.86,1.0),"emission_energy":0.0,"night_glow":true})
-	g.pbr("sign","clay_plaster",Color(.9,.9,.9),{"tile":.4,"normal_strength":.2,"weathering":.1,"dirt_base":0.0,"emission_color":Color(1.0,.55,.2),"emission_energy":.0,"night_glow":true})
+	var rooms:=ShaderMaterial.new()
+	rooms.shader=preload("res://world/rooms.gdshader")
+	g.mats["window"]=rooms
+	g.pbr("sign","clay_plaster",Color(.83,.81,.78),{"tile":.4,"normal_strength":.2,"weathering":.1})
+	for i in 5:
+		var lamp:=OmniLight3D.new()
+		lamp.omni_range=6.6
+		lamp.omni_attenuation=1.25
+		lamp.light_specular=.25
+		lamp.visible=false
+		add_child(lamp)
+		lanterns.append(lamp)
 	g.mat("white","e9e4d6",.55)
 	g.mat("line","efaa26",.55)
 	g.mat("tar","1c1e26",.6)
@@ -344,13 +359,18 @@ func valley_shoulders(d:float,e:float,i:int)->void:
 		for s in [-1.0,1.0]:
 			var w:float=rng.randf_range(.12,.3)
 			strip("tar",d,e,s*7.78,s*(7.78-w),-.004,-.004,1,1,Color(.9,.9,.9))
-	if i%3==0:
-		var x:float=-8.55-rng.randf_range(0,.5)
-		var r:float=rng.randf_range(.22,.5)
-		var p:Vector3=pos(d,x,r*.45)
-		g.ball("boulder",p,r,Color(.82,.8,.7).lerp(Color(.6,.68,.5),rng.randf()),7,4,Vector3(1.25,.8,1.0))
+	if i%5==0:
+		var side:=1. if i%2==0 else -1.
+		for k in 6:
+			var x:=side*rng.randf_range(7.15,8.22)
+			var r:=rng.randf_range(.045,.19)
+			var p:=pos(d+rng.randf_range(.2,2.2),x,-.032 if absf(x)>7.8 else .0)
+			var top:=p+Vector3.UP*r*.62
+			for j in 5:
+				var a:=Vector3.RIGHT.rotated(Vector3.UP,j*TAU/5.)*r
+				var b:=Vector3.RIGHT.rotated(Vector3.UP,(j+1)*TAU/5.)*r
+				g.tri("gravel",p+a*1.23,top,p+b*.99,Color(.77,.73,.65))
 
-# Detailed left bank: verge, riverbank, pebble bed, far bank and cliff wall.
 func valley_banks(step:float)->void:
 	var xs:Array[float]=[-8.3,-9.2,-10.0,-10.8,-11.6,-12.4,-13.2,-14.0,-15.5,-17.0,-18.5,-20.0,-21.5,-23.0,-24.5,-26.0,-27.5,-29.0,-30.5,-32.0,-33.5,-35.0,-36.0,-37.0,-38.0,-39.0,-40.5,-42.0,-44.0,-46.5,-49.5,-53.0,-57.0,-62.0,-68.0,-75.0,-83.0,-92.0,-103.0,-115.0,-131.7]
 	var n:=ceili(length/step)
@@ -544,7 +564,23 @@ func show_district(d:float)->void:
 	for item in district_items:
 		item.visible=f<.102 or f>.66
 
+func shop_lights(d:float,evening:float)->void:
+	for lamp in lanterns:lamp.visible=false
+	if tier==0 or evening<.04 or not is_town(d):return
+	var count:=0
+	for shop in shop_fronts:
+		var gap:=float(shop.d)-d
+		if gap < -11. or gap > 27.:continue
+		var lamp:=lanterns[count]
+		lamp.position=shop.p
+		lamp.light_color=shop.color
+		lamp.light_energy=evening*shop.energy*smoothstep(-11.,-3.,gap)*(1.-smoothstep(18.,27.,gap))
+		lamp.visible=true
+		count+=1
+		if count>=(5 if tier==2 else 3):break
+
 func apply_quality(q:int)->void:
+	tier=q
 	var steps:float=float([4.0,6.0,9.0][clampi(q,0,2)])
 	for m in g.weather_mats:
 		m.set_shader_parameter("pom_steps",steps)
@@ -567,6 +603,7 @@ func set_weather(rain:float,night:float,golden:float)->void:
 		river_mat.set_shader_parameter("brightness",1.0-night*.78-rain*.32)
 		river_mat.set_shader_parameter("sun_dir",(water.get_shader_parameter("sun_dir") as Vector3))
 		river_mat.set_shader_parameter("sun_color",water.get_shader_parameter("sun_color"))
+	g.mats.window.set_shader_parameter("evening",night*.94+golden*.38+rain*.14)
 	for m in g.glow_mats:
 		var base:=float(m.get_meta("day_energy",0.0))
 		m.set_shader_parameter("emission_energy",base*(1.0-night*0.75)+night*(2.4 if m.get_meta("night_glow",false) else 0.4))

@@ -26,6 +26,8 @@ func verify()->void:
 	check(game.driver.body_mesh.mesh==game.driver.mobile_mesh,"low model")
 	game.driver.set_detail(2)
 	check(game.driver.body_mesh.mesh==game.driver.full_mesh,"restore high model")
+	check(road.shop_fronts.size()>20 and road.lanterns.size()==5,"market light pool")
+	check(road.g.mats.cedar.get_shader_parameter("canopy")!=null,"cedar canopy")
 	# New rendering, audio and asset checks.
 	check(ResourceLoader.exists("res://assets/tex/cobblestone_floor_08_diff_1k.jpg"),"photoscanned textures")
 	for asset in ["cobblestone_floor_08","brick_wall_001","clay_roof_tiles_02","coast_sand_01","coast_land_rocks_01","leafy_grass","wood_planks","corrugated_iron_02","bark_brown_02"]:
