@@ -1,6 +1,6 @@
 [
 {"id":"shift","start":0.0,"gates":[128,294,480],"coins":180,"par":35,"weather":0},
-{"id":"chai","start":0.388,"gates":[142,258,455],"coins":360,"par":31,"weather":1},
+{"id":"chai","start":0.429,"gates":[142,258,455],"coins":360,"par":31,"weather":1},
 {"id":"tide","start":0.766,"gates":[130,287,532],"coins":530,"par":37,"weather":1},
 {"id":"double","start":0.089,"gates":[175,386,652],"coins":760,"par":42,"weather":2},
 {"id":"daily","start":0,"gates":[154,370,632],"coins":440,"par":38,"weather":0}

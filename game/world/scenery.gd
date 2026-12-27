@@ -87,6 +87,9 @@ func foliage_meshes()->void:
 		if town:
 			if kind<.35:bushy.append(Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3.ONE*random.randf_range(.45,.75)),p))
 			elif kind<.7:blooms.append(Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3.ONE*random.randf_range(.6,1.3)),p))
+		elif va>.1:
+			if x>24. and kind<.56:trees.append(xf)
+			else:bushy.append(xf)
 		elif p.y<2.4 or (f<.12 or f>.92):
 			if kind<.62:palms.append(xf)
 			elif kind<.8:bushy.append(xf)
@@ -115,15 +118,23 @@ func foliage_meshes()->void:
 		if road.is_town(d) and absf(x)<12.2:continue
 		if absf(x-road.bypass(d))<4.6:continue
 		if road.valley(d)>.3 and x<0.0:continue
-		var p:Vector3=road.pos(d,x)+Vector3.UP*road.land(d,x).y
+		var p:Vector3=road.land(d,x)
 		if p.y<-0.55:continue
 		var sc:=random.randf_range(.45,1.25)
 		var xf:=Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3.ONE*sc),p)
 		if i%6==0 and random.randf()<.55:blooms.append(xf)
 		else:tufts.append(xf)
+	for i in 530:
+		var d:float=road.length*random.randf_range(.069,.382)
+		var x:float=-random.randf_range(9.1,12.4) if i%2==0 else random.randf_range(13.,40.)
+		if absf(x-road.bypass(d))<6.:continue
+		var p:Vector3=road.land(d,x)
+		var sc:=random.randf_range(.28,.86)
+		var xf:=Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3(sc*1.7,sc*.82,sc*1.5)),p-Vector3.UP*.17)
+		bushy.append(xf)
 	# Wild grass and flowers along the valley riverbanks and the slope beside the road.
 	for i in 520:
-		var d:float=road.length*random.randf_range(.062,.318)
+		var d:float=road.length*random.randf_range(.062,.395)
 		var x:float=random.randf_range(-13.2,-9.0) if random.randf()<.55 else random.randf_range(8.9,13.0)
 		if absf(x-road.bypass(d))<4.8:continue
 		var p:Vector3=road.land(d,x)
@@ -284,7 +295,7 @@ func make_flower()->Mesh:
 
 func bazaar()->void:
 	var n:float=road.length
-	var d:float=n*.322
+	var d:float=n*.406
 	var slot:=0
 	while d<n*.708:
 		var width:=random.randf_range(9.6,12.6)
@@ -528,22 +539,25 @@ func props_bank()->void:
 		var d:=10.0+i*24.0
 		var side:float=-1.0 if i%2==1 else 1.0
 		var p:Vector3=road.land(d,side*9.7)
-		model_add("lamp",p+Vector3.UP*.03,PI if side>0 else 0.0,7.6)
-	model_add("lamp",road.land(n*.874,-9.8)+Vector3.UP*.03,0.0,7.2)
-	model_add("lamp",road.land(n*.905,9.8)+Vector3.UP*.03,PI,7.2)
+		g.rod("iron",p-Vector3.UP*.3,p+Vector3.UP*4.66,.097,.062)
+		model_add("lamp",p+Vector3.UP*3.8,PI if side>0 else 0.0,1.55)
+	for sign_x in [-1,1]:
+		var p:Vector3=road.land(n*.868,10.*sign_x)
+		g.rod("iron",p-Vector3.UP*.3,p+Vector3.UP*4.66,.097,.062)
+		model_add("lamp",p+Vector3.UP*3.8,0.,1.55)
 	# Potted plants at the lamp bases and pier mouth.
 	for i in 3:
 		model_add("potted",road.land(12.0+i*24.0,-9.6)+Vector3.UP*.05,i*1.1,.5)
 	# Scanned painted benches along the coast promenade.
 	for i in 18:
 		var d:=14.0+i*52.0
-		if absf(road.bypass(d))>1.4:continue
+		if absf(road.bypass(d))>1.4 or road.valley(d)>.0:continue
 		if road.valley(d)>.25 or road.is_town(d):continue
 		var p:Vector3=road.pos(d,9.05,.14)
 		model_add("bench",p,road.orient(d).get_euler().y+PI*.5,.98)
 	# Wooden picnic tables: one at the beach, one at the valley overlook.
 	model_add("table",road.pos(n*.012,10.4,.1),.5,.86)
-	model_add("table",road.land(n*.302,11.6)+Vector3.UP*.02,.3,.86)
+	model_add("table",road.land(n*.026,11.6)+Vector3.UP*.02,.3,.86)
 	# Wooden buckets by the pier and the fishing boats.
 	model_add("bucket",road.pos(n*.888,8.95,.12),.4,.42)
 	model_add("bucket",road.pos(n*.896,8.9,.12),1.9,.4)
@@ -556,9 +570,9 @@ func props_bank()->void:
 
 func valley_basin()->void:
 	var n:float=road.length
-	var d0:=n*.026
-	var d1:=n*.342
-	var rows:Array[float]=[131.72,146.0,164.0,186.0,214.0,250.0,300.0,365.0,450.0,560.0,700.0,900.0]
+	var d0:=n*.062
+	var d1:=n*.382
+	var rows:Array[float]=[131.72,145.,170.,202.,235.]
 	var cols:=46
 	for i in cols:
 		var a:=lerpf(d0,d1,float(i)/cols)
@@ -568,13 +582,17 @@ func valley_basin()->void:
 			var q0:Vector3=road.land(a,rows[k+1])
 			var r0:Vector3=road.land(b,rows[k+1])
 			var t0:Vector3=road.land(b,rows[k])
+			p0.y=minf(p0.y,2.0)
+			q0.y=minf(q0.y,2.0)
+			r0.y=minf(r0.y,2.0)
+			t0.y=minf(t0.y,2.0)
 			g.quad("rock",p0,q0,r0,t0,Color(.97,.98,.94),(rows[k+1]-rows[k])/7.0,(b-a)/7.0)
 	g.terrain(road,"Valley basin")
 
 func valley_props()->void:
 	var n:float=road.length
 	# Scanned river boulders with water foaming around them.
-	for i in 7:
+	for i in 10:
 		var d:=n*(.084+.032*i+random.randf_range(-.004,.004))
 		var x:float=-random.randf_range(19.0,30.0)
 		var hgt:=random.randf_range(1.5,2.2)
@@ -583,20 +601,20 @@ func valley_props()->void:
 		model_add("rock",p,random.randf()*TAU,hgt)
 	# Riverbank and roadside boulders, loose stones and fallen rocks on the tarmac edges.
 	for i in 7:
-		var d:=random.randf_range(n*.07,n*.31)
+		var d:=random.randf_range(n*.07,n*.392)
 		var x:float=-random.randf_range(8.9,10.6)
 		var p:Vector3=road.land(d,x)
 		var r:float=random.randf_range(.45,.95)
 		rock(p-Vector3.UP*r*.2,Vector3(r*1.3,r*.85,r*1.1),Color(.86,.83,.76))
 	for i in 40:
-		var d:=random.randf_range(n*.06,n*.315)
+		var d:=random.randf_range(n*.06,n*.393)
 		var side:=1.0 if random.randf()<.5 else -1.0
 		var x:float=side*random.randf_range(7.9,10.2)
 		var p:Vector3=road.land(d,x)
 		var r:float=random.randf_range(.1,.42)
 		rock(p-Vector3.UP*r*.15,Vector3(r*random.randf_range(1.0,1.7),r*.7,r*random.randf_range(1.0,1.6)),Color(.88,.84,.76))
 	for i in 16:
-		var d:=random.randf_range(n*.06,n*.315)
+		var d:=random.randf_range(n*.06,n*.393)
 		var x:float=-random.randf_range(13.0,38.0)
 		var p:Vector3=road.land(d,x)
 		var r:float=random.randf_range(.35,.9)
@@ -616,13 +634,13 @@ func street_furniture()->void:
 		lamp(d,side)
 	# Bunting across the bazaar street.
 	for i in 16:
-		var d:float=n*(.335+i*.0232)
+		var d:float=n*(.411+i*.0181)
 		if absf(road.bypass(d))>1.2:continue
 		bunting(d)
 		# Bins.
 	for i in 22:
 		var d:float=9.0+i*44.0
-		if absf(road.bypass(d))>1.4:continue
+		if absf(road.bypass(d))>1.4 or road.valley(d)>.0:continue
 		g.rod("iron",road.pos(d,-8.9,.1),road.pos(d,-8.9,.85),.24,.28,Color(.4,.52,.46),7)
 	g.finish(road,"Street furniture")
 
@@ -682,7 +700,7 @@ func beach_and_rocks()->void:
 	for i in 90:
 		var d:float=random.randf()*n
 		var f:float=road.frac(d)
-		if (f>.327 and f<.706) or road.valley(d)>.02:continue
+		if (f>.407 and f<.706) or road.valley(d)>.02:continue
 		var x:float=-random.randf_range(19.0,34.0)
 		var p:Vector3=road.land(d,x)
 		var s:=random.randf_range(.5,1.9)
@@ -691,7 +709,7 @@ func beach_and_rocks()->void:
 	for i in 14:
 		var d:float=16.0+i*46.0
 		var f:float=road.frac(d)
-		if (f>.327 and f<.706) or absf(road.bypass(d))>2.0 or road.valley(d)>.02:continue
+		if (f>.407 and f<.706) or absf(road.bypass(d))>2.0 or road.valley(d)>.02:continue
 		var x:float=-random.randf_range(15.5,22.0)
 		var p:Vector3=road.land(d,x)
 		if p.y<-0.2:continue
@@ -709,7 +727,7 @@ func beach_and_rocks()->void:
 	for i in 6:
 		var d:float=30.0+i*95.0
 		var f:float=road.frac(d)
-		if (f>.327 and f<.706) or absf(road.bypass(d))>2.0 or road.valley(d)>.02:continue
+		if (f>.407 and f<.706) or absf(road.bypass(d))>2.0 or road.valley(d)>.02:continue
 		var p:Vector3=road.land(d,-14.2)
 		if p.y<-.6:continue
 		boat(p,i)
@@ -783,7 +801,7 @@ func landmarks()->void:
 	clock_tower(road.length*.52)
 	# Wind turbines on the far ridge.
 	for i in 6:
-		turbine(Vector3(504+i*42,30,-495-i*17),i)
+		turbine(Vector3(90+i*80,42,-867-i*19),i)
 	g.finish(road,"Landmarks")
 
 func ferris_wheel(center:Vector3)->void:
@@ -867,7 +885,7 @@ func turbine(base:Vector3,idx:int)->void:
 # Far mountain ranges closing the eastern side of the valley, layered for depth haze.
 func east_ranges()->void:
 	for layer in 3:
-		var foot:=730.0+layer*175.0
+		var foot:=947.0+layer*175.0
 		var spread:=210.0
 		var cols:=96
 		var rows:=14
@@ -908,7 +926,7 @@ func mountains()->void:
 
 func ridge(i:int,j:int,layer:int)->Vector3:
 	var x:=i*12.4-940.0
-	var z:float=-430-j*7.2-layer*210
+	var z:float=-815-j*7.2-layer*210
 	var t:=float(j)/(24.0 if layer==0 else 23.0)
 	var peaks:float=112.0+88.0*layer+40.0*sin(x*.011+layer)+18.0*sin(x*.027+1.7)+44.0*road.terrain.get_noise_2d(x*.21,z*.21)+18.0*sin(x*.061+layer*2.0)*sin(x*.019-1.1)
 	var h:float=(peaks)*pow(t,1.18)-16.0

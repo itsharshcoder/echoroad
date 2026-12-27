@@ -45,14 +45,14 @@ void fragment() {
 
 	float slope = smoothstep(0.1, 0.42, grade + 0.5 * (mask - 0.45));
 	float beach = 1.0 - smoothstep(0.6, 2.6, wpos.y + 1.3 * (mask - 0.5));
-	vec3 scrub = grass * mix(vec3(0.45, 0.7, 0.32), vec3(0.95, 1.02, 0.5), smoothstep(0.25, 0.7, mask)) * 1.15;
-	vec3 cliff = rock * vec3(1.12, 0.98, 0.86);
+	vec3 scrub = grass * mix(vec3(0.17, 0.34, 0.14), vec3(0.59, 0.72, 0.37), smoothstep(0.25, 0.7, mask)) * 1.15;
+	vec3 cliff = rock * vec3(0.67, 0.64, 0.62);
 	vec3 low = mix(mix(scrub, cliff, slope), sand * 1.08, beach);
 
 	float alpine = smoothstep(52.0, 120.0, wpos.y + 28.0 * (mask - 0.5));
 	float snow = smoothstep(snow_line - 22.0, snow_line + 18.0, wpos.y + 30.0 * (rock.r - 0.38) - grade * 70.0);
 	vec3 high = mix(rock * vec3(0.62, 0.6, 0.58), vec3(0.78, 0.82, 0.86), snow);
-	vec3 col = mix(low, high, alpine) * brightness;
+	vec3 col = mix(low, high, alpine) * brightness * (0.71+mask*.34);
 
 	float wet = clamp(wetness, 0.0, 1.0) * (1.0 - alpine);
 	col *= mix(1.0, 0.62, wet);

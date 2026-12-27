@@ -2,7 +2,7 @@ extends Node3D
 # Small flocks of birds wheeling at different distances and altitudes.
 # One MultiMesh per flock; wing beats, banking and patrol paths are animated
 # on the CPU (about 24 instances, six triangles each).
-var centers:Array[Vector3]=[Vector3(60,44,-170),Vector3(150,68,-250),Vector3(-16,36,-92),Vector3(120,50,50)]
+var centers:Array[Vector3]=[Vector3(14,43,-368),Vector3(98,68,-580),Vector3(-16,36,-92),Vector3(120,50,50)]
 var radii:Array[float]=[46.0,80.0,32.0,60.0]
 var speeds:Array[float]=[.16,.11,.22,.13]
 var counts:Array[int]=[7,6,5,6]

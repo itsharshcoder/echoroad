@@ -322,12 +322,13 @@ func weather()->void:
 	road.obstacles.visible=road.gate
 	sun.light_color=Color("fff0db").lerp(Color("ffb673"),golden).lerp(Color("8fb2ff"),night)
 	sun.light_energy=.92-.51*rain-.8*night-.18*golden
-	sun.rotation_degrees=Vector3(-47+golden*23,-67+126*golden+night*14,0)
+	var canyon:=road.valley(motor.along)
+	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-14,canyon),-67+126*golden+night*14+canyon*(-131-126*golden),0)
 	# Cool moon fill so the city stays readable at night.
 	moon.light_energy=.9*night
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=night>.02
-	env.background_energy_multiplier=1.15-0.72*rain-0.95*night
+	env.background_energy_multiplier=1.42-.99*rain-1.23*night-.57*golden
 	env.ambient_light_energy=.37+.36*night-.08*rain
 	env.tonemap_exposure=.96-.12*golden-.07*rain+.1*night
 	env.fog_density=.00105+rain*.0031+night*.0011
@@ -345,6 +346,8 @@ func weather()->void:
 		pano_ref.panorama=load(want)
 	var sun_dir:=sun.global_transform.basis.z.normalized()
 	road.water.set_shader_parameter("sun_dir",sun_dir)
+	road.river_mat.set_shader_parameter("sun_dir",sun_dir)
+	for surface in [road.water,road.river_mat]:surface.set_shader_parameter("sky_tex",pano_ref.panorama)
 	if is_instance_valid(driver):
 		for mat in driver.coatings:
 			mat.set_shader_parameter("scenery",pano_ref.panorama)
@@ -584,7 +587,7 @@ func step_game(dt:float)->void:
 	if run.index<0:
 		for i in 2:
 			if int(profile.data.secrets)&(1<<i):continue
-			if absf(road.delta(motor.along,road.length*[.213,.645][i]))<9 and absf(motor.offset)>13:
+			if absf(road.delta(motor.along,road.length*[.288,.645][i]))<9 and absf(motor.offset)>13:
 				profile.data.secrets=int(profile.data.secrets)|(1<<i)
 				profile.data.coins+=100;notify("HIDDEN")
 				voice.say("hidden")
@@ -875,12 +878,12 @@ func shots()->void:
 	# Countryside valley: river and cliffs on the left, valley and far ranges on the right.
 	world_time=90
 	start(-1)
-	motor.place(road.length*.102)
+	motor.place(road.length*.094)
 	fleet.reset(motor.along)
 	for i in 80:step_game(1.0/60)
 	await take("valley")
 	world_time=188
-	motor.place(road.length*.183)
+	motor.place(road.length*.184)
 	fleet.reset(motor.along)
 	for i in 60:step_game(1.0/60)
 	await take("river")
@@ -947,6 +950,7 @@ func take(id:String)->void:
 	update_post()
 	update_reflection()
 	hud.queue_redraw()
-	for j in 3:await RenderingServer.frame_post_draw
+	for j in 2:await RenderingServer.frame_post_draw
+	print("METRIC ",id," draw calls ",int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))," primitives ",int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 	var im:=get_viewport().get_texture().get_image()
 	im.save_png(ProjectSettings.globalize_path("res://../out/"+id+".png"))

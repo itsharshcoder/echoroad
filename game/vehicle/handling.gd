@@ -83,7 +83,7 @@ func place(at:float,lane:float=-1.8)->void:
 	body_roll=0; shift_cut=0; squeal=0; slip_rear=0; slip_front=0; lateral_g=0; nitro_flame=0
 	tire_slip=0; accel=0; wheel_spin_rate=0; distance_delta=0
 	velocity=Vector3.ZERO
-	car.position=road.pos(along,lane,.04+road.rest_height(along,lane))
+	car.position=road.pos(along,lane,.04+road.ground_offset(along,lane))
 	car.basis=road.orient(along)
 	heading=car.rotation.y
 	spring.fill(0.0)
@@ -249,8 +249,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	# Vertical: ramp launch, ballistic travel and landing.
 	var base:Vector3=road.pos(along,offset)
 	var ramp_h:float=road.rest_height(along,offset)
-	var ground:=ramp_h
-	if absf(offset)>7.7:ground=maxf(ramp_h,road.terrain_rel(along,offset))
+	var ground:float=road.ground_offset(along,offset)
 	var floor_y:=base.y+ground
 	if airborne:lift+=car.position.y-.024-lift-floor_y
 	if not airborne and ramp_h>1.1 and v>12 and ramp_h>=road.rest_height(along+1,offset) and not jump_spot:
@@ -263,10 +262,16 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	car.position=Vector3(base.x,floor_y+.024+lift,base.z)
 	suspension(dt,base.y,ramp_h)
 	var grade:float=asin(clampf(road.tangent(along).y*forward.dot(tangent),-.32,.32))
+	var bank:=0.0
+	if offset>7.7 and road.valley(along)>.1:
+		var slope:float=atan2(road.ground_offset(along,offset+.8)-road.ground_offset(along,offset-.8),1.6)
+		bank=slope*right.dot(lateral)
+		grade+=slope*right.dot(forward)
+		velocity-=right*sin(slope)*dt*9.81
 	lateral_g=clampf(side_force*1.0,-1.3,1.3)
 	pitch=lerpf(pitch,grade+clampf(accel*.0032,-.05,.038)+bounce*.012,dt*9)
 	body_roll=lerpf(body_roll,clampf(-yaw_rate*v*.0042-lateral_g*.045,-.13,.13),dt*8)
-	lean=body_roll
+	lean=body_roll+bank
 	car.rotation=Vector3(pitch,heading,lean)
 	car.shadow.visible=lift<.08
 	car.shadow.rotation=Vector3(grade-pitch,0,-lean)

@@ -285,7 +285,7 @@ func draw_map(center:Vector2,r:float,full:bool)->void:
 	for i in (181 if full else 45):
 		var d:float=i*route.length/180 if full else state.along+(i-22)*6
 		var pt:Vector3=route.at(d)
-		var local:Vector2=Vector2(pt.x-320,pt.z+15)*r/530 if full else Vector2(pt.x-game.driver.position.x,pt.z-game.driver.position.z).rotated(state.heading)*r/154
+		var local:Vector2=Vector2(pt.x-380,pt.z+160)*r/680 if full else Vector2(pt.x-game.driver.position.x,pt.z-game.driver.position.z).rotated(state.heading)*r/154
 		path.append(center+local)
 	draw_polyline(path,Color("577f8e99"),20,true)
 	draw_polyline(path,WHITE,4,true)
@@ -294,15 +294,15 @@ func draw_map(center:Vector2,r:float,full:bool)->void:
 		for i in 17:
 			var dist:float=lerpf(route_path[0],route_path[1],i/16.0)*route.length
 			var q:Vector3=route.pos(dist,route.bypass(dist))
-			var point:Vector2=Vector2(q.x-320,q.z+15)*r/530 if full else Vector2(q.x-game.driver.position.x,q.z-game.driver.position.z).rotated(state.heading)*r/154
+			var point:Vector2=Vector2(q.x-380,q.z+160)*r/680 if full else Vector2(q.x-game.driver.position.x,q.z-game.driver.position.z).rotated(state.heading)*r/154
 			if point.length()<r:pts.append(center+point)
 		if pts.size()>1:draw_polyline(pts,BLUE,3,true)
 	var pos:=center
 	if full:
-		pos+=Vector2(game.driver.position.x-320,game.driver.position.z+15)*r/530
+		pos+=Vector2(game.driver.position.x-380,game.driver.position.z+160)*r/680
 		for i in 4:
 			var pt:Vector3=route.at(game.run.jobs[i].start*route.length)
-			var at:=center+Vector2(pt.x-320,pt.z+15)*r/530
+			var at:=center+Vector2(pt.x-380,pt.z+160)*r/680
 			targets["pin"+str(i)]=Rect2(at-Vector2.ONE*23,Vector2.ONE*46)
 			draw_circle(at,16,GOLD)
 			label(at+Vector2(0,7),str(i+1),19,INK,true,true)

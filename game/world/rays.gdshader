@@ -57,6 +57,9 @@ void fragment() {
 	// God rays: bright sky pixels smeared toward the sun.
 	if (sun_amount > 0.001 && rays > 0.001) {
 		vec2 to_sun = sun_uv - uv;
+		float radius = length(to_sun*vec2(1.77778,1.));
+		float edge_light = smoothstep(.23,.64,dot(col,vec3(.26,.62,.12)));
+		col += vec3(1.,.85,.55)*sun_amount*edge_light*(1.-smoothstep(.022,.024,radius)+.26*exp(-radius*7.));
 		vec3 shaft = vec3(0.0);
 		for (int i = 1; i <= 10; i++) {
 			float t = float(i) / 10.0;

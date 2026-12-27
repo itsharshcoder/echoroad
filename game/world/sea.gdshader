@@ -92,7 +92,7 @@ void fragment() {
 		float ring = (1.0 - smoothstep(0.0, 0.07, abs(length(f - c) - ph * 0.44))) * (1.0 - ph);
 		n = normalize(n + vec3(f.x - c.x, 0.0, f.y - c.y) * ring * rain * 2.4 * (1.0 - smoothstep(10.0, 42.0, dist)));
 	}
-	vec3 wn = n;
+	vec3 wn = normalize(mix(n,vec3(0.,1.,0.),.42*flow));
 
 	float raw_depth = texture(depth_tex, SCREEN_UV).x;
 	vec4 ndc = vec4(SCREEN_UV * 2.0 - 1.0, raw_depth * 2.0 - 1.0, 1.0);
@@ -122,17 +122,17 @@ void fragment() {
 	if (flow > 0.001) {
 		vec2 fp = wpos.xz - flow_dir * TIME * 2.4;
 		float streak = sin(fp.x * 2.1 + sin(fp.y * 0.9 + fp.x * 0.4) * 1.8 + TIME * 0.7);
-		foam = clamp(foam + flow * smoothstep(0.5, 0.95, streak) * (0.3 + 0.55 * crest), 0.0, 1.0);
+		foam = clamp(foam + flow * smoothstep(0.5, 0.95, streak) * (0.09 + 0.26 * crest), 0.0, 1.0);
 	}
 
 	vec3 col = mix(behind, body, clamp(t_depth * 1.7 + 0.12, 0.0, 1.0));
 	col = mix(col, foam_color * (0.55 + 0.45 * brightness), foam * 0.85);
-	col = mix(col, shallow_color * ca * 2.4, 0.5);
+	col = col*(.83+.16*flow)+shallow_color*ca*.36;
 
 	float spec = pow(max(dot(reflect(-vdir, wn), normalize(sun_dir)), 0.0), 160.0) * 2.2;
 
 	ALBEDO = vec3(0.0);
-	EMISSION = col * (1.0 - fres * 0.35) + sky * fres * 0.95 + sun_color * spec * brightness;
+	EMISSION = col * (1.0 - fres * 0.35) + min(sky,vec3(1.1)) * fres * mix(.76,.36,flow) + sun_color * spec * brightness;
 	ROUGHNESS = mix(0.09, 0.5, foam);
 	METALLIC = 0.0;
 	SPECULAR = 0.5;
