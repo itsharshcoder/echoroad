@@ -53,7 +53,7 @@ func rest_height(d:float,x:float)->float:
 
 func build()->void:
 	rng.seed=947
-	terrain.frequency=.012
+	terrain.frequency=.016
 	terrain.fractal_octaves=5
 	settings=JSON.parse_string(FileAccess.get_file_as_string("res://data/route.json"))
 	var pts:Array[Vector3]=[]
@@ -64,10 +64,10 @@ func build()->void:
 		curve.add_point(pts[i],-arm,arm)
 	curve.add_point(pts[0],curve.get_point_in(0),curve.get_point_out(0))
 	length=curve.get_baked_length()
-	g.texture("asphalt","asphalt_02","bcbcc2",.36)
+	g.texture("asphalt","asphalt_02","777c87",.165)
 	route_road=g.mats.asphalt
-	g.texture("rock","rocky_terrain_02","b09a84",.82)
-	g.texture("grass","grass_path_2","7b984a",.57)
+	g.texture("rock","rocky_terrain_02","877669",.44)
+	g.texture("grass","grass_path_2","50743c",.43)
 	g.mat("white","f1e7cb")
 	g.mat("line","ffb832")
 	g.mat("metal","939699",.34,.55)
@@ -157,7 +157,7 @@ func land(d:float,x:float)->Vector3:
 	var a:=absf(x)-8.3
 	var hill:=terrain.get_noise_2d(p.x,p.z)
 	var coast:=d/length<.327 or d/length>.706
-	var h:=minf(a,45.0)*(.93+hill*.8)+hill*minf(15,a*.5)
+	var h:=minf(a,44.0)*(.62+hill*.68)+hill*minf(15,a*.5)
 	if not coast:h=.016*a+hill*minf(3,a*.12)
 	if x<0 and coast:h=-a*(.48+hill*.22)
 	if d/length>.75 and x>0:h*=.32

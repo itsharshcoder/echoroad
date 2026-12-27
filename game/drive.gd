@@ -27,8 +27,8 @@ func _ready()->void:
 func pose(d:float)->void:
 	driver.position=road.pos(d,-1.78,.024)
 	driver.basis=road.orient(d)
-	camera.position=driver.position+driver.basis*Vector3(0,2.33,5.62)
-	camera.look_at(driver.position+Vector3.UP*1.16-driver.basis.z*2.1)
+	camera.position=driver.position+driver.basis*Vector3(0,2.25,6.42)
+	camera.look_at(driver.position+Vector3.UP*.99-driver.basis.z*2.1)
 	driver.reset_physics_interpolation()
 	camera.reset_physics_interpolation()
 
@@ -43,18 +43,18 @@ func lighting()->void:
 	env.sky=sky
 	env.background_mode=Environment.BG_SKY
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure=1.28
+	env.tonemap_exposure=.97
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy=.58
+	env.ambient_light_energy=.41
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled=true
 	env.fog_light_color=Color("b3d2e4")
-	env.fog_density=.0016
+	env.fog_density=.00134
 	env.fog_sky_affect=.03
 	add_child(sun)
-	sun.rotation_degrees=Vector3(-36,-52,0)
+	sun.rotation_degrees=Vector3(-34,69,0)
 	sun.light_color=Color("ffe0bc")
-	sun.light_energy=1.84
+	sun.light_energy=1.17
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=105
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

@@ -33,11 +33,16 @@ func populate(road:Node3D,g:RefCounted)->void:
 	instances(road,pines,pine,310)
 	instances(road,tufts,grass,86)
 	# Layered mountain ridge beyond the playable road.
-	for i in 136:
-		var x:=i*12.0-580
-		var z:float=-570+random.randf_range(-40,20)
-		var h:float=100+65*sin(x*.012)+random.randf_range(-23,23)
-		g.rod("building",Vector3(x,-12,z),Vector3(x+18,h,z-91),106,4,Color("56818e"),7)
+	for layer in 2:
+		for i in 166:
+			for j in 12:
+				var a:=ridge(road,i,j,layer)
+				var b:=ridge(road,i+1,j,layer)
+				var c:=ridge(road,i+1,j+1,layer)
+				var d:=ridge(road,i,j+1,layer)
+				var hue:=Color("365863") if layer else Color("42583a")
+				if c.y>157: hue=hue.lerp(Color("d6ddde"),clampf((c.y-157)/70,0,1))
+				g.quad("rock",a,b,c,d,hue,1.6,1.6)
 	g.finish(road,"Western Ghats")
 	var shades:=["cb6344","f4cf8b","58acb1","f1ad60","c28262","d7d3b7","559595"]
 	for block in 7:
@@ -94,6 +99,12 @@ func populate(road:Node3D,g:RefCounted)->void:
 		g.box("tar",p+Vector3.UP*9.42-b.x*2.38,Vector3(.97,.176,.43),Color.WHITE,b)
 		g.box("bulb",p+Vector3.UP*9.31-b.x*2.38,Vector3(.82,.076,.32),Color.WHITE,b)
 	g.finish(road,"Streetlights")
+
+func ridge(road:Node3D,i:int,j:int,layer:int)->Vector3:
+	var x:=i*12.0-850
+	var z:float=-400-j*18-layer*205
+	var h:float=(110+85*layer+32*sin(x*.025)+18*sin(x*.042)+97*road.terrain.get_noise_2d(x,z))*(j/12.0)-13
+	return Vector3(x,h,z)
 
 func instances(road:Node3D,transforms:Array[Transform3D],mesh:Mesh,reach:float)->void:
 	var bins:Dictionary={}
