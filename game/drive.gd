@@ -261,6 +261,7 @@ func apply_quality()->void:
 	refl_viewport.size=Vector2i(320,180) if quality==2 else Vector2i(192,108)
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	for m in driver.coatings:m.set_shader_parameter("use_planar",false)
+	fleet.reach=118.0 if quality==0 else 200.0
 	road.apply_quality(quality)
 	for mat in [smoke_mat_l,smoke_mat_r]:
 		if mat:mat.set_shader_parameter("volume",quality==2)
@@ -337,14 +338,15 @@ func weather()->void:
 	moon.light_energy=.9*night
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=night>.02
-	env.background_energy_multiplier=1.38-.95*rain-1.19*night-.82*golden
-	env.ambient_light_energy=.37+.36*night-.08*rain
+	env.background_energy_multiplier=1.38-.95*rain-1.363*night-.82*golden
+	env.ambient_light_energy=.41+.29*night-.08*rain
 	env.tonemap_exposure=.96-.12*golden-.07*rain+.1*night
 	env.fog_density=.00136+rain*.0031+night*.0011
-	env.fog_light_color=Color("93b6d2").lerp(Color("f0a878"),golden).lerp(Color("16283e"),night)
+	env.fog_light_color=Color("89a6c3").lerp(Color("ba896b"),golden).lerp(Color("16283e"),night)
 	env.glow_intensity=.4+night*.45
 	env.adjustment_saturation=1.04+golden*.02-rain*.06
 	env.adjustment_contrast=1.04+golden*.02
+	road.show_district(motor.along)
 	road.set_weather(rain,night,golden)
 	# Sky panorama follows the time of day: blue day sky, warm sunset, starry night.
 	var want:String=HDR

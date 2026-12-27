@@ -59,7 +59,7 @@ void fragment() {
 
 	vec3 wn = normalize(n + vec3(rn.x, 0.0, rn.z) * 0.55 * slope + vec3(gn.x, 0.0, gn.y) * 0.35 * (1.0 - slope));
 	ALBEDO = col;
-	SPECULAR = .095;
+	SPECULAR = .025;
 	ROUGHNESS = mix(mix(0.92, rr, slope), 0.06, wet * 0.75);
 	SPECULAR = 0.35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);

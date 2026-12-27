@@ -11,6 +11,7 @@ var gate:Node3D
 var lamps:StandardMaterial3D
 var lanes:=[-5.15,5.2,1.91,-1.76,5.24,-5.18]
 var forward:=[1,-1,-1,1,-1,1]
+var reach:=200.
 var pass_by:=Vector2.ZERO
 var projected:Dictionary={}
 var streaks:Dictionary={}
@@ -83,7 +84,7 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		if gap< -76 or gap>470:
 			distances[i]=d+210+i*32
 			gap=210+i*32
-		car.visible=gap<200 and not benchmark
+		car.visible=gap<reach and not benchmark
 		if not car.visible:continue
 		var x:float=lanes[i]
 		var loudness:=clampf(1.-absf(gap)/36.,0,1)
@@ -96,7 +97,8 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		elif frac>.026 and frac<.044 and x>3:x=1.45
 		car.position=track.pos(distances[i],x,.036)
 		car.basis=track.orient(distances[i])*Basis(Vector3.UP,PI if sign_z<0 else 0)
-		car.animate(v,0,false,dt)
+		if absf(gap)<60:car.animate(v,0,false,dt)
+		for w in car.wheels:w.visible=absf(gap)<64.
 		if absf(gap)<4.15 and absf(state.offset-x)<1.93 and state.lift<1.1 and state.grace<=0:
 			var normal:Vector3=(state.car.position-car.position).normalized()
 			state.crash(normal,absf(state.speed-v))

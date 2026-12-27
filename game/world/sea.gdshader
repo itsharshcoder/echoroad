@@ -133,7 +133,7 @@ void fragment() {
 	float spec = pow(max(dot(reflect(-vdir, wn), normalize(sun_dir)), 0.0), 160.0) * 2.2;
 
 	ALBEDO = vec3(0.0);
-	EMISSION = col * (1.0 - fres * 0.35) + min(sky,vec3(.80)) * fres * mix(.76,.21,flow) + sun_color * spec * brightness * (1.-.88*flow);
+	EMISSION = col * (1.0 - fres * 0.35) + min(sky,vec3(.64)) * fres * mix(.54,.21,flow) + sun_color * spec * brightness * (.32-.22*flow);
 	ROUGHNESS = mix(0.09, 0.5, foam);
 	METALLIC = 0.0;
 	SPECULAR = .22 - .18*flow;

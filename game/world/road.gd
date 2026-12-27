@@ -32,6 +32,7 @@ var lamps:Array=[]
 var river:MeshInstance3D
 var river_mat:ShaderMaterial
 var props:Dictionary={}
+var district_items:Array[MeshInstance3D]=[]
 var small_props:Array[Node3D]=[]
 var town_chunks:Array[MeshInstance3D]=[]
 
@@ -183,6 +184,7 @@ func build()->void:
 	curve.add_point(pts[0],curve.get_point_in(0),curve.get_point_out(0))
 	length=curve.get_baked_length()
 	materials()
+	g.pack_solids=true
 	var n:=ceili(length/4.2)
 	var step:=length/n
 	# Carriageway, cobbled bazaar paving and sewers.
@@ -536,12 +538,17 @@ func follow_sea(p:Vector3)->void:
 	sea.position.x=snapped(p.x,8.0)
 	sea.position.z=snapped(p.z,8.0)
 
+func show_district(d:float)->void:
+	var f:=frac(d)
+	for item in district_items:
+		item.visible=f<.102 or f>.66
+
 func apply_quality(q:int)->void:
 	var steps:float=float([4.0,6.0,9.0][clampi(q,0,2)])
 	for m in g.weather_mats:
 		m.set_shader_parameter("pom_steps",steps)
 	for obj in small_props:obj.visible=q>0
-	for block in town_chunks:block.visibility_range_end=[108.,160.,211.][q]
+	for block in town_chunks:block.visibility_range_end=[91.,151.,211.][q]
 
 func set_weather(rain:float,night:float,golden:float)->void:
 	for m in g.weather_mats:

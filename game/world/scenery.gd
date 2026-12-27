@@ -738,7 +738,7 @@ func beach_and_rocks()->void:
 		var p:Vector3=road.land(d,-14.2)
 		if p.y<-.6:continue
 		boat(p,i)
-	g.finish(road,"Beach")
+	road.district_items.append(g.finish(road,"Beach"))
 
 func rock(c:Vector3,r:Vector3,tint:Color)->void:
 	var seg:=8
@@ -788,6 +788,7 @@ func landmarks()->void:
 	g.rod("bulb",base+Vector3.UP*31.25,base+Vector3(0,3.5,0)+Vector3.UP*31.05,1.5,1.4,Color.WHITE,12)
 	g.rod("rust",base+Vector3.UP*32.95,base+Vector3.UP*35.3,3.1,.12,Color(.82,.25,.16),14)
 	g.ball("gold",base+Vector3.UP*35.35,.26,Color.WHITE,6,4)
+	g.finish(road,"Lighthouse").visibility_range_end=425.0
 	# Pier with planks, posts, lamps and a small kiosk.
 	var pier_d:float=road.length*.892
 	var pb:=Basis.looking_at(road.tangent(pier_d),Vector3.UP)
@@ -802,14 +803,16 @@ func landmarks()->void:
 		if i%6==0:
 			g.rod("steel",p+pv*1.25+Vector3.UP*(py+.2),p+pv*1.25+Vector3.UP*(py+3.3),.06,.05,Color.WHITE,5)
 			g.ball("bulb",p+pv*1.25+Vector3.UP*(py+3.42),.17,Color.WHITE,7,5)
+	g.finish(road,"Pier").visibility_range_end=224.0
 	# Ferris wheel on the beach near the promenade.
 	ferris_wheel(Vector3(-33.0,0.0,-62.0))
 	# Clock tower rising over the bazaar.
 	clock_tower(road.length*.52)
+	g.finish(road,"Clock and skyline").visibility_range_end=430.
 	# Wind turbines on the far ridge.
 	for i in 6:
-		turbine(Vector3(90+i*80,42,-867-i*19),i)
-	g.finish(road,"Landmarks")
+		turbine(ridge(84+i*6,7+i*2,0),i)
+
 
 func ferris_wheel(center:Vector3)->void:
 	var radius:=15.5
@@ -820,6 +823,7 @@ func ferris_wheel(center:Vector3)->void:
 			g.rod("steel",center+Vector3(sx*2.6,0,sz*6.5),hub,0.34,0.28,Color(.86,.88,.92),7)
 	g.box("kerb",center+Vector3(0,.2,0),Vector3(9.0,.5,17.0),Color(.8,.8,.8),Basis.IDENTITY)
 	var rot:=Node3D.new()
+	g.finish(road,"Coastal wheel supports").visibility_range_end=335.
 	rot.name="FerrisWheel"
 	rot.position=hub
 	road.add_child(rot)
@@ -844,6 +848,7 @@ func ferris_wheel(center:Vector3)->void:
 	g.rod("steel",hub+Vector3(-1.8,0,0),hub+Vector3(1.8,0,0),.75,.75,Color.WHITE,10)
 	var rot_node:MeshInstance3D=g.finish(rot,"Ferris rotor")
 	rot_node.position=-hub
+	rot_node.visibility_range_end=335.
 	road.ferris=rot
 
 func clock_tower(d:float)->void:
@@ -876,6 +881,7 @@ func turbine(base:Vector3,idx:int)->void:
 	g.rod("white",base,hub,.95,.62,Color(.96,.96,.94),9)
 	g.box("white",hub+Vector3(0,0,-.25),Vector3(1.9,1.9,2.0),Color(.94,.94,.92),Basis.IDENTITY)
 	var rot:=Node3D.new()
+	g.finish(road,"Wind tower").visibility_range_end=520.
 	rot.name="Turbine"
 	rot.position=hub+Vector3(0,0,-1.3)
 	road.add_child(rot)
@@ -886,7 +892,8 @@ func turbine(base:Vector3,idx:int)->void:
 		var tip:=hub+Vector3(0,0,0)+dir*24.0
 		g.rod("white",hub,Vector3(hub.x,hub.y,hub.z)+dir*24.0,.42,.14,Color(.97,.97,.96),6)
 	var node:MeshInstance3D=g.finish(rot,"Turbine rotor")
-	node.position=-(hub+Vector3(0,0,-1.3))
+	node.position=-hub
+	node.visibility_range_end=520.
 	road.turbines.append(rot)
 
 # Far mountain ranges closing the eastern side of the valley, layered for depth haze.

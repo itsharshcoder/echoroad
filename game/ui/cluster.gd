@@ -1,5 +1,5 @@
 extends Control
-# HUD and menu screens drawn immediately: arc speedometer with needle and
+# HUD and menu screens drawn immediately: compact speed readout and
 # gear, NOS arc, minimap, objective banner, radio subtitles, drift combo,
 # countdown/delta, touch controls, garage, mission map, settings and results.
 const WHITE:=Color("fff9ed")
@@ -24,7 +24,6 @@ var subtitle_time:float=0.0
 var popup_text:String=""
 var popup_time:float=0.0
 var speed_shown:float=0.0
-var dial_angle:float=0.0
 
 func _ready()->void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -223,11 +222,12 @@ func _popup(p:Vector2,text:String,a:float)->void:
 func arrow(run:RefCounted,state:RefCounted)->void:
 	var dest:Vector3=game.road.at(game.start_d+run.goal())-game.driver.position
 	var local:=Vector2(dest.x,dest.z).rotated(state.heading)
-	var dir:=Vector2(-local.x,local.y)
+	var dir:=Vector2(local.x,local.y)
+	if dir.y<0 and absf(dir.x)<-dir.y*1.38:return
 	if dir.length()<12:return
 	var d:=dir.normalized()
 	var c:=Vector2(W*.5,H*.5)
-	var edge:=Vector2(W*.5-140,H*.5-90)
+	var edge:=Vector2(W*.5-280,H*.5-202)
 	var t:float=minf(edge.x/maxf(absf(d.x),.001),edge.y/maxf(absf(d.y),.001))
 	var at:=c+d*t
 	var side:=Vector2(-d.y,d.x)
@@ -274,9 +274,12 @@ func draw_map(center:Vector2,r:float,full:bool)->void:
 	draw_circle(center,r,Color("071d2ad8"))
 	draw_arc(center,r,0,TAU,80,Color("ebf6f788"),2,true)
 	if not full:
+		var ticks:=PackedVector2Array()
 		for i in 24:
 			var v:=Vector2.RIGHT.rotated(TAU*i/24)
-			draw_line(center+v*(r-(9 if i%6==0 else 4)),center+v*(r-1),Color("bcefff85"),2)
+			ticks.append(center+v*(r-(9 if i%6==0 else 4)))
+			ticks.append(center+v*(r-1))
+		draw_multiline(ticks,Color("bcefff85"),2)
 		for i in game.fleet.cars.size():
 			var car:Node3D=game.fleet.cars[i]
 			if not car.visible:continue

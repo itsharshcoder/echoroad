@@ -23,6 +23,8 @@ var wheel_y:=0.38
 var body_mesh:MeshInstance3D
 var full_mesh:Mesh
 var mobile_mesh:Mesh
+var simple_wheel:Mesh
+var main_wheel:Mesh
 
 func repaint(tone:String)->void:
 	if paint:paint.albedo_color=Color(tone)
@@ -114,6 +116,12 @@ func import_body(scene:PackedScene)->Mesh:
 	return result
 
 func set_detail(q:int)->void:
+	if main_wheel:
+		if q==0 and not simple_wheel:
+			g.simplified=true
+			simple_wheel=build_wheels(true,true)
+			g.simplified=false
+		for node in wheels:node.mesh=simple_wheel if q==0 else main_wheel
 	if not full_mesh:return
 	if q==0 and not mobile_mesh:mobile_mesh=import_body(preload("res://assets/suri_mobile.glb"))
 	body_mesh.mesh=mobile_mesh if q==0 else full_mesh
@@ -299,6 +307,7 @@ func finish_car(detail:bool)->void:
 		add_child(light)
 	# Wheels (one shared mesh, symmetric, with rim, spokes, disc, caliper, blur disc).
 	var wheel_mesh:=build_wheels(detail)
+	if detail:main_wheel=wheel_mesh
 	for z in [-axle,axle]:
 		for x in [-track,track]:
 			var disc:=MeshInstance3D.new()
@@ -307,8 +316,8 @@ func finish_car(detail:bool)->void:
 			disc.position=Vector3(x,wheel_y,z)
 			wheels.append(disc)
 
-func build_wheels(detail:bool)->Mesh:
-	var segs:=36 if detail else 10
+func build_wheels(detail:bool,compact:bool=false)->Mesh:
+	var segs:=(16 if compact else 36) if detail else 10
 	var bands:Array=[[-.135,.335,"rubber"],[.135,.335,"rubber"],[-.112,.362,"rubber"],[-.08,.368,"rubber"],[.08,.368,"rubber"],[.112,.362,"rubber"]]
 	# Tread and shoulders.
 	for i in 5:
@@ -345,7 +354,7 @@ func build_wheels(detail:bool)->Mesh:
 		g.rod("chrome",Vector3(sx*.15,0,0),Vector3(sx*.17,0,0),.07,.05,Color.WHITE,12)
 		g.rod("red",Vector3(sx*.17,0,0),Vector3(sx*.176,0,0),.036,.03,Color.WHITE,10)
 	# Spoke motion-blur discs.
-	if detail:
+	if detail and not compact:
 		for sx in [-1.0,1.0]:
 			var x:float=sx*.164
 			g.quad_uv("blur",Vector3(x,-.28,-.28),Vector3(x,-.28,.28),Vector3(x,.28,.28),Vector3(x,.28,-.28),Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1),Color.WHITE)

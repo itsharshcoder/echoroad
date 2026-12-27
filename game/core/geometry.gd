@@ -6,6 +6,7 @@ const PBR_SHADER:="res://world/pbr.gdshader"
 var batches: Dictionary = {}
 var mats: Dictionary = {}
 var simplified:=false
+var pack_solids:=false
 var tint_key:=""
 var weather_mats: Array[ShaderMaterial] = []
 var glow_mats: Array[ShaderMaterial] = []
@@ -89,7 +90,8 @@ func pbr_uv(key:String, tex:String, tint:Color=Color.WHITE, opts:Dictionary={})-
 	return pbr(key,tex,tint,merged)
 
 func batch(k: String) -> SurfaceTool:
-	if simplified:
+	tint_key=""
+	if simplified or (pack_solids and mats.get(k) is StandardMaterial3D and not mats[k].emission_enabled and not mats[k].albedo_texture and mats[k].metallic<.45):
 		tint_key=k
 		k="batch"
 	if not mats.has(k):
@@ -105,7 +107,7 @@ func batch(k: String) -> SurfaceTool:
 func point(st: SurfaceTool,v: Vector3,n: Vector3,uv: Vector2,tint: Color) -> void:
 	st.set_normal(n)
 	st.set_uv(uv)
-	st.set_color(tint*mats[tint_key].albedo_color if simplified else tint)
+	st.set_color(tint*mats[tint_key].albedo_color if tint_key!="" else tint)
 	st.add_vertex(v)
 
 func quad(k:String,a:Vector3,b:Vector3,c:Vector3,d:Vector3,tint:Color=Color.WHITE,u:float=1,v:float=1) -> void:
