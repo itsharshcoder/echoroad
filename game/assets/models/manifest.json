@@ -1,0 +1,80 @@
+{
+ "street_lamp_02": {
+  "file": "street_lamp_02_2k.gltf",
+  "authors": "Josh Dean",
+  "name": "Street Lamp 02",
+  "tris": 20338
+ },
+ "painted_wooden_bench": {
+  "file": "painted_wooden_bench_2k.gltf",
+  "authors": "Kirill Sannikov",
+  "name": "Painted Wooden Bench",
+  "tris": 630
+ },
+ "brass_diya_lantern": {
+  "file": "brass_diya_lantern_2k.gltf",
+  "authors": "Bhargav Kubal",
+  "name": "Brass Diya Lantern",
+  "tris": 12742
+ },
+ "brass_pot_02": {
+  "file": "brass_pot_02_2k.gltf",
+  "authors": "Rico Cilliers",
+  "name": "Brass Pot 02",
+  "tris": 3344
+ },
+ "ceramic_pot": {
+  "file": "ceramic_pot_2k.gltf",
+  "authors": "Aron \u0141yczek",
+  "name": "Ceramic Pot",
+  "tris": 3592
+ },
+ "planter_pot_clay": {
+  "file": "planter_pot_clay_2k.gltf",
+  "authors": "Amal Kumar",
+  "name": "Planter Pot Clay",
+  "tris": 3080
+ },
+ "wooden_crate_02": {
+  "file": "wooden_crate_02_2k.gltf",
+  "authors": "James Ray Cock, Jurita Burger",
+  "name": "Wooden Crate 02",
+  "tris": 5176
+ },
+ "wooden_bucket_01": {
+  "file": "wooden_bucket_01_2k.gltf",
+  "authors": "James Ray Cock",
+  "name": "Wooden Bucket 01",
+  "tris": 5116
+ },
+ "wicker_basket_02": {
+  "file": "wicker_basket_02_2k.gltf",
+  "authors": "Kuutti Siitonen",
+  "name": "Wicker Basket 02",
+  "tris": 17850
+ },
+ "wooden_picnic_table": {
+  "file": "wooden_picnic_table_2k.gltf",
+  "authors": "Ulan Cabanilla",
+  "name": "Wooden Picnic Table",
+  "tris": 10210
+ },
+ "rock_09": {
+  "file": "rock_09_2k.gltf",
+  "authors": "Jenelle van Heerden",
+  "name": "Rock 09",
+  "tris": 23280
+ },
+ "ocean_buoy": {
+  "file": "ocean_buoy_2k.gltf",
+  "authors": "Mateusz Sadek",
+  "name": "Ocean Buoy",
+  "tris": 12240
+ },
+ "potted_plant_04": {
+  "file": "potted_plant_04_2k.gltf",
+  "authors": "James Ray Cock",
+  "name": "Potted Plant 04",
+  "tris": 6097
+ }
+}

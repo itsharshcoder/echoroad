@@ -229,6 +229,9 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var boundary:=7.05
 	var low:=minf(-boundary,path-3.67)
 	var high:=maxf(boundary,path+3.67)
+	# In the countryside valley the right side is open: the car may roll off the
+	# tarmac onto the grassy slope and back up again.
+	if road.has_method("valley") and road.valley(along)>.5:high=maxf(high,34.0)
 	if offset<low or offset>high:
 		var normal:Vector3=right*(1.0 if offset<low else -1.0)
 		crash(normal,absf(velocity.dot(normal)))
@@ -246,7 +249,9 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	# Vertical: ramp launch, ballistic travel and landing.
 	var base:Vector3=road.pos(along,offset)
 	var ramp_h:float=road.rest_height(along,offset)
-	var floor_y:=base.y+ramp_h
+	var ground:=ramp_h
+	if absf(offset)>7.7:ground=maxf(ramp_h,road.terrain_rel(along,offset))
+	var floor_y:=base.y+ground
 	if airborne:lift+=car.position.y-.024-lift-floor_y
 	if not airborne and ramp_h>1.1 and v>12 and ramp_h>=road.rest_height(along+1,offset) and not jump_spot:
 		airborne=true; bounce=clampf(v*.193,3,9);jump_spot=true;jumps+=1

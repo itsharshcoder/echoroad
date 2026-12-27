@@ -30,9 +30,36 @@ Earlier sets in `game/assets/` remain in use for the sky:
 
 The files `asphalt_02_*`, `grass_path_2_*` and `rocky_terrain_02_*` in `game/assets/` are superseded by the sets above (CC0, Poly Haven, artists Rob Tuytel and Amal Kumar).
 
+## 3D models, skies and riverside assets (27 December 2026)
+
+All models are in `game/assets/models/<name>/` as glTF with 2k JPG texture sets (colour, normal, roughness/AO/metal). Source and authors are in `game/assets/models/manifest.json`. Licence: [Poly Haven CC0](https://polyhaven.com/license).
+
+| Model | In game | Artist | Source |
+| --- | --- | --- | --- |
+| street_lamp_02 | promenade and pier lamps | Josh Dean | https://polyhaven.com/a/street_lamp_02 |
+| painted_wooden_bench | promenade benches | Kirill Sannikov | https://polyhaven.com/a/painted_wooden_bench |
+| brass_diya_lantern | bazaar stall lanterns | Bhargav Kubal | https://polyhaven.com/a/brass_diya_lantern |
+| brass_pot_02 | stall brass pots | Rico Cilliers | https://polyhaven.com/a/brass_pot_02 |
+| ceramic_pot | stall earthen pots | Aron Łyczek | https://polyhaven.com/a/ceramic_pot |
+| planter_pot_clay | stall planters | Amal Kumar | https://polyhaven.com/a/planter_pot_clay |
+| wooden_crate_02 | stall crates | James Ray Cock, Jurita Burger | https://polyhaven.com/a/wooden_crate_02 |
+| wooden_bucket_01 | pier and beach buckets | James Ray Cock | https://polyhaven.com/a/wooden_bucket_01 |
+| wicker_basket_02 | stall baskets | Kuutti Siitonen | https://polyhaven.com/a/wicker_basket_02 |
+| wooden_picnic_table | beach and valley overlook tables | Ulan Cabanilla | https://polyhaven.com/a/wooden_picnic_table |
+| rock_09 | river boulders | Jenelle van Heerden | https://polyhaven.com/a/rock_09 |
+| ocean_buoy | sea buoys off the pier | Mateusz Sadek | https://polyhaven.com/a/ocean_buoy |
+| potted_plant_04 | potted plants at lamp bases | James Ray Cock | https://polyhaven.com/a/potted_plant_04 |
+
+Sky panoramas (2k HDR, same licence):
+
+| File | Use | Artist | Source |
+| --- | --- | --- | --- |
+| game/assets/sky/belfast_sunset_puresky_2k.hdr | golden hour sky | Greg Zaal | https://polyhaven.com/a/belfast_sunset_puresky |
+| game/assets/sky/qwantani_night_puresky_2k.hdr | night sky | Greg Zaal | https://polyhaven.com/a/qwantani_night_puresky |
+
 ## Audio
 
-- `game/audio/voice/*.ogg` — 24 English radio host and dispatcher lines for the preview. Generated on the owner's PC with Windows SAPI desktop voices (Microsoft David, Microsoft Zira) from the script text in `game/audio/voice.gd`. Replace with recorded or licensed voice actors before store release.
+- `game/audio/voice/*.ogg` — 24 English radio host and dispatcher lines generated on the owner's PC with the [Piper](https://github.com/rhasspy/piper) neural TTS engine (MIT licence). Radio host: `en_US-lessac-high`; dispatcher: `en_US-ryan-high`, both from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices). Check each voice's MODEL_CARD for its training-set licence; replace with recorded or licensed voice actors before store release.
 - `game/audio/sfx/*.ogg` — horn, crash, splash, chime, click, nitro whoosh, screech, wave, rain, wind and bird loops synthesized for Echo Roads (original, CC0).
 - Engine and tyre audio are generated at runtime in `game/audio/motor.gd` (original).
 

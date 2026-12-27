@@ -11,6 +11,9 @@ const VoiceLines=preload("res://audio/voice.gd")
 const SfxBank=preload("res://audio/sfx.gd")
 const AmbienceBed=preload("res://audio/ambience.gd")
 const HDR:="res://assets/kloofendal_48d_partly_cloudy_puresky_2k.hdr"
+const HDR_SUNSET:="res://assets/sky/belfast_sunset_puresky_2k.hdr"
+const HDR_NIGHT:="res://assets/sky/qwantani_night_puresky_2k.hdr"
+const Birds=preload("res://world/birds.gd")
 
 var road:=Road.new()
 var driver:Car
@@ -89,6 +92,11 @@ var smoke_r:CPUParticles3D
 var smoke_mat_l:ShaderMaterial
 var smoke_mat_r:ShaderMaterial
 var sea_pulse:float=0.0
+# Sky and wildlife
+var pano_ref:PanoramaSkyMaterial
+var sky_ref:Sky
+var sky_key:=""
+var birds:Node3D
 
 func _ready()->void:
 	TranslationServer.set_locale("en")
@@ -107,6 +115,8 @@ func _ready()->void:
 	load_car()
 	add_child(fleet)
 	fleet.build(self)
+	birds=Birds.new()
+	add_child(birds)
 	setup_post()
 	setup_reflection()
 	setup_smoke()
@@ -315,7 +325,7 @@ func weather()->void:
 	moon.light_energy=.9*night
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=night>.02
-	env.background_energy_multiplier=1.15-0.72*rain-1.0*night
+	env.background_energy_multiplier=1.15-0.72*rain-0.95*night
 	env.ambient_light_energy=.56+.3*night-.15*rain
 	env.tonemap_exposure=1.02-.14*golden-.08*rain+.1*night
 	env.fog_density=.00055+rain*.0031+night*.0011
@@ -324,6 +334,13 @@ func weather()->void:
 	env.adjustment_saturation=1.04+golden*.02-rain*.06
 	env.adjustment_contrast=1.04+golden*.02
 	road.set_weather(rain,night,golden)
+	# Sky panorama follows the time of day: blue day sky, warm sunset, starry night.
+	var want:String=HDR
+	if night>.55:want=HDR_NIGHT
+	elif golden>.55:want=HDR_SUNSET
+	if pano_ref!=null and sky_key!=want:
+		sky_key=want
+		pano_ref.panorama=load(want)
 	var sun_dir:=sun.global_transform.basis.z.normalized()
 	road.water.set_shader_parameter("sun_dir",sun_dir)
 	if is_instance_valid(driver):
@@ -721,7 +738,11 @@ func _process(dt:float)->void:
 		if profile.data.audio:
 			motor_audio.volume_db=-6.0
 			motor_audio.update(motor.engine_rpm,motor.spec.pitch,motor.throttle,motor.drift,rain,motor.sand,fleet.pass_by,motor.nitro_flame,motor.squeal,clampf(absf(motor.speed)/55.0,0.0,1.0))
-			ambience.update(rain,absf(motor.speed),motor.squeal,night,(1.0 if road.frac(motor.along)<.35 or road.frac(motor.along)>.70 else 0.0),1.0 if not road.is_town(motor.along) else .55,true)
+			var river_amt:float=0.0
+			var valley_amt:float=road.valley(motor.along)
+			if valley_amt>.05:
+				river_amt=valley_amt*clampf(1.0-(absf(motor.offset+25.0)-6.0)/48.0,0.0,1.0)
+			ambience.update(rain,absf(motor.speed),motor.squeal,night,(1.0 if road.frac(motor.along)<.35 or road.frac(motor.along)>.70 else 0.0),1.0 if not road.is_town(motor.along) else .55,true,river_amt)
 		else:
 			motor_audio.volume_db=-80
 			ambience.update(rain,0,0,night,0,0,false)
@@ -732,9 +753,11 @@ func _process(dt:float)->void:
 		camera.look_at(driver.position+Vector3.UP*.61)
 		camera.fov=52
 		motor_audio.volume_db=-80
-		ambience.update(rain,0,0,night,0,0.8,profile.data.audio)
+		ambience.update(rain,0,0,night,0,0.8,profile.data.audio,road.valley(motor.along)*.6)
 	if road.ferris:road.ferris.rotation.x+=dt*.16
 	for t in road.turbines:t.rotation.z+=dt*.9
+	if sky_ref:sky_ref.sky_rotation.y+=dt*.0032
+	if birds:birds.update(dt)
 	road.follow_sea(camera.position)
 	sea_pulse+=dt
 	update_post()
@@ -764,6 +787,9 @@ func lighting()->void:
 	pano.panorama=load(HDR)
 	sky.sky_material=pano
 	sky.radiance_size=Sky.RADIANCE_SIZE_128
+	pano_ref=pano
+	sky_ref=sky
+	sky_key=HDR
 	env.sky=sky
 	env.background_mode=Environment.BG_SKY
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
@@ -847,6 +873,18 @@ func shots()->void:
 	fleet.reset(motor.along)
 	for i in 70:step_game(1.0/60)
 	await take("beach")
+	# Countryside valley: river and cliffs on the left, valley and far ranges on the right.
+	world_time=150
+	start(-1)
+	motor.place(road.length*.15)
+	fleet.reset(motor.along)
+	for i in 80:step_game(1.0/60)
+	await take("valley")
+	world_time=188
+	motor.place(road.length*.235)
+	fleet.reset(motor.along)
+	for i in 60:step_game(1.0/60)
+	await take("river")
 	world_time=610
 	start(-1)
 	motor.place(road.length*.52)
@@ -905,6 +943,8 @@ func shots()->void:
 
 func take(id:String)->void:
 	if mode=="drive":follow(1,true)
+	if birds:birds.update(.04)
+	if sky_ref:sky_ref.sky_rotation.y+=.02
 	weather()
 	update_post()
 	update_reflection()

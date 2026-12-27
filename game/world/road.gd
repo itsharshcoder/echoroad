@@ -29,6 +29,9 @@ var ferris:Node3D
 var turbines:Array[Node3D]=[]
 var sea_y:float=-1.6
 var lamps:Array=[] 
+var river:MeshInstance3D
+var river_mat:ShaderMaterial
+var props:Dictionary={}
 
 func at(d:float)->Vector3:
 	return curve.sample_baked(fposmod(d,length),true)
@@ -67,11 +70,59 @@ func rest_height(d:float,x:float)->float:
 		return clampf((d/length-.029)*length/18,0,1)*(2.4 if ramp else 1.3)
 	return 0
 
+# ---------------------------------------------------------------- countryside valley
+# A ~600 m mountain-valley stretch on the northbound coast leg (frac .044 to the
+# bazaar edge .327): flowing river and towering cliffs on the left, a grassy
+# slope descending into a wide basin with far ranges on the right. It blends
+# into the coastal terrain at both ends.
+func valley(d:float)->float:
+	var f:=frac(d)
+	return smoothstep(.044,.070,f)*(1.0-smoothstep(.292,.3265,f))
+
+func river_y(d:float)->float:
+	return at(d).y-3.1
+
+func terrain_rel(d:float,x:float)->float:
+	return land(d,x).y-at(d).y
+
+func valley_land(d:float,x:float)->float:
+	var y0:=at(d).y
+	var n:=terrain.get_noise_2d(d*.045+31.0,x*.06-17.0)
+	var n2:=terrain.get_noise_2d(d*.13-7.0,x*.21+5.0)
+	if x>0.0:
+		var a:=x-8.3
+		var floor_h:=1.5+maxf(0.0,y0-8.0)*.24
+		var drop:=smoothstep(1.8,38.0+n*6.0,a)
+		var shoulder:=y0-.23-maxf(0.0,a-.4)*.12
+		var h:=lerpf(shoulder,floor_h+n*1.7+n2*.5,drop)
+		h+=smoothstep(60.0,230.0,a)*(n*5.0+2.0)
+		h+=maxf(0.0,a-230.0)*.045
+		return h
+	var a2:=-x-8.3
+	var vy:=y0-3.1
+	if a2<2.4:
+		return y0-.23-a2*.22
+	if a2<5.7:
+		return lerpf(y0-.23-2.4*.22,vy-.12,smoothstep(2.4,5.7,a2))
+	if a2<27.7:
+		var t:=(a2-5.7)/22.0
+		return vy-.12-2.1*sin(t*PI)*(.82+.18*cos(d*.05))
+	if a2<30.7:
+		return lerpf(vy-.12,y0+.25,smoothstep(27.7,30.7,a2))
+	# Towering rugged cliff wall with eroded flutes, ledges and a rocky shore step.
+	var t2:=clampf((a2-30.7)/92.3,0.0,1.0)
+	var flute:=sin(d*.21+n*3.2)*.5+.5*terrain.get_noise_2d(d*.085,x*.03+9.0)
+	var ledge:=terrain.get_noise_2d(d*.032+3.0,x*.11)
+	var h2:=pow(t2,1.28)*(104.0+34.0*n)+t2*(flute-.5)*26.0+ledge*t2*14.0
+	h2+=smoothstep(0.0,.12,t2)*2.2*(1.0-smoothstep(.1,.25,t2))
+	return y0+.25+maxf(0.0,h2)
+
 # Surface grip multiplier for the tyre model.
 func surface_grip(d:float,x:float)->float:
 	if absf(x)>7.7:
 		var path:=bypass(d)
 		if absf(x-path)<3.9:return 1.0
+		if valley(d)>.5:return 0.7
 		if is_town(d) and absf(x)<11.4 and not flooding:return 0.94
 		if x<0 and (frac(d)<.327 or frac(d)>.706) and x>-26.0:return 0.6
 		return 0.66
@@ -81,6 +132,7 @@ func surface_name(d:float,x:float)->String:
 	if absf(x)>7.7:
 		var path:=bypass(d)
 		if absf(x-path)<3.9:return "asphalt"
+		if valley(d)>.5:return "grass"
 		if is_town(d) and absf(x)<11.4 and not flooding:return "cobble"
 		if x<0 and (frac(d)<.327 or frac(d)>.706) and x>-26.0:return "sand"
 		return "grass"
@@ -102,6 +154,10 @@ func land(d:float,x:float)->Vector3:
 	var f:=smoothstep(1.0,9.0,absf(x-bypass(d))-4.0)
 	if is_town(d) and absf(x)<30.0:f*=.06
 	p.y+=-.23+h*f
+	var v:=valley(d)
+	if v>0.0 and absf(x)>8.3:
+		var e:=smoothstep(8.3,8.9,absf(x))
+		p.y=lerpf(p.y,valley_land(d,x),e*v)
 	return p
 
 func build()->void:
@@ -127,6 +183,7 @@ func build()->void:
 		var town:=is_town(d) and is_town(e)
 		var wear:=Color(.88,.88,.9).lerp(Color(1,1,1),rng.randf())
 		strip("asphalt",d,e,-7.8,7.8,0,0,step/9,step/9,wear)
+		if valley(d)>.5:valley_asphalt(d,e,step,i)
 		if town and absf(bypass(d))<.6 and absf(bypass(e))<.6:
 			# Cobbled drain channel along both kerbs adds relief and POM detail.
 			for s in [-1.0,1.0]:
@@ -154,7 +211,7 @@ func build()->void:
 				strip("cobble",d,e,8.2*s,11.6*s,.1,.1,step/1.6,2.1,Color(.95,.9,.86))
 				if i%2==0:
 					strip("kerb",d,e,11.58*s,11.72*s,.1,.04)
-			elif not town and not on_bypass:
+			elif not town and not on_bypass and valley(d)<.5:
 				strip("kerb",d,e,7.8*s,8.55*s,-.015,-.16)
 				# Coastal guardrail with posts and reflectors.
 				if i%2==0:
@@ -166,17 +223,18 @@ func build()->void:
 				strip("white",d,e,7.56*s,7.71*s,.8,.8)
 			if not town and frac(d)>.32 and frac(d)<.72 and i%3==0 and not on_bypass:
 				g.box("line",pos(d,7.42*s,.02),Vector3(.1,.012,1.5),Color.WHITE,orient(d))
-			if not town and frac(d)>.02 and frac(d)<.3 and i%4==0 and s>0 and not on_bypass:
-				# Beach side bollards and lamp posts.
-				pass
+		if valley(d)>.5 and not on_bypass:
+			valley_shoulders(d,e,i)
 	g.finish(self,"Lane paint and rails")
 	# Terrain ribbons hug the road and descend into the ocean on the seaward edge.
 	var bands:=11
 	for i in n:
 		var d:=step*i
 		var e:=d+step
+		var skip_left:bool=valley(d)>0.0 or valley(e)>0.0
 		for sign_x in [-1.0,1.0]:
 			var s:float=sign_x
+			if s<0 and skip_left:continue
 			for j in bands:
 				var a:=8.3+float(j*j)*1.02
 				var b:=8.3+float((j+1)*(j+1))*1.02
@@ -187,10 +245,13 @@ func build()->void:
 				if s<0:g.quad("rock",q,p,t,r,Color.WHITE,(b-a)/7,step/7)
 				else:g.quad("rock",p,q,r,t,Color.WHITE,(b-a)/7,step/7)
 	g.terrain(self,"Cliff cut")
+	valley_banks(step)
+	valley_slope_collision()
 	build_gantries()
 	var scenery:=Forest.new()
 	scenery.populate(self,g)
 	make_water()
+	build_river()
 	build_barriers()
 	update_ramp()
 
@@ -208,6 +269,7 @@ func materials()->void:
 	g.pbr("metal","metal_plate",Color(.78,.8,.84),{"tile":.7,"weathering":.25,"dirt_base":1.0,"metalness":.6})
 	g.pbr("sand","coast_sand_01",Color(1.0,.96,.86),{"tile":.3,"weathering":0.02,"dirt_base":0.0,"roughness_mul":1.0})
 	g.pbr("bark","bark_brown_02",Color(.88,.8,.7),{"tile":.75,"normal_strength":.95,"weathering":.18,"dirt_base":1.0})
+	g.pbr("gravel","coast_land_rocks_01",Color(.86,.82,.74),{"tile":.27,"normal_strength":1.0,"weathering":.05,"dirt_base":0.0})
 	g.pbr("window","clay_plaster",Color(.12,.18,.24),{"tile":.3,"roughness_mul":.22,"weathering":0.0,"dirt_base":0.0,"emission_color":Color(1.0,.72,.38),"emission_energy":0.0,"night_glow":true})
 	g.pbr("window_cool","clay_plaster",Color(.14,.2,.26),{"tile":.3,"roughness_mul":.25,"weathering":0.0,"dirt_base":0.0,"emission_color":Color(.62,.86,1.0),"emission_energy":0.0,"night_glow":true})
 	g.pbr("sign","clay_plaster",Color(.9,.9,.9),{"tile":.4,"normal_strength":.2,"weathering":.1,"dirt_base":0.0,"emission_color":Color(1.0,.55,.2),"emission_energy":.0,"night_glow":true})
@@ -233,10 +295,137 @@ func foliage_mat(key:String,tint:Color,shape:float,opts:Dictionary={})->ShaderMa
 	g.mats[key]=m
 	return m
 
+# Weathered valley asphalt: repair patches, fine cracks and a gravelly sheen.
+func valley_asphalt(d:float,e:float,step:float,i:int)->void:
+	if i%2==0:
+		strip("asphalt",d,e,-7.8,7.8,.004,.004,step/9,step/9,Color(.72+.1*rng.randf(),.72,.74))
+	if i%3==0:
+		var a0:float=rng.randf_range(-7.2,1.5)
+		var b0:float=a0+rng.randf_range(.8,3.4)
+		var z0:float=rng.randf_range(0,step)
+		g.quad("tar",pos(d,a0,.007)+tangent(d)*z0,pos(d,b0,.007)+tangent(d)*z0,pos(d,b0+.5,.007)+tangent(d)*(z0+.06),pos(d,a0+.5,.007)+tangent(d)*(z0+.06),Color(1.45,1.4,1.35))
+	# Winding cracks.
+	if i%2==1:
+		var lat:float=rng.randf_range(-6.8,6.8)
+		var u:=rng.randf()*step
+		for k in 4:
+			var du:=rng.randf_range(.5,1.4)
+			var dl:float=rng.randf_range(-.55,.55)
+			var w0:=.03+.025*rng.randf()
+			var t0:=tangent(d)
+			var p0:=pos(d,lat,.008)+t0*u
+			var p1:=pos(d,lat+w0,.008)+t0*u
+			var p2:=pos(d,lat+dl+w0,.008)+t0*(u+du)
+			var p3:=pos(d,lat+dl,.008)+t0*(u+du)
+			g.quad("tar",p0,p1,p2,p3,Color(1.5,1.45,1.4))
+			lat+=dl;u+=du
+
+# Gravel shoulders, mossy rocks and a low dry-stone edge on the river side.
+func valley_shoulders(d:float,e:float,i:int)->void:
+	strip("gravel",d,e,-8.45,-7.72,-.06,-.012,1.0,1.0,Color(.92,.88,.8))
+	strip("gravel",d,e,7.72,8.45,-.012,-.06,1.0,1.0,Color(.92,.88,.8))
+	# Uneven worn edge: random dark nibbles at the tarmac lip.
+	if i%2==0:
+		for s in [-1.0,1.0]:
+			var w:float=rng.randf_range(.12,.3)
+			strip("tar",d,e,s*7.78,s*(7.78-w),-.004,-.004,1,1,Color(.9,.9,.9))
+	if i%3==0:
+		var x:float=-8.55-rng.randf_range(0,.5)
+		var r:float=rng.randf_range(.22,.5)
+		var p:Vector3=pos(d,x,r*.45)
+		g.ball("boulder",p,r,Color(.82,.8,.7).lerp(Color(.6,.68,.5),rng.randf()),7,4,Vector3(1.25,.8,1.0))
+
+# Detailed left bank: verge, riverbank, pebble bed, far bank and cliff wall.
+func valley_banks(step:float)->void:
+	var xs:Array[float]=[-8.3,-9.2,-10.0,-10.8,-11.6,-12.4,-13.2,-14.0,-15.5,-17.0,-18.5,-20.0,-21.5,-23.0,-24.5,-26.0,-27.5,-29.0,-30.5,-32.0,-33.5,-35.0,-36.0,-37.0,-38.0,-39.0,-40.5,-42.0,-44.0,-46.5,-49.5,-53.0,-57.0,-62.0,-68.0,-75.0,-83.0,-92.0,-103.0,-115.0,-131.7]
+	var n:=ceili(length/step)
+	for i in n:
+		var d:=step*i
+		var e:=d+step
+		if valley(d)<=0.0 and valley(e)<=0.0:continue
+		for k in xs.size()-1:
+			var x0:float=xs[k]
+			var x1:float=xs[k+1]
+			var a:=land(d,x1)
+			var b:=land(d,x0)
+			var c:=land(e,x0)
+			var f:=land(e,x1)
+			var tint:=Color(.92,.95,.86) if x0>-40.0 else Color(.96,.95,.92)
+			g.quad("rock",a,b,c,f,tint,(x0-x1)/7.0,step/7.0)
+	g.terrain(self,"Valley banks")
+
+# Collidable right-side slope so the car can leave the tarmac and roll into the valley.
+func valley_slope_collision()->void:
+	var xs:Array[float]=[7.9,9.0,10.4,12.2,14.5,17.2,20.4,24.0,28.0,32.0,36.0]
+	var step:=2.1
+	var n:=ceili(length/step)
+	for i in n:
+		var d:=step*i
+		var e:=d+step
+		if valley(d)<.02 and valley(e)<.02:continue
+		if frac(d)>.33 and frac(e)>.33:continue
+		for k in xs.size()-1:
+			var p:=land(d,xs[k]);p.y+=.02
+			var q:=land(d,xs[k+1]);q.y+=.02
+			var r:=land(e,xs[k+1]);r.y+=.02
+			var t:=land(e,xs[k]);t.y+=.02
+			g.quad("rock",p,q,r,t,Color.WHITE)
+	var col:=g.finish(self,"Valley slope",true)
+	col.material_override=g.mats["__terrain"]
+	col.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# Flowing river ribbon that follows the road curve below the left bank.
+func build_river()->void:
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var d0:=length*.032
+	var d1:=length*.345
+	var steps:=ceili((d1-d0)/3.0)
+	for i in steps:
+		var a:=d0+(d1-d0)*float(i)/steps
+		var b:=d0+(d1-d0)*float(i+1)/steps
+		var la:=pos(a,-13.8);la.y=river_y(a)
+		var ra:=pos(a,-36.2);ra.y=river_y(a)
+		var lb:=pos(b,-13.8);lb.y=river_y(b)
+		var rb:=pos(b,-36.2);rb.y=river_y(b)
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(0,0));st.add_vertex(la)
+		st.set_uv(Vector2(1,0));st.add_vertex(lb)
+		st.set_uv(Vector2(1,1));st.add_vertex(rb)
+		st.set_uv(Vector2(0,0));st.add_vertex(la)
+		st.set_uv(Vector2(1,1));st.add_vertex(rb)
+		st.set_uv(Vector2(0,1));st.add_vertex(ra)
+	var mesh:=ArrayMesh.new()
+	st.commit(mesh)
+	river=MeshInstance3D.new()
+	river.name="River"
+	river.mesh=mesh
+	var mid:=length*.19
+	var flow_dir:=road_tangent_2d(mid)
+	if river_mat==null and water!=null:
+		river_mat=water.duplicate() as ShaderMaterial
+		river_mat.set_shader_parameter("swell",.4)
+		river_mat.set_shader_parameter("flow",1.0)
+		river_mat.set_shader_parameter("flow_dir",flow_dir)
+		var ripples:Array=[]
+		for i in 8:ripples.append(Vector4(0,0,0,0))
+		river_mat.set_shader_parameter("ripples",ripples)
+	if river_mat!=null:
+		river_mat.set_shader_parameter("shallow_color",Color(0.05,0.52,0.42))
+		river_mat.set_shader_parameter("deep_color",Color(0.012,0.24,0.25))
+		river.material_override=river_mat
+	river.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(river)
+
+func road_tangent_2d(d:float)->Vector2:
+	var t:=tangent(d)
+	return Vector2(-t.x,-t.z).normalized()
+
 func build_gantries()->void:
 	for i in 12:
 		var d:float=i*length/12
 		if absf(bypass(d))>1.0:continue
+		if frac(d)>.044 and frac(d)<.33:continue
 		var b:=orient(d)
 		for s in [-1,1]:g.box("metal",pos(d,s*8.6,3.2),Vector3(.24,6.6,.24),Color.WHITE,b)
 		for s in [-1.0,1.0]:g.box("steel",pos(d,0,6.55+s*.32),Vector3(17.6,.1,.14),Color.WHITE,b)
@@ -339,6 +528,8 @@ func apply_quality(q:int)->void:
 	var steps:float=float([4.0,6.0,9.0][clampi(q,0,2)])
 	for m in g.weather_mats:
 		m.set_shader_parameter("pom_steps",steps)
+	for nm in ["basket","planter","potted","bucket","buoy"]:
+		if props.has(nm):(props[nm] as Node3D).visible=q>0
 
 func set_weather(rain:float,night:float,golden:float)->void:
 	for m in g.weather_mats:
@@ -347,6 +538,12 @@ func set_weather(rain:float,night:float,golden:float)->void:
 	water.set_shader_parameter("brightness",1.0-night*.8-rain*.35)
 	water.set_shader_parameter("sun_dir",Vector3(0.85,0.42+golden*.25,0.3).normalized())
 	water.set_shader_parameter("sun_color",Color("ffe9c4").lerp(Color("ff9a4d"),golden).lerp(Color("9db8ff"),night))
+	if river_mat:
+		river_mat.set_shader_parameter("wetness",rain)
+		river_mat.set_shader_parameter("rain",rain)
+		river_mat.set_shader_parameter("brightness",1.0-night*.78-rain*.32)
+		river_mat.set_shader_parameter("sun_dir",(water.get_shader_parameter("sun_dir") as Vector3))
+		river_mat.set_shader_parameter("sun_color",water.get_shader_parameter("sun_color"))
 	for m in g.glow_mats:
 		var base:=float(m.get_meta("day_energy",0.0))
 		m.set_shader_parameter("emission_energy",base*(1.0-night*0.75)+night*(2.4 if m.get_meta("night_glow",false) else 0.4))

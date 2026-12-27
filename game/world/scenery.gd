@@ -6,6 +6,11 @@ extends RefCounted
 var road:Node3D
 var g:RefCounted
 var random:=RandomNumberGenerator.new()
+var model_props:Dictionary={}
+var stall_count:=0
+# Real scanned CC0 models (Poly Haven) instanced with one MultiMesh per part.
+const MODEL_FILES:={"lamp":"street_lamp_02_2k.gltf","bench":"painted_wooden_bench_2k.gltf","diya":"brass_diya_lantern_2k.gltf","pot":"brass_pot_02_2k.gltf","ceramic":"ceramic_pot_2k.gltf","planter":"planter_pot_clay_2k.gltf","crate":"wooden_crate_02_2k.gltf","bucket":"wooden_bucket_01_2k.gltf","basket":"wicker_basket_02_2k.gltf","table":"wooden_picnic_table_2k.gltf","rock":"rock_09_2k.gltf","buoy":"ocean_buoy_2k.gltf","potted":"potted_plant_04_2k.gltf"}
+const MODEL_REACH:={"lamp":130.0,"bench":80.0,"diya":58.0,"pot":46.0,"ceramic":50.0,"planter":46.0,"crate":58.0,"bucket":48.0,"basket":50.0,"table":100.0,"rock":230.0,"buoy":200.0,"potted":46.0}
 
 const SHOPS:=["CHAI CORNER","SARI BAZAAR","SPICE MARKET","TAILOR","FRUIT STALL","TEA HOUSE","MOBILES","SWEETS","FLOWERS","BOOKS","MASALA","CAFE","BANGLE HOUSE","POTTERS","KIRANA","JUICE BAR"]
 const PAINT:=[Color(1.42,.64,.42),Color(1.45,1.12,.48),Color(.48,1.02,1.05),Color(.62,1.18,.72),Color(1.4,1.3,1.12),Color(1.38,.72,.82),Color(.72,.78,1.32),Color(1.45,.88,.36),Color(.94,.68,1.12),Color(1.3,1.24,1.05)]
@@ -20,8 +25,13 @@ func populate(road_node:Node3D,builder:RefCounted)->void:
 	bazaar()
 	street_furniture()
 	beach_and_rocks()
+	props_bank()
+	valley_basin()
+	valley_props()
 	landmarks()
 	mountains()
+	east_ranges()
+	flush_models()
 
 func materials()->void:
 	road.foliage_mat("palm_leaf",Color(0.34,0.56,0.19),2.0,{"translucency":0.92,"sway":0.5,"wind_time":0.95,"flutter":0.22,"roughness":0.52,"alpha_cut":0.4})
@@ -58,6 +68,10 @@ func foliage_meshes()->void:
 		var town:bool=road.is_town(d)
 		var side:=1.0 if random.randf()<.55 else -1.0
 		var x:float=side*random.randf_range(11.5,42.0) if town else side*random.randf_range(10.5,58.0)
+		var va:float=road.valley(d)
+		if va>.3 and x<0.0:
+			# Valley: keep the river, its banks and the cliffs clear of palms and trees.
+			if x>-40.0 or va>.6:continue
 		var f:float=road.frac(d)
 		if f<.33 or f>.70:
 			# Coast: palms lean over the beach and along the cliff side.
@@ -84,6 +98,7 @@ func foliage_meshes()->void:
 	# Hero palms lining the beach promenade near the start.
 	for i in 12:
 		var d:float=8.0+i*13.0
+		if road.valley(d)>.02:continue
 		for s in [-1.0,1.0]:
 			if absf(road.bypass(d))>1.0:continue
 			var x:float=(9.0 if s>0 else 13.5)*s
@@ -99,11 +114,22 @@ func foliage_meshes()->void:
 		var x:float=side*random.randf_range(8.6,26.0)
 		if road.is_town(d) and absf(x)<12.2:continue
 		if absf(x-road.bypass(d))<4.6:continue
+		if road.valley(d)>.3 and x<0.0:continue
 		var p:Vector3=road.pos(d,x)+Vector3.UP*road.land(d,x).y
 		if p.y<-0.55:continue
 		var sc:=random.randf_range(.45,1.25)
 		var xf:=Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3.ONE*sc),p)
 		if i%6==0 and random.randf()<.55:blooms.append(xf)
+		else:tufts.append(xf)
+	# Wild grass and flowers along the valley riverbanks and the slope beside the road.
+	for i in 520:
+		var d:=road.length*random.randf_range(.062,.318)
+		var x:float=random.randf_range(-13.2,-9.0) if random.randf()<.55 else random.randf_range(8.9,13.0)
+		if absf(x-road.bypass(d))<4.8:continue
+		var p:Vector3=road.land(d,x)
+		var sc:=random.randf_range(.5,1.35)
+		var xf:=Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3.ONE*sc),p)
+		if i%5==0:blooms.append(xf)
 		else:tufts.append(xf)
 	instances(palms,palm_mesh,160.0)
 	instances(trees,tree_mesh,190.0)
@@ -423,6 +449,157 @@ func stall(d:float,side:float)->void:
 		var col:Color=Color(.95,.93,.86) if i%2==0 else cloth
 		g.quad_uv("fabric",bp(d,b,lat-1.0,y+2.62,za),bp(d,b,lat-1.0,y+2.62,zb),bp(d,b,lat+.95,y+2.12,zb),bp(d,b,lat+.95,y+2.12,za),Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1),col)
 	g.ball("bulb",bp(d,b,lat-.1,y+2.3,0),.09,Color.WHITE,6,4)
+	# Scanned market props: crates, earthen pots, baskets and brass diya lanterns.
+	stall_count+=1
+	if stall_count%2==1:model_add("crate",bp(d,b,lat+.98,y+.02,-1.15),random.randf()*TAU,.62)
+	if stall_count%3==1:model_add("ceramic",bp(d,b,lat+.12,y+1.04,1.06),random.randf()*TAU,.6)
+	if stall_count%3==2:model_add("pot",bp(d,b,lat-.12,y+1.04,-1.06),random.randf()*TAU,.36)
+	if stall_count%3==0:
+		model_add("planter",bp(d,b,lat-.92,y+.02,1.42),random.randf()*TAU,.32)
+		model_add("pot",bp(d,b,lat+.3,y+1.06,.0),random.randf()*TAU,.3)
+	if stall_count<=2:
+		model_add("basket",bp(d,b,lat+.62,y+.02,-1.2),random.randf()*TAU,.44)
+	if stall_count<=3:
+		model_add("diya",bp(d,b,lat-1.0,y+2.02,0.0),stall_count*1.3,.36)
+
+# ---------------------------------------------------------------- scanned props
+
+func model_add(name:String,at:Vector3,yaw:float,h:float)->void:
+	if not model_props.has(name):model_props[name]=[]
+	var b:=Basis(Vector3.UP,yaw).scaled(Vector3.ONE*h)
+	(model_props[name] as Array).append(Transform3D(b,at))
+
+func collect_parts(node:Node,xf:Transform3D,out:Array)->void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh!=null:
+		out.append([(node as MeshInstance3D).mesh,xf])
+	for c in node.get_children():
+		var lxf:=xf
+		if c is Node3D:lxf=xf*(c as Node3D).transform
+		collect_parts(c,lxf,out)
+
+func flush_models()->void:
+	for name in model_props:
+		var path:String="res://assets/models/"+String(name)+"/"+String(MODEL_FILES.get(name,""))
+		if not ResourceLoader.exists(path):continue
+		var scene:PackedScene=load(path) as PackedScene
+		if scene==null:continue
+		var list:Array=model_props[name]
+		if list.is_empty():continue
+		var root:=scene.instantiate()
+		var parts:Array=[]
+		collect_parts(root,Transform3D.IDENTITY,parts)
+		if parts.is_empty():
+			root.free();continue
+		var box:=AABB()
+		var first:=true
+		for part in parts:
+			var part_xf:Transform3D=part[1]
+			var a:AABB=part_xf*(part[0] as Mesh).get_aabb()
+			if first:box=a;first=false
+			else:box=box.merge(a)
+		var s:float=1.0/maxf(.001,box.size.y)
+		var center:=box.get_center()
+		var norm:=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*s),Vector3(-center.x*s,-box.position.y*s,-center.z*s))
+		var reach:float=float(MODEL_REACH.get(name,60.0))
+		for part_i in parts.size():
+			var mesh:Mesh=parts[part_i][0]
+			var local:Transform3D=norm*(parts[part_i][1] as Transform3D)
+			var mm:=MultiMesh.new()
+			mm.transform_format=MultiMesh.TRANSFORM_3D
+			mm.mesh=mesh
+			mm.instance_count=list.size()
+			for k in list.size():
+				mm.set_instance_transform(k,(list[k] as Transform3D)*local)
+			var node:=MultiMeshInstance3D.new()
+			node.name="Prop "+name
+			node.multimesh=mm
+			node.visibility_range_end=reach
+			node.visibility_range_end_margin=14.0
+			node.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			road.add_child(node)
+			if part_i==0:road.props[name]=node
+		root.free()
+
+func props_bank()->void:
+	var n:float=road.length
+	# Real scanned street lamps on the promenade near the start and by the pier.
+	for i in 4:
+		var d:=10.0+i*24.0
+		var side:float=-1.0 if i%2==1 else 1.0
+		var p:Vector3=road.land(d,side*9.7)
+		model_add("lamp",p+Vector3.UP*.03,PI if side>0 else 0.0,7.6)
+	model_add("lamp",road.land(n*.874,-9.8)+Vector3.UP*.03,0.0,7.2)
+	model_add("lamp",road.land(n*.905,9.8)+Vector3.UP*.03,PI,7.2)
+	# Potted plants at the lamp bases and pier mouth.
+	for i in 3:
+		model_add("potted",road.land(12.0+i*24.0,-9.6)+Vector3.UP*.05,i*1.1,.5)
+	# Scanned painted benches along the coast promenade.
+	for i in 18:
+		var d:=14.0+i*52.0
+		if absf(road.bypass(d))>1.4:continue
+		if road.valley(d)>.25 or road.is_town(d):continue
+		var p:Vector3=road.pos(d,9.05,.14)
+		model_add("bench",p,road.orient(d).get_euler().y+PI*.5,.98)
+	# Wooden picnic tables: one at the beach, one at the valley overlook.
+	model_add("table",road.pos(n*.012,10.4,.1),.5,.86)
+	model_add("table",road.land(n*.302,11.6)+Vector3.UP*.02,.3,.86)
+	# Wooden buckets by the pier and the fishing boats.
+	model_add("bucket",road.pos(n*.888,8.95,.12),.4,.42)
+	model_add("bucket",road.pos(n*.896,8.9,.12),1.9,.4)
+	model_add("bucket",road.land(n*.048,-12.4)+Vector3.UP*.02,2.6,.42)
+	# Two sea buoys floating off the pier.
+	for i in 2:
+		var p:Vector3=road.pos(n*.892+i*26.0,-15.0-i*9.0)
+		p.y=-1.4
+		model_add("buoy",p,i*1.4,1.7)
+
+func valley_basin()->void:
+	var n:float=road.length
+	var d0:=n*.026
+	var d1:=n*.342
+	var rows:Array[float]=[131.72,146.0,164.0,186.0,214.0,250.0,300.0,365.0,450.0,560.0,700.0,900.0]
+	var cols:=46
+	for i in cols:
+		var a:=lerpf(d0,d1,float(i)/cols)
+		var b:=lerpf(d0,d1,float(i+1)/cols)
+		for k in rows.size()-1:
+			var p0:=road.land(a,rows[k])
+			var q0:=road.land(a,rows[k+1])
+			var r0:=road.land(b,rows[k+1])
+			var t0:=road.land(b,rows[k])
+			g.quad("rock",p0,q0,r0,t0,Color(.97,.98,.94),(rows[k+1]-rows[k])/7.0,(b-a)/7.0)
+	g.terrain(road,"Valley basin")
+
+func valley_props()->void:
+	var n:float=road.length
+	# Scanned river boulders with water foaming around them.
+	for i in 2:
+		var d:=n*(.128+.075*i+random.randf_range(-.012,.012))
+		var x:float=-random.randf_range(19.0,30.0)
+		var hgt:=random.randf_range(1.5,2.2)
+		var p:=road.pos(d,x)
+		p.y=road.river_y(d)-hgt*.42
+		model_add("rock",p,random.randf()*TAU,hgt)
+	# Riverbank and roadside boulders, loose stones and fallen rocks on the tarmac edges.
+	for i in 7:
+		var d:=random.randf_range(n*.07,n*.31)
+		var x:float=-random.randf_range(8.9,10.6)
+		var p:Vector3=road.land(d,x)
+		var r:float=random.randf_range(.45,.95)
+		rock(p-Vector3.UP*r*.2,Vector3(r*1.3,r*.85,r*1.1),Color(.86,.83,.76))
+	for i in 40:
+		var d:=random.randf_range(n*.06,n*.315)
+		var side:=1.0 if random.randf()<.5 else -1.0
+		var x:float=side*random.randf_range(7.9,10.2)
+		var p:Vector3=road.land(d,x)
+		var r:float=random.randf_range(.1,.42)
+		rock(p-Vector3.UP*r*.15,Vector3(r*random.randf_range(1.0,1.7),r*.7,r*random.randf_range(1.0,1.6)),Color(.88,.84,.76))
+	for i in 16:
+		var d:=random.randf_range(n*.06,n*.315)
+		var x:float=-random.randf_range(13.0,38.0)
+		var p:Vector3=road.land(d,x)
+		var r:float=random.randf_range(.35,.9)
+		rock(p-Vector3.UP*r*.15,Vector3(r*1.25,r*.8,r*1.1),Color(.8,.8,.74))
 
 # ---------------------------------------------------------------- street furniture
 
@@ -432,6 +609,8 @@ func street_furniture()->void:
 	for i in count:
 		var d:float=n*(float(i)+.5)/count
 		if absf(road.bypass(d))>1.2:continue
+		# The start promenade uses real scanned lamp posts; the valley stays uncluttered.
+		if d<110.0 or road.valley(d)>.05:continue
 		var side:float=1.0 if i%2==0 else -1.0
 		lamp(d,side)
 	# Bunting across the bazaar street.
@@ -439,12 +618,7 @@ func street_furniture()->void:
 		var d:float=n*(.335+i*.0232)
 		if absf(road.bypass(d))>1.2:continue
 		bunting(d)
-	# Benches and bins along the promenade.
-	for i in 18:
-		var d:float=14.0+i*52.0
-		if absf(road.bypass(d))>1.4:continue
-		bench(d,1.0)
-	# Bins.
+		# Bins.
 	for i in 22:
 		var d:float=9.0+i*44.0
 		if absf(road.bypass(d))>1.4:continue
@@ -507,7 +681,7 @@ func beach_and_rocks()->void:
 	for i in 90:
 		var d:float=random.randf()*n
 		var f:float=road.frac(d)
-		if f>.327 and f<.706:continue
+		if (f>.327 and f<.706) or road.valley(d)>.02:continue
 		var x:float=-random.randf_range(19.0,34.0)
 		var p:Vector3=road.land(d,x)
 		var s:=random.randf_range(.5,1.9)
@@ -516,7 +690,7 @@ func beach_and_rocks()->void:
 	for i in 14:
 		var d:float=16.0+i*46.0
 		var f:float=road.frac(d)
-		if (f>.327 and f<.706) or absf(road.bypass(d))>2.0:continue
+		if (f>.327 and f<.706) or absf(road.bypass(d))>2.0 or road.valley(d)>.02:continue
 		var x:float=-random.randf_range(15.5,22.0)
 		var p:Vector3=road.land(d,x)
 		if p.y<-0.2:continue
@@ -534,7 +708,7 @@ func beach_and_rocks()->void:
 	for i in 6:
 		var d:float=30.0+i*95.0
 		var f:float=road.frac(d)
-		if (f>.327 and f<.706) or absf(road.bypass(d))>2.0:continue
+		if (f>.327 and f<.706) or absf(road.bypass(d))>2.0 or road.valley(d)>.02:continue
 		var p:Vector3=road.land(d,-14.2)
 		if p.y<-.6:continue
 		boat(p,i)
@@ -688,6 +862,34 @@ func turbine(base:Vector3,idx:int)->void:
 	var node:MeshInstance3D=g.finish(rot,"Turbine rotor")
 	node.position=-(hub+Vector3(0,0,-1.3))
 	road.turbines.append(rot)
+
+# Far mountain ranges closing the eastern side of the valley, layered for depth haze.
+func east_ranges()->void:
+	for layer in 3:
+		var foot:=730.0+layer*175.0
+		var spread:=210.0
+		var cols:=96
+		var rows:=14
+		for i in cols:
+			var z0:float=-760.0+i*(1400.0/cols)
+			var z1:float=z0+1400.0/cols
+			for j in rows:
+				var t0:=float(j)/rows
+				var t1:=float(j+1)/rows
+				var a:=east_ridge(z0,t0,foot,spread,layer)
+				var b:=east_ridge(z1,t0,foot,spread,layer)
+				var c:=east_ridge(z1,t1,foot,spread,layer)
+				var d:=east_ridge(z0,t1,foot,spread,layer)
+				var h:float=(a.y+b.y+c.y+d.y)*.25
+				var col:Color=Color(.22,.32,.2).lerp(Color(.44,.42,.4),clampf((h+10.0)/300.0,0.0,1.0)).darkened(.1*float(layer))
+				g.quad("rock",a,b,c,d,col)
+	g.terrain(road,"Valley ranges")
+
+func east_ridge(z:float,t:float,foot:float,spread:float,layer:int)->Vector3:
+	var x:float=foot+t*spread
+	var peaks:float=100.0+62.0*layer+46.0*sin(z*.006+layer*1.9)+30.0*sin(z*.017+layer)+60.0*road.terrain.get_noise_2d(z*.14+layer*33.0,foot*.01)+22.0*sin(z*.041+layer*2.0)
+	var h:float=peaks*pow(t,1.12)-8.0
+	return Vector3(x,h,z)
 
 func mountains()->void:
 	for layer in 2:

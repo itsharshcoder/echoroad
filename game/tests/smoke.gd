@@ -33,6 +33,24 @@ func verify()->void:
 	check(game.smoke_l!=null and game.smoke_r!=null,"smoke emitters")
 	check(ResourceLoader.exists("res://audio/voice/intro_shift.ogg") and ResourceLoader.exists("res://audio/voice/tide_warn.ogg"),"voice lines")
 	check(ResourceLoader.exists("res://audio/sfx/horn.ogg") and ResourceLoader.exists("res://audio/sfx/rain.ogg") and ResourceLoader.exists("res://audio/sfx/waves.ogg"),"sound effects")
+	check(ResourceLoader.exists("res://audio/sfx/river.ogg"),"river ambience loop")
+	# Countryside valley, scanned models, skies and wildlife.
+	check(ResourceLoader.exists("res://assets/models/rock_09/rock_09_2k.gltf") and road.props.has("rock") and road.props.has("lamp") and road.props.has("bench") and road.props.has("crate"),"scanned models instanced")
+	check(road.valley(road.length*.15)>.9 and road.valley(road.length*.02)<.05 and road.valley(road.length*.4)<.05,"valley district bounds")
+	check(road.river!=null and road.river.mesh!=null and road.river_mat!=null and road.river_mat.get_shader_parameter("flow")!=null,"river mesh and flow shader")
+	check(game.birds!=null and game.birds.mm.size()>=3,"bird flocks")
+	check(ResourceLoader.exists("res://assets/sky/belfast_sunset_puresky_2k.hdr") and ResourceLoader.exists("res://assets/sky/qwantani_night_puresky_2k.hdr"),"sky panoramas")
+	check(road.terrain_rel(road.length*.15,14.0)<-1.0,"valley slope descends")
+	game.world_time=160
+	game.weather()
+	check(game.sky_key==game.HDR_SUNSET,"sunset sky swap")
+	game.world_time=610
+	game.weather()
+	check(game.sky_key==game.HDR_NIGHT,"night sky swap")
+	game.world_time=120
+	game.weather()
+	check(game.sky_key==game.HDR,"day sky")
+	game.world_time=0
 	for time in [301,361,545]:
 		game.world_time=time
 		game.weather()
@@ -117,6 +135,14 @@ func verify()->void:
 	m.velocity=-game.driver.basis.z*20
 	for i in 32:m.tick(1./60,Vector3(-1,0,0),true,false)
 	check(m.drift_time>0,"handbrake slide")
+	# The countryside slope is real terrain: the car can leave the tarmac and sit on it.
+	game.start(-1)
+	m.place(road.length*.15,12.0)
+	game.hud.pointers[0]="gas"
+	for i in 40:game.step_game(1.0/60)
+	check(absf(m.offset-12.0)<6.0 and not m.airborne and m.surface=="grass","valley slope drive")
+	game.hud.pointers.clear()
+	game.start(-1)
 	var path:="user://check.json"
 	data.coins=234
 	game.profile.save(path)

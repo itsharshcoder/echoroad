@@ -17,6 +17,8 @@ uniform vec3 sun_dir = vec3(0.35, 0.6, 0.3);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.9, 0.75);
 uniform vec4 ripples[8];
 uniform float clock = 0.0;
+uniform float flow = 0.0;
+uniform vec2 flow_dir = vec2(0.0, -1.0);
 
 varying vec3 wpos;
 varying float wave_h;
@@ -27,6 +29,13 @@ float wave(vec2 p, float t, float dist) {
 	h += sin(p.y * 0.098 + p.x * 0.03 + t * 1.1) * 0.2;
 	h += sin((p.x + p.y) * 0.21 + t * 1.9) * 0.1 * near;
 	h += sin((p.x - p.y * 0.6) * 0.47 + t * 2.6) * 0.05 * (1.0 - smoothstep(14.0, 70.0, dist));
+	h *= 1.0 - flow * 0.8;
+	if (flow > 0.001) {
+		vec2 fp = p - flow_dir * t * 2.4;
+		h += sin(fp.y * 1.7 + fp.x * 0.5 + t * 2.1) * 0.045;
+		h += sin(fp.x * 2.9 - fp.y * 0.7 + t * 3.3) * 0.03;
+		h += sin((fp.x + fp.y) * 5.3 + t * 4.6) * 0.018;
+	}
 	return h;
 }
 
@@ -61,6 +70,11 @@ vec3 water_normal(vec2 p, float t, float dist) {
 	dz += cos(p.x * 1.3 - p.y * 2.7 + t * 4.3) * 0.13 * rip;
 	dx += sin(p.x * 5.1 - p.y * 3.3 + t * 7.0) * 0.05 * rip;
 	dz += cos(p.x * 4.3 + p.y * 5.7 + t * 6.1) * 0.05 * rip;
+	if (flow > 0.001) {
+		vec2 fp = p - flow_dir * t * 2.4;
+		dx += sin(fp.x * 4.1 + fp.y * 1.9 + t * 3.1) * 0.11 * rip * flow;
+		dz += cos(fp.y * 4.7 - fp.x * 1.3 + t * 2.7) * 0.13 * rip * flow;
+	}
 	return normalize(vec3(-dx * 1.6, 1.0, -dz * 1.6));
 }
 
@@ -105,6 +119,11 @@ void fragment() {
 	float crest = smoothstep(0.36, 0.56, wave_h);
 	float foam = clamp(shore * (0.6 + 0.4 * sin(wpos.x * 2.1 + wpos.z * 1.7 + TIME * 2.8)) + crest * 0.55, 0.0, 1.0);
 	foam *= smoothstep(0.2, 0.75, 0.5 + 0.5 * sin(wpos.x * 3.3 - wpos.z * 2.7 + TIME * 1.7));
+	if (flow > 0.001) {
+		vec2 fp = wpos.xz - flow_dir * TIME * 2.4;
+		float streak = sin(fp.x * 2.1 + sin(fp.y * 0.9 + fp.x * 0.4) * 1.8 + TIME * 0.7);
+		foam = clamp(foam + flow * smoothstep(0.5, 0.95, streak) * (0.3 + 0.55 * crest), 0.0, 1.0);
+	}
 
 	vec3 col = mix(behind, body, clamp(t_depth * 1.7 + 0.12, 0.0, 1.0));
 	col = mix(col, foam_color * (0.55 + 0.45 * brightness), foam * 0.85);
