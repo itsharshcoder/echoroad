@@ -44,13 +44,13 @@ void fragment() {
 	ALPHA = mask;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
-	vec3 col = COLOR.rgb * leaf_tint;
+	vec3 col = COLOR.rgb * leaf_tint * vec3(.42,.46,.36);
 	col *= mix(0.82, 1.14, smoothstep(-0.6, 0.8, p.y));
 	ALBEDO = col;
 	ROUGHNESS = roughness;
 	SPECULAR = 0.22;
-	BACKLIGHT = col * translucency;
+	BACKLIGHT = col * translucency * .61;
 	AO = ao_v * COLOR.a;
 	vec3 n = normalize(vec3(sin(UV.x * 8.0 + TIME * 3.1 + UV.y * 3.0), 0.4, cos(UV.y * 6.0 + TIME * 2.4)) * flutter);
-	NORMAL = normalize(NORMAL + n);
+	NORMAL = normalize(NORMAL + n*.18);
 }

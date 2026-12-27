@@ -20,6 +20,12 @@ func verify()->void:
 	var data=game.profile.data
 	var run=game.run
 	print("Track ",road.length)
+	check(road.town_chunks.size()>=6 and road.length*.3625>=1000,"river length and town batching")
+	check(game.driver.full_mesh!=null,"Suri body")
+	game.driver.set_detail(0)
+	check(game.driver.body_mesh.mesh==game.driver.mobile_mesh,"low model")
+	game.driver.set_detail(2)
+	check(game.driver.body_mesh.mesh==game.driver.full_mesh,"restore high model")
 	# New rendering, audio and asset checks.
 	check(ResourceLoader.exists("res://assets/tex/cobblestone_floor_08_diff_1k.jpg"),"photoscanned textures")
 	for asset in ["cobblestone_floor_08","brick_wall_001","clay_roof_tiles_02","coast_sand_01","coast_land_rocks_01","leafy_grass","wood_planks","corrugated_iron_02","bark_brown_02"]:

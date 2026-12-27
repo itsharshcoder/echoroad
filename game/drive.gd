@@ -187,7 +187,11 @@ func make_smoke(quad:QuadMesh)->CPUParticles3D:
 	p.mesh=quad
 	p.amount=26
 	p.lifetime=1.15
-	p.preprocess=.8
+	p.preprocess=0.0
+	var ramp:=Gradient.new()
+	ramp.colors=PackedColorArray([Color(1,1,1,.05),Color.WHITE,Color(1,1,1,0)])
+	ramp.offsets=PackedFloat32Array([0,.13,1])
+	p.color_ramp=ramp
 	p.local_coords=false
 	p.emitting=false
 	p.emission_shape=CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -217,6 +221,7 @@ func load_car()->void:
 	for node in driver.find_children("*","MeshInstance3D",true,false):
 		node.layers=2
 	motor.setup(road,driver,spec)
+	driver.set_detail(quality)
 	driver.animate(0,0,false,0)
 
 func make_marks()->void:
@@ -239,7 +244,9 @@ func make_marks()->void:
 func apply_quality()->void:
 	quality=int(profile.data.quality)
 	if quality<0:quality=0 if OS.has_feature("android") and OS.get_processor_count()<8 else 1
-	if review:quality=2
+	if review and profile.data.quality<0:quality=2
+	driver.set_detail(quality)
+	get_viewport().mesh_lod_threshold=[4.,2.1,1.25][quality]
 	get_viewport().scaling_3d_scale=[.68,.86,1.0][quality]
 	get_viewport().msaa_3d=Viewport.MSAA_2X if quality==2 else Viewport.MSAA_DISABLED
 	sun.shadow_enabled=quality>0
@@ -255,6 +262,8 @@ func apply_quality()->void:
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	for m in driver.coatings:m.set_shader_parameter("use_planar",false)
 	road.apply_quality(quality)
+	for mat in [smoke_mat_l,smoke_mat_r]:
+		if mat:mat.set_shader_parameter("volume",quality==2)
 	if smoke_l:smoke_l.amount=[12,18,26][quality]
 	if smoke_r:smoke_r.amount=[12,18,26][quality]
 	Engine.max_fps=30 if quality==0 else 60
@@ -322,16 +331,16 @@ func weather()->void:
 	road.obstacles.visible=road.gate
 	sun.light_color=Color("fff0db").lerp(Color("ffb673"),golden).lerp(Color("8fb2ff"),night)
 	sun.light_energy=.92-.51*rain-.8*night-.18*golden
-	var canyon:=road.valley(motor.along)
+	var canyon:=smoothstep(.021,.08,road.frac(motor.along))*(1.-smoothstep(.381,.432,road.frac(motor.along)))
 	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-14,canyon),-67+126*golden+night*14+canyon*(-131-126*golden),0)
 	# Cool moon fill so the city stays readable at night.
 	moon.light_energy=.9*night
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=night>.02
-	env.background_energy_multiplier=1.42-.99*rain-1.23*night-.57*golden
+	env.background_energy_multiplier=1.38-.95*rain-1.19*night-.82*golden
 	env.ambient_light_energy=.37+.36*night-.08*rain
 	env.tonemap_exposure=.96-.12*golden-.07*rain+.1*night
-	env.fog_density=.00105+rain*.0031+night*.0011
+	env.fog_density=.00136+rain*.0031+night*.0011
 	env.fog_light_color=Color("93b6d2").lerp(Color("f0a878"),golden).lerp(Color("16283e"),night)
 	env.glow_intensity=.4+night*.45
 	env.adjustment_saturation=1.04+golden*.02-rain*.06
@@ -606,7 +615,7 @@ func step_game(dt:float)->void:
 		if run.solved:
 			sfx.play("chime",-2.0,1.2)
 			voice.say("win",true)
-			if run.solved:voice.say("new_best")
+			if run.personal_best:voice.say("new_best")
 			memory(6,int(motor.drift_time),0,1 if run.index in [0,1,2] else 0)
 		else:
 			var fk:="fail_spill"
@@ -708,7 +717,7 @@ func update_post()->void:
 	else:
 		post_mat.set_shader_parameter("sun_amount",0.0)
 		post_mat.set_shader_parameter("haze",0.0)
-	post_mat.set_shader_parameter("rays",.21)
+	post_mat.set_shader_parameter("rays",.14)
 	post_mat.set_shader_parameter("speed_blur",clampf((absf(motor.speed)-17.0)/36.0,0.0,0.85)*(1.0 if mode=="drive" else 0.0))
 	post_mat.set_shader_parameter("dof",.07 if mode=="garage" or mode=="photo" else 0.0)
 	post_mat.set_shader_parameter("night",night)
@@ -718,6 +727,7 @@ func update_post()->void:
 
 func update_reflection()->void:
 	if not refl_on or not is_instance_valid(driver):return
+	if not review and (mode not in ["garage","drive","home"] or Engine.get_process_frames()%2!=0):return
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 	var xf:=camera.global_transform
 	var fwd:=-xf.basis.z
@@ -761,6 +771,7 @@ func _process(dt:float)->void:
 	for t in road.turbines:t.rotation.z+=dt*.9
 	if birds:birds.update(dt)
 	road.follow_sea(camera.position)
+	fleet.exposure(camera,quality==2 and mode=="drive")
 	sea_pulse+=dt
 	update_post()
 	update_reflection()
@@ -818,7 +829,7 @@ func lighting()->void:
 	env.fog_density=.0006
 	env.fog_sky_affect=.08
 	env.fog_aerial_perspective=.22
-	env.fog_sun_scatter=.32
+	env.fog_sun_scatter=.09
 	env.fog_height=12.0
 	env.fog_height_density=.018
 	moon.rotation_degrees=Vector3(-56,90,0)
@@ -862,6 +873,8 @@ func shots()->void:
 	await take("coast")
 	for i in 58:step_game(1.0/60)
 	await take("highway")
+	for i in 12:step_game(1./60)
+	await take("pass_by")
 	start(1)
 	for i in 185:step_game(1.0/60)
 	await take("market")
@@ -876,16 +889,16 @@ func shots()->void:
 	for i in 70:step_game(1.0/60)
 	await take("beach")
 	# Countryside valley: river and cliffs on the left, valley and far ranges on the right.
-	world_time=90
+	world_time=100
 	start(-1)
 	motor.place(road.length*.094)
 	fleet.reset(motor.along)
-	for i in 80:step_game(1.0/60)
+	for i in 115:step_game(1.0/60)
 	await take("valley")
 	world_time=188
 	motor.place(road.length*.184)
 	fleet.reset(motor.along)
-	for i in 60:step_game(1.0/60)
+	for i in 101:step_game(1.0/60)
 	await take("river")
 	world_time=610
 	start(-1)
@@ -936,6 +949,16 @@ func shots()->void:
 	await take("settings")
 	command("layout")
 	await take("controls")
+	profile.data.quality=0
+	apply_quality()
+	start(1)
+	await take("low_market")
+	world_time=95
+	start(-1)
+	motor.place(road.length*.094)
+	fleet.reset(motor.along)
+	for i in 95:step_game(1./60)
+	await take("low_valley")
 	release_audio()
 	# Block briefly so the audio thread finishes dropping every stopped playback before teardown.
 	OS.delay_msec(700)
@@ -945,6 +968,7 @@ func shots()->void:
 
 func take(id:String)->void:
 	if mode=="drive":follow(1,true)
+	fleet.exposure(camera,quality==2 and mode=="drive")
 	if birds:birds.update(.04)
 	weather()
 	update_post()

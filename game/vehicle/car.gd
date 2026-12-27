@@ -21,6 +21,8 @@ var head_mat:StandardMaterial3D
 var rim_mat:StandardMaterial3D
 var wheel_y:=0.38
 var body_mesh:MeshInstance3D
+var full_mesh:Mesh
+var mobile_mesh:Mesh
 
 func repaint(tone:String)->void:
 	if paint:paint.albedo_color=Color(tone)
@@ -90,22 +92,36 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		blur_mat=null
 
 	if detail and body=="sport":
-		var source:Node=preload("res://assets/suri.glb").instantiate()
-		var part:MeshInstance3D=source.find_child("Suri",true,false) as MeshInstance3D
-		if source is MeshInstance3D:part=source as MeshInstance3D
-		if not part:part=source.find_children("*","MeshInstance3D",true,false)[0]
+		full_mesh=import_body(preload("res://assets/suri.glb"))
 		body_mesh=MeshInstance3D.new()
 		body_mesh.name="Suri"
-		body_mesh.mesh=part.mesh.duplicate()
-		for i in body_mesh.mesh.get_surface_count():
-			var key:String=body_mesh.mesh.surface_get_material(i).resource_name
-			body_mesh.mesh.surface_set_material(i,g.mats[key])
+		body_mesh.mesh=full_mesh
 		shell.add_child(body_mesh)
-		source.free()
 		sport_trim()
 	else:
 		build_panels(detail)
 	finish_car(detail)
+
+func import_body(scene:PackedScene)->Mesh:
+	var source:=scene.instantiate()
+	var part:=source as MeshInstance3D
+	if not part:part=source.find_children("*","MeshInstance3D",true,false)[0]
+	var result:Mesh=part.mesh.duplicate()
+	for i in result.get_surface_count():
+		var key:=result.surface_get_material(i).resource_name
+		result.surface_set_material(i,g.mats[key])
+	source.free()
+	return result
+
+func set_detail(q:int)->void:
+	if not full_mesh:return
+	if q==0 and not mobile_mesh:mobile_mesh=import_body(preload("res://assets/suri_mobile.glb"))
+	body_mesh.mesh=mobile_mesh if q==0 else full_mesh
+	for i in body_mesh.mesh.get_surface_count():
+		var source:=body_mesh.mesh.surface_get_material(i)
+		if source==paint:body_mesh.set_surface_override_material(i,coatings[0])
+		elif source==g.mats.glass:body_mesh.set_surface_override_material(i,coatings[1])
+		else:body_mesh.set_surface_override_material(i,null)
 
 func sport_trim()->void:
 	# Wrap the light strip, dark rear valance and air intakes to the body.
@@ -116,13 +132,13 @@ func sport_trim()->void:
 			var b:=(i+1)/12.0
 			var x:=a*.906*s
 			var u:=b*.906*s
-			var z:=1.957-.104*a*a
-			var w:=1.957-.104*b*b
+			var z:=1.959-.101*a*a
+			var w:=1.959-.101*b*b
 			var h:=.77+.037*a
 			var j:=.77+.037*b
 			g.quad("black",Vector3(x,h-.102,z-.013),Vector3(u,j-.102,w-.013),Vector3(u,j,w-.033),Vector3(x,h,z-.033))
-			g.rod("red",Vector3(x,h-.032,z-.018),Vector3(u,j-.032,w-.018),.008+a*.009,.008+b*.009,Color.WHITE,5)
-			g.quad("carbon",Vector3(x,.265,z-.023),Vector3(u,.265,w-.023),Vector3(u,.406+.08*b*b,w),Vector3(x,.406+.08*a*a,z))
+			g.rod("red",Vector3(x,h-.032,z-.018),Vector3(u,j-.032,w-.018),.006+a*.006,.006+b*.006,Color.WHITE,5)
+			g.quad("carbon",Vector3(x,.252,z-.016),Vector3(u,.252,w-.016),Vector3(u,.409+.072*b*b,w+.01),Vector3(x,.409+.072*a*a,z+.01))
 			g.quad("black",Vector3(x,.205,-2.206+.235*a*a),Vector3(u,.205,-2.206+.235*b*b),Vector3(u,.377-.072*b,-2.246+.215*b*b),Vector3(x,.377-.072*a,-2.246+.215*a*a))
 		for i in 4:
 			g.box("carbon",Vector3(s*(.1+i*.12),.165,1.874),Vector3(.024,.105,.25))

@@ -32,6 +32,8 @@ var lamps:Array=[]
 var river:MeshInstance3D
 var river_mat:ShaderMaterial
 var props:Dictionary={}
+var small_props:Array[Node3D]=[]
+var town_chunks:Array[MeshInstance3D]=[]
 
 func at(d:float)->Vector3:
 	return curve.sample_baked(fposmod(d,length),true)
@@ -87,8 +89,8 @@ func terrain_rel(d:float,x:float)->float:
 
 func valley_land(d:float,x:float)->float:
 	var y0:=at(d).y
-	var n:=terrain.get_noise_2d(d*.83+31.0,x*.71-17.0)
-	var n2:=terrain.get_noise_2d(d*2.3-7.0,x*2.1+5.0)
+	var n:=terrain.get_noise_2d(d*.27+31.0,x*.31-17.0)
+	var n2:=terrain.get_noise_2d(d*1.21-7.0,x*1.9+5.0)
 	if x>0.0:
 		var a:=x-8.3
 		var floor_h:=2.5+maxf(0.0,y0-8.0)*.34
@@ -98,7 +100,7 @@ func valley_land(d:float,x:float)->float:
 		h+=smoothstep(60.0,230.0,a)*(n*5.0+2.0)
 		h+=maxf(0.0,a-230.0)*.045
 		return h
-	var a2:=-x-8.3
+	var a2:=-x-8.3+n2*2.5*smoothstep(1.4,5.7,-x-8.3)
 	var vy:=y0-2.05
 	if a2<2.4:
 		return y0-.23-a2*.25
@@ -111,9 +113,9 @@ func valley_land(d:float,x:float)->float:
 		return lerpf(vy-.12,y0+.25,smoothstep(27.7,30.7,a2))
 	# Towering rugged cliff wall with eroded flutes, ledges and a rocky shore step.
 	var t2:=clampf((a2-30.7)/92.3,0.0,1.0)
-	var flute:=sin(d*.21+n*3.2)*.5+.5*terrain.get_noise_2d(d*1.5,x*.5+9.0)
+	var flute:=sin(d*.049+n*3.2)*.34+.68*terrain.get_noise_2d(d*.36,x*.5+9.0)
 	var ledge:=terrain.get_noise_2d(d*.75+3.0,x*1.4)
-	var h2:=pow(t2,1.28)*(79.0+38.0*n)+t2*(flute-.5)*26.0+ledge*t2*14.0
+	var h2:=pow(t2,1.28)*(72.0+39.0*n)+t2*(flute-.4)*13.0+ledge*t2*8.0+sin(t2*PI)*n2*6.0
 	h2+=smoothstep(0.0,.12,t2)*2.2*(1.0-smoothstep(.1,.25,t2))
 	return y0+.25+maxf(0.0,h2)
 
@@ -268,7 +270,7 @@ func build()->void:
 	update_ramp()
 
 func materials()->void:
-	g.pbr("asphalt","asphalt_02",Color(.84,.85,.88),{"tile":.34,"pom":true,"pom_depth":.02,"pom_steps":8,"normal_strength":.35,"roughness_mul":1.04,"weathering":.16,"dirt_base":.4})
+	g.pbr("asphalt","asphalt_02",Color(.84,.85,.88),{"tile":.34,"pom":true,"pom_depth":.02,"pom_steps":8,"normal_strength":.24,"roughness_mul":1.13,"specular":.21,"weathering":.16,"dirt_base":.4})
 	route_road=g.mats.asphalt
 	g.pbr("cobble","cobblestone_floor_08",Color(.96,.92,.88),{"tile":.52,"pom":true,"pom_depth":.055,"pom_steps":8,"normal_strength":1.0,"weathering":.3,"dirt_base":.55})
 	g.pbr("kerb","clay_plaster",Color(.82,.8,.77),{"tile":.9,"normal_strength":.5,"weathering":.5,"dirt_base":.5})
@@ -394,10 +396,10 @@ func build_river()->void:
 	for i in steps:
 		var a:=d0+(d1-d0)*float(i)/steps
 		var b:=d0+(d1-d0)*float(i+1)/steps
-		var la:=pos(a,-13.8);la.y=river_y(a)
-		var ra:=pos(a,-36.2);ra.y=river_y(a)
-		var lb:=pos(b,-13.8);lb.y=river_y(b)
-		var rb:=pos(b,-36.2);rb.y=river_y(b)
+		var la:=pos(a,-12.1);la.y=river_y(a)
+		var ra:=pos(a,-38.5);ra.y=river_y(a)
+		var lb:=pos(b,-12.1);lb.y=river_y(b)
+		var rb:=pos(b,-38.5);rb.y=river_y(b)
 		st.set_normal(Vector3.UP)
 		st.set_uv(Vector2(0,0));st.add_vertex(la)
 		st.set_uv(Vector2(1,0));st.add_vertex(lb)
@@ -538,8 +540,8 @@ func apply_quality(q:int)->void:
 	var steps:float=float([4.0,6.0,9.0][clampi(q,0,2)])
 	for m in g.weather_mats:
 		m.set_shader_parameter("pom_steps",steps)
-	for nm in ["basket","planter","potted","bucket","buoy"]:
-		if props.has(nm):(props[nm] as Node3D).visible=q>0
+	for obj in small_props:obj.visible=q>0
+	for block in town_chunks:block.visibility_range_end=[108.,160.,211.][q]
 
 func set_weather(rain:float,night:float,golden:float)->void:
 	for m in g.weather_mats:

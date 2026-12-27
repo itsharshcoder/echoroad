@@ -13,6 +13,7 @@ var danger:float
 var spilled:float
 var cooldown:float
 var solved:bool
+var personal_best:bool
 var reason:String
 var stars:int
 var rescued:bool
@@ -46,10 +47,11 @@ func daily(date:String)->Dictionary:
 
 func begin(which:int,save:Dictionary,second:bool=false)->void:
 	index=which
+	personal_best=false
 	day=Time.get_date_string_from_system()
 	job=jobs[which].duplicate(true) if which>=0 and which<4 else daily(day)
 	if index<0:job={"id":"cruise","start":0,"weather":0,"gates":[0],"coins":0,"par":0}
-	name=job.id
+	name=job.id+"_pass2"
 	if index==4:name+=day
 	role=1 if second else 0
 	patrol=1.09 if save.care<30 else 1.0
@@ -113,8 +115,9 @@ func tick(dt:float,physics:RefCounted,store:Dictionary)->String:
 	store.stars[job.id]=maxi(store.stars.get(job.id,0),stars)
 	if not store.times.has(name) or store.times[name].back()>elapsed:
 		for key in store.times.keys():
-			if key.begins_with("daily") and key!="daily"+day:
+			if key.begins_with("daily") and key!="daily_pass2"+day:
 				store.times.erase(key);store.best.erase(key)
+		personal_best=true
 		store.best[name]=tape.packed()
 		store.times[name]=splits.duplicate()
 	return "WIN"

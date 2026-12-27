@@ -36,4 +36,7 @@
 - Water uses manual screen-refraction blending in the transparent pass. The near sea mesh (64×64 subdivisions) follows the camera; a flat far plane closes the horizon.
 - Audio: voice lines are offline TTS files generated with Windows SAPI on the owner's PC and must be replaced with recorded or licensed voices before release; SFX and ambience loops are synthesized originals.
 - Physics: tyre forces use a Pacejka-like slip curve per axle inside a friction circle, load transfer, downforce, torque curve with a six-speed auto gearbox and surface grip by material. Handling constants stay in `game/data/<car>.json`.
-- CI preview publishes screenshots and logs to the moving `preview-latest` release so they can be reviewed without a local Godot install.
+- Preview screenshots and logs stay in the Gameplay workflow artifact. The older preview-latest prerelease is historical. Pushes do not create releases or Android binaries.
+- The revised pass is about 1.1 km of the 3.04 km circuit. Ghost times use separate keys for this route, preserving existing progression. The slope height is shared by rendering and vehicle contact.
+- The new sports body uses licensed geometry. Low loads a clustered version for the player. Scenery is grouped into local batches so that distant streets and scans can be culled. High adds tyre smoke integrated through small volumes and a separate motion pass on nearby traffic panels. Wheel blur uses rotating disc shaders.
+- The reflection camera looks back from above the roof. Its projection blends into the active sky away from its field of view. The technique does not trace rays or cover all angles.

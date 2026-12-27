@@ -7,8 +7,13 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 uniform vec4 tint : source_color = vec4(0.86, 0.87, 0.9, 0.55);
 uniform float soft_distance = 1.6;
 uniform float density = 1.0;
+uniform bool volume=false;
+varying float radius;
+varying float seed;
 
 void vertex() {
+	radius=length(MODEL_MATRIX[0].xyz)*.5;
+	seed=float(INSTANCE_ID)*.303;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(
 		vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
@@ -39,6 +44,22 @@ void fragment() {
 	float scene_z = -vp.z / max(vp.w, 0.0001);
 	float part_z = -VERTEX.z;
 	float soft = clamp((scene_z - part_z) / soft_distance, 0.0, 1.0);
+	// High: integrate extinction through the particle sphere up to the
+	// opaque surface. The other presets keep the single-sample falloff.
+	if(volume){
+		float cap=sqrt(max(0.,1.-dot(p,p)));
+		float start=max(-cap,(part_z-scene_z)/max(radius,.01));
+		float step_z=max(0.,cap-start)/5.;
+		float optical=0.;
+		for(int i=0;i<5;i++){
+			float z=start+(float(i)+.5)*step_z;
+			float turbulence=noise2(p*2.7+vec2(z+seed,z*1.9-TIME*.65));
+			float field=1.-dot(p,p)-z*z+.44*(turbulence-.5);
+			optical+=max(field,0.)*(.4+turbulence)*step_z;
+		}
+		a=1.-exp(-optical*1.6*density);
+		soft=1.;
+	}
 	ALBEDO = tint.rgb * (0.82 + 0.3 * puff);
 	ALPHA = clamp(a * soft * tint.a * COLOR.a, 0.0, 1.0);
 }

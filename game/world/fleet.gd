@@ -12,6 +12,25 @@ var lamps:StandardMaterial3D
 var lanes:=[-5.15,5.2,1.91,-1.76,5.24,-5.18]
 var forward:=[1,-1,-1,1,-1,1]
 var pass_by:=Vector2.ZERO
+var projected:Dictionary={}
+var streaks:Dictionary={}
+
+func exposure(cam:Camera3D,enabled:bool)->void:
+	var view:=cam.get_camera_projection()*Projection(cam.global_transform.affine_inverse())
+	for car in cars:
+		var mesh:MeshInstance3D=car.body_mesh
+		if not enabled or not car.visible or cam.global_position.distance_squared_to(car.global_position)>1600. or cam.is_position_behind(car.global_position):
+			mesh.material_overlay=null
+			projected.erase(car)
+			continue
+		if not streaks.has(car):
+			var mat:=ShaderMaterial.new()
+			mat.shader=preload("res://vehicle/velocity.gdshader")
+			streaks[car]=mat
+		if projected.has(car):
+			streaks[car].set_shader_parameter("previous",projected[car])
+			mesh.material_overlay=streaks[car]
+		projected[car]=view*Projection(mesh.global_transform)
 
 func build(game:Node)->void:
 	track=game.road
@@ -45,6 +64,8 @@ func build(game:Node)->void:
 	gate=g.finish(self,"Dispatch gate")
 
 func reset(d:float)->void:
+	projected.clear()
+	for car in cars:car.body_mesh.material_overlay=null
 	for i in cars.size():
 		distances[i]=d+[36,74,156,227,302,405][i]
 		cars[i].visible=false
@@ -68,6 +89,8 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		var loudness:=clampf(1.-absf(gap)/36.,0,1)
 		if loudness>pass_by.x:pass_by=Vector2(loudness*loudness,signf(gap)*(state.speed-v)*.55)
 		var frac:float=fposmod(distances[i],track.length)/track.length
+		if track.valley(distances[i])>.5:
+			x=signf(x)*(3.85 if absf(x)>3. else 1.42)
 		if track.flooding and frac>.85 and frac<.95:
 			x=track.bypass(frac*track.length)+signf(x)*1.65
 		elif frac>.026 and frac<.044 and x>3:x=1.45

@@ -296,6 +296,7 @@ func make_flower()->Mesh:
 func bazaar()->void:
 	var n:float=road.length
 	var d:float=n*.406
+	var chunk_start:=d
 	var slot:=0
 	while d<n*.708:
 		var width:=random.randf_range(9.6,12.6)
@@ -307,12 +308,14 @@ func bazaar()->void:
 				continue
 			building(s,d+step*.5,width,slot)
 			slot+=1
-		if slot%5==0:
+		if absf(road.bypass(d+step*.5))<1.5 and slot%5==0:
 			stall(d+step*.5,-1.0 if random.randf()<.5 else 1.0)
-		if slot%7==0:
+		if absf(road.bypass(d+step*.5))<1.5 and slot%7==0:
 			stall(d+step*.5,-1.0 if random.randf()<.5 else 1.0)
 		d+=step
-	g.finish(road,"Bazaar blocks")
+		if d-chunk_start>95. or d>=n*.708:
+			if not g.batches.is_empty():road.town_chunks.append(g.finish(road,"Bazaar blocks"))
+			chunk_start=d
 
 func building(side:float,d:float,width:float,slot:int)->void:
 	var b:=Basis.looking_at(road.tangent(d),Vector3.UP)
@@ -513,23 +516,27 @@ func flush_models()->void:
 		var center:=box.get_center()
 		var norm:=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*s),Vector3(-center.x*s,-box.position.y*s,-center.z*s))
 		var reach:float=float(MODEL_REACH.get(name,60.0))
-		for part_i in parts.size():
-			var mesh:Mesh=parts[part_i][0]
-			var local:Transform3D=norm*(parts[part_i][1] as Transform3D)
-			var mm:=MultiMesh.new()
-			mm.transform_format=MultiMesh.TRANSFORM_3D
-			mm.mesh=mesh
-			mm.instance_count=list.size()
-			for k in list.size():
-				mm.set_instance_transform(k,(list[k] as Transform3D)*local)
-			var node:=MultiMeshInstance3D.new()
-			node.name="Prop "+name
-			node.multimesh=mm
-			node.visibility_range_end=reach
-			node.visibility_range_end_margin=14.0
-			node.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			road.add_child(node)
-			if part_i==0:road.props[name]=node
+		var cells:Dictionary={}
+		for xf in list:
+			var cell:=Vector2i(floori(xf.origin.x/72.),floori(xf.origin.z/72.))
+			if not cells.has(cell):cells[cell]=[]
+			cells[cell].append(xf)
+		for part in parts:
+			var local:Transform3D=norm*(part[1] as Transform3D)
+			for group in cells.values():
+				var mm:=MultiMesh.new()
+				mm.transform_format=MultiMesh.TRANSFORM_3D
+				mm.mesh=part[0]
+				mm.instance_count=group.size()
+				for k in group.size():mm.set_instance_transform(k,(group[k] as Transform3D)*local)
+				var node:=MultiMeshInstance3D.new()
+				node.name="Prop "+name
+				node.multimesh=mm
+				node.visibility_range_end=reach
+				node.visibility_range_end_margin=8.0
+				road.add_child(node)
+				if name in ["basket","planter","potted","bucket","buoy","pot","diya","ceramic"]:road.small_props.append(node)
+				if not road.props.has(name):road.props[name]=node
 		root.free()
 
 func props_bank()->void:
@@ -540,11 +547,11 @@ func props_bank()->void:
 		var side:float=-1.0 if i%2==1 else 1.0
 		var p:Vector3=road.land(d,side*9.7)
 		g.rod("iron",p-Vector3.UP*.3,p+Vector3.UP*4.66,.097,.062)
-		model_add("lamp",p+Vector3.UP*3.8,PI if side>0 else 0.0,1.55)
+		model_add("lamp",p+Vector3.UP*3.45,PI if side>0 else 0.0,1.55)
 	for sign_x in [-1,1]:
 		var p:Vector3=road.land(n*.868,10.*sign_x)
 		g.rod("iron",p-Vector3.UP*.3,p+Vector3.UP*4.66,.097,.062)
-		model_add("lamp",p+Vector3.UP*3.8,0.,1.55)
+		model_add("lamp",p+Vector3.UP*3.45,0.,1.55)
 	# Potted plants at the lamp bases and pier mouth.
 	for i in 3:
 		model_add("potted",road.land(12.0+i*24.0,-9.6)+Vector3.UP*.05,i*1.1,.5)
@@ -553,11 +560,11 @@ func props_bank()->void:
 		var d:=14.0+i*52.0
 		if absf(road.bypass(d))>1.4 or road.valley(d)>.0:continue
 		if road.valley(d)>.25 or road.is_town(d):continue
-		var p:Vector3=road.pos(d,9.05,.14)
+		var p:Vector3=road.land(d,-10.5)
 		model_add("bench",p,road.orient(d).get_euler().y+PI*.5,.98)
 	# Wooden picnic tables: one at the beach, one at the valley overlook.
-	model_add("table",road.pos(n*.012,10.4,.1),.5,.86)
-	model_add("table",road.land(n*.026,11.6)+Vector3.UP*.02,.3,.86)
+	model_add("table",road.land(n*.012,-13.4),.5,.86)
+	model_add("table",road.land(n*.026,-12.6)+Vector3.UP*.02,.3,.86)
 	# Wooden buckets by the pier and the fishing boats.
 	model_add("bucket",road.pos(n*.888,8.95,.12),.4,.42)
 	model_add("bucket",road.pos(n*.896,8.9,.12),1.9,.4)

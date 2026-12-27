@@ -51,7 +51,7 @@ void fragment() {
 
 	float alpine = smoothstep(52.0, 120.0, wpos.y + 28.0 * (mask - 0.5));
 	float snow = smoothstep(snow_line - 22.0, snow_line + 18.0, wpos.y + 30.0 * (rock.r - 0.38) - grade * 70.0);
-	vec3 high = mix(rock * vec3(0.62, 0.6, 0.58), vec3(0.78, 0.82, 0.86), snow);
+	vec3 high = mix(rock * vec3(0.35, 0.4, 0.44), vec3(0.40, 0.48, 0.53), snow);
 	vec3 col = mix(low, high, alpine) * brightness * (0.71+mask*.34);
 
 	float wet = clamp(wetness, 0.0, 1.0) * (1.0 - alpine);
@@ -59,6 +59,7 @@ void fragment() {
 
 	vec3 wn = normalize(n + vec3(rn.x, 0.0, rn.z) * 0.55 * slope + vec3(gn.x, 0.0, gn.y) * 0.35 * (1.0 - slope));
 	ALBEDO = col;
+	SPECULAR = .095;
 	ROUGHNESS = mix(mix(0.92, rr, slope), 0.06, wet * 0.75);
 	SPECULAR = 0.35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);

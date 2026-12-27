@@ -128,14 +128,15 @@ void fragment() {
 	vec3 col = mix(behind, body, clamp(t_depth * 1.7 + 0.12, 0.0, 1.0));
 	col = mix(col, foam_color * (0.55 + 0.45 * brightness), foam * 0.85);
 	col = col*(.83+.16*flow)+shallow_color*ca*.36;
+	col = mix(col,vec3(.018,.24,.235)*brightness,.38*flow);
 
 	float spec = pow(max(dot(reflect(-vdir, wn), normalize(sun_dir)), 0.0), 160.0) * 2.2;
 
 	ALBEDO = vec3(0.0);
-	EMISSION = col * (1.0 - fres * 0.35) + min(sky,vec3(1.1)) * fres * mix(.76,.36,flow) + sun_color * spec * brightness;
+	EMISSION = col * (1.0 - fres * 0.35) + min(sky,vec3(.80)) * fres * mix(.76,.21,flow) + sun_color * spec * brightness * (1.-.88*flow);
 	ROUGHNESS = mix(0.09, 0.5, foam);
 	METALLIC = 0.0;
-	SPECULAR = 0.5;
+	SPECULAR = .22 - .18*flow;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ALPHA = 1.0;
 }
