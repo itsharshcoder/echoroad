@@ -103,9 +103,10 @@ func crash(normal:Vector3,hard:float)->void:
 
 # Pacejka-like lateral tyre curve with a gentle breakaway and recovery.
 func tyre_curve(slip:float)->float:
-	var bs:=9.5*slip
-	var f:=sin(1.45*atan(bs-.5*(bs-atan(bs))))
-	return f*(1.0-.14*smoothstep(.2,.7,absf(slip)))
+	# Cornering stiffness rises quickly, the tyre peaks near 5 degrees of slip and then lets go gently.
+	var bs:=13.5*slip
+	var f:=sin(1.5*atan(bs))
+	return f*(1.0-.1*smoothstep(.25,.8,absf(slip)))
 
 func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	grace=maxf(0,grace-dt)
@@ -141,8 +142,8 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 			look=(road.pos(along+10,road.bypass(along+10))-road.pos(along,path)).normalized()
 			aim=forward.signed_angle_to(look,Vector3.UP)
 		target-=clampf(aim*2.3+(offset-lane)*.061,-.84,.84)*assist*(1.0-absf(target))
-	steer=move_toward(steer,clampf(target,-1,1),dt*(4.7 if absf(target)>.05 else 6.9))
-	var wheel_angle:=steer*deg_to_rad(float(spec.steer))/(1+v*v*.00225)
+	steer=move_toward(steer,clampf(target,-1,1),dt*(4.3 if absf(target)>.05 else 6.4))
+	var wheel_angle:=steer*deg_to_rad(float(spec.steer))/(1+v*v*.00235)
 	throttle=move_toward(throttle,input.y,dt*5.2)
 	braking=input.z>.1 or handbrake
 	boosting=power and nitro>0 and speed>2.0 and not braking
@@ -173,11 +174,12 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	load_front=lerpf(load_front,clampf(.52-.46*accel/(9.81*float(spec.wheelbase)),.26,.8),dt*9.5)
 	var traction:=grip*(10.7+.0015*v*v)*(1.0+downforce)*wheel_load
 	var turn:=speed*tan(wheel_angle)/float(spec.wheelbase)
-	var max_spin:=minf(2.05,traction/maxf(v,5.0)*1.76)
+	# Yaw rate is limited by the lateral grip actually available, so the tyres never ask for more than the road can give.
+	var max_spin:=minf(2.0,traction/maxf(v,5.0)*1.08)
 	turn=clampf(turn,-max_spin,max_spin)
-	if handbrake:turn*=1.32
+	if handbrake:turn*=1.3
 	if lift>.22:turn*=.18
-	yaw_rate=lerpf(yaw_rate,-turn,1-exp(-dt*(6.0 if handbrake else 10.2)))
+	yaw_rate=lerpf(yaw_rate,-turn,1-exp(-dt*(5.6 if handbrake else 9.6)))
 	# Slip angles per axle and combined traction.
 	tire_slip=atan2(sideways,maxf(3.0,v))
 	var available:=sqrt(maxf(.08,1.0-pow(clampf(accel/traction,-.91,.91),2)))
@@ -187,8 +189,8 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var rear_slip:=atan2(sideways+axle_speed,maxf(v,3.0))
 	slip_front=front_slip
 	slip_rear=rear_slip
-	var front:=tyre_curve(front_slip*1.05)*load_front
-	var rear:=tyre_curve(rear_slip*1.1)*(1.0-load_front)*(.2 if handbrake else 1.0)
+	var front:=tyre_curve(front_slip)*load_front
+	var rear:=tyre_curve(rear_slip)*(1.0-load_front)*(.2 if handbrake else 1.0)
 	var side_force:float=(front+rear)*traction*available
 	if handbrake:side_force*=.56
 	if lift<=.22:
@@ -200,9 +202,9 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 			var grip_kill:=lateral*velocity.dot(lateral)*dt*clampf(0.9-v*.02,0.2,0.9)*(1.0 if not handbrake else .2)
 			velocity-=grip_kill
 	heading+=yaw_rate*dt
-	# Driver assists: self-align on throttle and counter-steer into slides.
+	# Driver assists: self-align the nose with the direction of travel and counter-steer into slides.
 	if not handbrake and speed>4:
-		heading+=clampf(tire_slip,-.6,.6)*dt*(.55+assist*.75)*(1.15-throttle*.5)
+		heading-=clampf(tire_slip,-.6,.6)*dt*(.7+assist*.9)*(1.25-throttle*.4)
 	if absf(tire_slip)>.8 and speed>4 and not handbrake:
 		heading=lerp_angle(heading,atan2(-velocity.x,-velocity.z),dt*5)
 	drift=v>8.0 and (absf(tire_slip)>.15 or (handbrake and absf(steer)>.35))
