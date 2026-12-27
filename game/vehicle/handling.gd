@@ -134,7 +134,9 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	# Steering assistance keeps the car pointing down the chosen lane.
 	var look:Vector3=road.tangent(along+clampf(v*.53,5,30))
 	var aim:float=forward.signed_angle_to(look,Vector3.UP)
-	var target:=input.x
+	# Speed-sensitive steering: the faster the car, the less lock the driver gets.
+	var steer_gain:float=1.0/(1.0+v*v*.006)
+	var target:=input.x*steer_gain
 	if speed>1 and absf(aim)<1.0 and not handbrake:
 		var lane:float=-1.8
 		if absf(path)>1.0 and (absf(offset)>5.4 and offset*path>0 or (road.flooding and along/road.length>.85)):
@@ -175,7 +177,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var traction:=grip*(10.7+.0015*v*v)*(1.0+downforce)*wheel_load
 	var turn:=speed*tan(wheel_angle)/float(spec.wheelbase)
 	# Yaw rate is limited by the lateral grip actually available, so the tyres never ask for more than the road can give.
-	var max_spin:=minf(2.0,traction/maxf(v,5.0)*1.08)
+	var max_spin:=minf(2.0,traction/maxf(v,5.0))
 	turn=clampf(turn,-max_spin,max_spin)
 	if handbrake:turn*=1.3
 	if lift>.22:turn*=.18
