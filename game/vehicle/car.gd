@@ -410,8 +410,7 @@ func build_panels(detail:bool)->void:
 	g.box("black",Vector3(0,.54,tail+.012),Vector3(.57,.185,.034))
 	g.box("steel",Vector3(0,.537,tail+.034),Vector3(.455,.119,.014))
 	if detail:
-		fastback_trim()
-			var tag:=Label3D.new()
+		var tag:=Label3D.new()
 		tag.text="ER • 04" if rally else "ER • 15"
 		tag.modulate=Color("101e2a")
 		tag.outline_size=0
