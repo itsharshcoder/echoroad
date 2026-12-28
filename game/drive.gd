@@ -891,6 +891,11 @@ func shots()->void:
 	start(0)
 	for i in 161:step_game(1.0/60)
 	await take("coast")
+	var before:Transform3D=road.cabins.get_instance_transform(0)
+	road.turn_wheel(.5)
+	var after:Transform3D=road.cabins.get_instance_transform(0)
+	if before.origin.distance_to(after.origin)<.2 or after.basis.y.y<.998:
+		push_error("Suspended gondola motion")
 	change("photo")
 	camera.position=road.pos(9.,4.65,1.96)
 	camera.look_at(road.pos(57.,-12.,4.))

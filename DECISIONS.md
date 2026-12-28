@@ -46,3 +46,9 @@
 - Cedar and sprig silhouettes are original vector assets. Crossed planes use mipmaps and seeded clusters. Slope noise, height and grade separate scree, grass and rock.
 - Market displays follow the shop name. Per-room tint controls light and blinds. Use up to five nearby lights on High, three on Medium and emissive windows only on Low.
 - Compare the same market camera in shops and night. The preview checks shader interfaces, the two Low geometry budgets and the light pool. Hosted rendering cannot measure phone frame rate or thermals.
+
+## Marina and vehicle pass
+
+- Concentrate the new architecture, planted verges and beach concessions in the opening 132 m. The wheel uses instanced cabins that move around a common pivot. Low uses a lighter rim and omits the close scenery batch.
+- The Suri uses the licensed concept exterior with new running gear and trim. The Mira and Kite use original wheelbase-driven body profiles and wraparound fascias. Traffic uses the same paint and glazing shader, with cheaper geometry.
+- Generate texture mipmaps on import to reduce distant aliasing. Remove artificial grain and reduce radial blur. Include close car shots, the promenade and the Low coast budget in the preview.

@@ -46,6 +46,8 @@ func verify()->void:
 	check(ResourceLoader.exists("res://assets/models/rock_09/rock_09_2k.gltf") and road.props.has("rock") and road.props.has("lamp") and road.props.has("bench") and road.props.has("crate"),"scanned models instanced")
 	check(road.valley(road.length*.15)>.9 and road.valley(road.length*.02)<.05 and road.valley(road.length*.455)<.05,"valley district bounds")
 	check(road.river!=null and road.river.mesh!=null and road.river_mat!=null and road.river_mat.get_shader_parameter("flow")!=null,"river mesh and flow shader")
+	check(road.cabins.instance_count==18,"wheel gondolas")
+	for car in game.fleet.cars:check(car.coatings.size()==2 and car.shadow!=null,"traffic finish and shadow")
 	check(game.birds!=null and game.birds.mm.size()>=3,"bird flocks")
 	check(ResourceLoader.exists("res://assets/sky/belfast_sunset_puresky_2k.hdr") and ResourceLoader.exists("res://assets/sky/qwantani_night_puresky_2k.hdr"),"sky panoramas")
 	check(road.terrain_rel(road.length*.15,14.0)<-1.0,"valley slope descends")

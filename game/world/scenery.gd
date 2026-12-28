@@ -944,7 +944,7 @@ func promenade()->void:
 		var peak:=p+Vector3.UP*floors*3.3
 		var roof:=b.z*(span*.5+.37)
 		for side in [-1.,1.]:
-			var edge:=peak+b.x*side*5.06
+			var edge:Vector3=peak+b.x*side*5.06
 			var ridge:=peak+Vector3.UP*1.66
 			g.quad("roof",edge-roof,edge+roof,ridge+roof,ridge-roof,Color("d99879"))
 			var gable:Vector3=peak+roof*side
