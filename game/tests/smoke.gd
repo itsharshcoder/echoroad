@@ -24,8 +24,12 @@ func verify()->void:
 	check(game.driver.full_mesh!=null,"Suri body")
 	game.driver.set_detail(0)
 	check(game.driver.body_mesh.mesh==game.driver.mobile_mesh,"low model")
+	check(not game.driver.cabin.visible and game.driver.wheels[0].mesh==game.driver.simple_wheel,"Low cabin and wheels")
 	game.driver.set_detail(2)
 	check(game.driver.body_mesh.mesh==game.driver.full_mesh,"restore high model")
+	check(game.driver.cabin.visible and game.driver.cabin.mesh.get_surface_count()>=3,"cockpit materials")
+	check(game.driver.wheels[0].mesh==game.driver.forged and game.driver.forged.get_surface_count()>=5,"forged rims")
+	check(game.camera.current and game.sun.visible and game.env.sky!=null,"live camera sun and sky")
 	check(road.shop_fronts.size()>20 and road.lanterns.size()==5,"market light pool")
 	check(road.g.mats.cedar.get_shader_parameter("canopy")!=null,"cedar canopy")
 	# New rendering, audio and asset checks.

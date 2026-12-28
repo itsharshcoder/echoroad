@@ -161,7 +161,7 @@ func setup_reflection()->void:
 	add_child(refl_viewport)
 	refl_cam.cull_mask=1
 	refl_cam.near=.1
-	refl_cam.far=900
+	refl_cam.far=185
 	refl_cam.current=true
 	refl_viewport.add_child(refl_cam)
 
@@ -879,11 +879,12 @@ func _exit_tree()->void:
 	release_audio()
 
 func shots()->void:
-	for file in DirAccess.get_files_at("res://world"):
-		if file.ends_with(".gdshader"):
-			var shader:=load("res://world/"+file) as Shader
-			if not shader or shader.get_shader_uniform_list().is_empty():
-				push_error("Missing shader interface for "+file)
+	for folder in ["res://world/","res://vehicle/"]:
+		for file in DirAccess.get_files_at(folder):
+			if file.ends_with(".gdshader"):
+				var shader:=load(folder+file) as Shader
+				if not shader or shader.get_shader_uniform_list().is_empty():
+					push_error("Missing shader interface for "+file)
 	print("MIPMAP ",road.route_road.get_shader_parameter("albedo_tex").get_image().has_mipmaps())
 	profile.data.auto=true
 	motor_audio.update(.45,1,.75,true,0)

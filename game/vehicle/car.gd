@@ -25,6 +25,11 @@ var full_mesh:Mesh
 var mobile_mesh:Mesh
 var simple_wheel:Mesh
 var main_wheel:Mesh
+var cabin:MeshInstance3D
+var forged:Mesh
+var window_finish:ShaderMaterial
+const PAINT:=preload("res://vehicle/finish.gdshader")
+const GLAZING:=preload("res://vehicle/glazing.gdshader")
 
 func repaint(tone:String)->void:
 	if paint:paint.albedo_color=Color(tone)
@@ -33,10 +38,11 @@ func repaint(tone:String)->void:
 func coat(node:MeshInstance3D)->void:
 	for key in ["paint","glass"]:
 		var mat:=ShaderMaterial.new()
-		mat.shader=load("res://vehicle/finish.gdshader")
+		mat.shader=PAINT
 		mat.set_shader_parameter("lacquer",g.mats[key].albedo_color)
 		mat.set_shader_parameter("scenery",load(HDR))
 		mat.set_shader_parameter("tinted",key=="glass")
+		mat.set_shader_parameter("clubsport",body=="rally" and key=="paint")
 		mat.set_shader_parameter("reflection_matrix",Transform3D.IDENTITY)
 		for i in node.mesh.get_surface_count():
 			if node.mesh.surface_get_material(i)==g.mats[key]:node.set_surface_override_material(i,mat)
@@ -85,7 +91,9 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	g.mat("grid","22252c",.5,.5)
 	g.mat("disc","484951",.48,.55,.022)
 	g.mat("caliper","ef8531",.35,.4,0.12)
-	g.mat("leather","2a1c18",.72,.05)
+	g.mat("leather","282d32",.66,.035)
+	g.mat("seat","49484a",.8)
+	g.mat("suede","a94534" if body=="sport" else "8c8478",.73)
 	g.mat("screen","0e2733",.1,.5,0.5)
 	if detail:
 		blur_mat=ShaderMaterial.new()
@@ -116,20 +124,48 @@ func import_body(scene:PackedScene)->Mesh:
 	source.free()
 	return result
 
+func build_interior()->void:
+	cabin=MeshInstance3D.new()
+	cabin.name="Cockpit"
+	cabin.mesh=import_body(preload("res://assets/cockpit.glb"))
+	cabin.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if body=="sport":
+		cabin.scale=Vector3(.925,.984,.96)
+	else:
+		cabin.scale=Vector3(.807,1.17 if body=="rally" else 1.23,.658)
+		cabin.position=Vector3(0,.078,.13)
+	shell.add_child(cabin)
+	window_finish=coatings[1].duplicate() as ShaderMaterial
+	window_finish.shader=GLAZING
+	window_finish.set_shader_parameter("tinted",true)
+	window_finish.set_shader_parameter("lacquer",Color("1c3042"))
+	window_finish.set_shader_parameter("scenery",load(HDR))
+	coatings.append(window_finish)
+	# The same wheel geometry and blur surface serve all four hubs.
+	var rim:=import_body(preload("res://assets/forged.glb")) as ArrayMesh
+	g.quad("blur",Vector3(.154,-.294,-.294),Vector3(.154,-.294,.294),Vector3(.154,.294,.294),Vector3(.154,.294,-.294))
+	var disc:SurfaceTool=g.batches["blur"]
+	disc.commit(rim)
+	g.batches.clear()
+	forged=rim
+
 func set_detail(q:int)->void:
 	if main_wheel:
 		if q==0 and not simple_wheel:
 			g.simplified=true
 			simple_wheel=build_wheels(true,true)
 			g.simplified=false
-		for node in wheels:node.mesh=simple_wheel if q==0 else main_wheel
-	if not full_mesh:return
-	if q==0 and not mobile_mesh:mobile_mesh=import_body(preload("res://assets/suri_mobile.glb"))
-	body_mesh.mesh=mobile_mesh if q==0 else full_mesh
+		# Keep the lightweight wheels on lower tiers.
+		for node in wheels:node.mesh=simple_wheel if q==0 else (forged if q==2 else main_wheel)
+	if not cabin:return
+	cabin.visible=q>0
+	if full_mesh:
+		if q==0 and not mobile_mesh:mobile_mesh=import_body(preload("res://assets/suri_mobile.glb"))
+		body_mesh.mesh=mobile_mesh if q==0 else full_mesh
 	for i in body_mesh.mesh.get_surface_count():
 		var source:=body_mesh.mesh.surface_get_material(i)
 		if source==paint:body_mesh.set_surface_override_material(i,coatings[0])
-		elif source==g.mats.glass:body_mesh.set_surface_override_material(i,coatings[1])
+		elif source==g.mats.glass:body_mesh.set_surface_override_material(i,window_finish if q>0 else coatings[1])
 		else:body_mesh.set_surface_override_material(i,null)
 
 func sport_trim()->void:
@@ -175,7 +211,7 @@ func sport_trim()->void:
 # Segment long parts before bending. A single chord cuts through the
 # middle of the curved body panel and hides the grille or lamp strip.
 func fascia(key:String,at:Vector3,size:Vector3)->void:
-	var slices:=maxi(1,ceili(size.x/.13))
+	var slices:=maxi(1,ceili(size.x/(.32 if g.simplified else .13)))
 	var w:=size.x/slices
 	for i in slices:
 		g.box(key,at+Vector3.RIGHT*(w*(i+.5)-size.x*.5),Vector3(w,size.y,size.z))
@@ -188,14 +224,14 @@ func build_panels(detail:bool)->void:
 	var nose:=axle+(.88 if coupe else .81)
 	var tail:=axle+(.93 if rally else .76)
 	var belt:=.81 if coupe else (.933 if rally else .964)
-	var height:=1.3 if coupe else (1.4 if rally else 1.49)
+	var height:=1.24 if coupe else (1.359 if rally else 1.46)
 	var rows:Array=[]
 	var sections:Array[float]=[-nose,-nose+.06,-nose+.18]
-	var steps:=16 if detail else 8
+	var steps:=18 if detail else 7
 	for sign_z in [-1.,1.]:
 		var center:float=sign_z*axle
 		for j in steps+1:sections.append(center-.446*cos(PI*j/steps))
-		if sign_z<0:sections.append(0.)
+		if sign_z<0:sections.append_array([-.65,-.33,.0,.4,.68])
 	sections.append_array([tail-.21,tail-.08,tail])
 	for z in sections:
 		var gap:=absf(absf(z)-axle)
@@ -204,26 +240,37 @@ func build_panels(detail:bool)->void:
 		var f:=smoothstep(nose-.62,nose,-z)
 		var r:=smoothstep(tail-.43,tail,z)
 		var flare:=1.-smoothstep(.22,.81,gap)
-		var x:=width*(.977+.034*flare-.097*f-.081*r)
-		var y:=maxf(arch+.042,belt-.166*f-.067*r+.021*flare+.024*z)
-		rows.append([Vector3(x-.076,arch,z),Vector3(x-.008,arch+.015,z),
-			Vector3(x,lerpf(arch,y,.63),z),Vector3(x+.006,y-.046,z),
-			Vector3(x-.022,y,z),Vector3(x-.09,y+.035,z),
-			Vector3(x*.6,y+.021,z),Vector3(0,y+.048,z)])
+		var x:=width*(.968+(.057 if rally else .042)*flare-.083*f-.062*r)
+		var y:=maxf(arch+.058,belt-.171*f-.061*r+.029*flare+.026*z)
+		var taper:=1.-smoothstep(.25,.69,arch)
+		var relief:=(.036+.023*flare)*taper
+		# Undercut sill, convex doors, a continuous shoulder and hood channels.
+		rows.append([Vector3(x-.078,arch,z),Vector3(x-.011,arch+.014,z),
+			Vector3(x-.48*relief,lerpf(arch,y,.23),z),
+			Vector3(x+.006,lerpf(arch,y,.61),z),
+			Vector3(x+.016,lerpf(arch,y,.81),z),
+			Vector3(x+.003,lerpf(arch,y,.88),z),
+			Vector3(x-.025,y,z),Vector3(x-.092,y+.037,z),
+			Vector3(x*.75,y+.039,z),Vector3(x*.62,y+.019,z),
+			Vector3(0,y+.047,z)])
 	if detail:rows=sub_rows(rows,2)
-	skin(rows,["carbon","paint","paint","paint","paint","paint","paint"])
-	var rear_post:=.68 if coupe else (1.02 if rally else 1.4)
-	var roof_end:=tail-(.41 if coupe else .18)
+	var panels:Array=[]
+	panels.resize(rows[0].size()-1)
+	panels.fill("paint")
+	panels[0]="carbon"
+	skin(rows,panels)
+	var rear_post:=.63 if coupe else (.79 if rally else 1.17)
+	var roof_end:=tail-(.42 if coupe else .22)
 	var crown:=height-belt
 	var roof:Array=[]
-	for p in [[-1.13,.035],[-1.,.18],[-.37,.91],[-.21,1.],[.07,1.02],[rear_post,.97],[rear_post+.13,.88],[roof_end,.16],[roof_end+.06,.08]]:
+	for p in [[-1.18,.035],[-1.03,.177],[-.35,.899],[-.12,.99],[.27,1.038],[rear_post,.947],[rear_post+.2,.818],[roof_end,.151],[roof_end+.07,.04]]:
 		var z:float=p[0]
 		var y:float=belt+crown*p[1]+.043
-		var edge:=width*(.91-.195*float(p[1]))
+		var edge:=width*(.905-.22*float(p[1]))
 		var sill:=belt-.015+.027*z
 		roof.append([Vector3(.938*width,sill-.051,z),Vector3(.912*width,sill+.061,z),
 			Vector3(edge+.035,maxf(y-.045,sill+.067),z),Vector3(edge,y-.018,z),
-			Vector3(edge-.06,y,z),Vector3(0,y+.033,z)])
+			Vector3(edge-.067,y,z),Vector3(0,y+.052,z)])
 	skin(sub_rows(roof,4),["paint","glass","paint","paint","paint"],true)
 	# Close both ends down to the floor and wrap the bumpers around the corners.
 	for end in [-1.,1.]:
@@ -231,7 +278,7 @@ func build_panels(detail:bool)->void:
 		var z:float=row[0].z
 		for side in [-1.,1.]:
 			var flip:=Vector3(side,1.,1.)
-			for k in 7:
+			for k in row.size()-1:
 				var a:Vector3=row[k]*flip
 				var b:Vector3=row[k+1]*flip
 				var c:=Vector3(0,.18,z)
@@ -259,12 +306,20 @@ func build_panels(detail:bool)->void:
 	for side in [-1.,1.]:
 		var s:float=side
 		var x:=width*s
-		var head:=belt-.382
+		var head:=belt-.347
 		var back:=.716 if not coupe else .621
 		g.box("black",Vector3(x*.639,head,-nose-.015),Vector3(.332,.116,.05))
 		g.box("lamp",Vector3(x*.637,head+.026,-nose-.048),Vector3(.301,.028,.018))
 		g.box("lamp",Vector3(x*.778,head-.005,-nose-.048),Vector3(.025,.071,.018))
-		g.box("grid",Vector3(x*.667,.314,-nose-.023),Vector3(.24,.134,.04))
+		var vent:=Vector3(x*.679,.324,-nose-.036)
+		g.box("black",vent,Vector3(.239,.143,.038))
+		if detail:
+			for j in 3:
+				g.box("grid",vent+Vector3(0,(j-1)*.04,-.025),Vector3(.218,.012,.021))
+			for j in 4:
+				var beam:=Vector3(x*(.534+j*.054),head-.012,-nose-.041)
+				g.rod("chrome",beam,beam-Vector3.BACK*.019,.021,.019,Color.WHITE,8)
+				g.rod("lamp",beam-Vector3.BACK*.02,beam-Vector3.BACK*.022,.011,.011,Color.WHITE,8)
 		fascia("black",Vector3(x*.62,back,tail+.03),Vector3(.446,.154,.04))
 		g.box("red",Vector3(x*.62,back+.023,tail+.061),Vector3(.426,.036,.017))
 		g.box("red",Vector3(x*.71,back-.03,tail+.061),Vector3(.236,.023,.017))
@@ -277,9 +332,15 @@ func build_panels(detail:bool)->void:
 		g.rod("carbon",Vector3(.872*x,belt+.07,-.63),Vector3(x*1.047,belt+.164,-.56),.029)
 		g.ball("paint",Vector3(1.07*x,belt+.162,-.56),.111,Color.WHITE,14 if detail else 8,7 if detail else 4,Vector3(1.08,.55,.64))
 		g.box("glass",Vector3(1.07*x,belt+.17,-.496),Vector3(.151,.064,.012))
-		g.rod("black",Vector3(.916*x,belt+.019,.24),Vector3(.714*x,height+.021,.205),.037,.044)
+		g.rod("black",Vector3(.917*x,belt+.032,.24),Vector3(.69*x,height+.046,.204),.036,.042)
+		if detail:
+			g.rod("chrome",Vector3(.915*x,belt+.038,-.995),Vector3(.915*x,belt+.11,roof_end-.14),.008,.009)
+			g.box("grid",Vector3(.994*x,belt-.136,.075),Vector3(.015,.056,.23))
+			for i in 3:
+				var p:=Vector3(x*(.618+i*.04),back-.031,tail+.071)
+				g.box("red",p,Vector3(.017,.038,.012))
 		g.box("carbon",Vector3(.982*x,.204,0),Vector3(.06,.102,1.62))
-		g.box("chrome",Vector3(.991*x,belt-.14,.13),Vector3(.038,.031,.165))
+		g.box("chrome",Vector3(1.002*x,belt-.14,.078),Vector3(.038,.031,.165))
 		if detail:
 			for k in [-.7,.29]:
 				g.rod("grid",Vector3(.99*x,belt-.064,k),Vector3(.978*x,.215,k+.027),.006,.005,Color.WHITE,4)
@@ -287,7 +348,7 @@ func build_panels(detail:bool)->void:
 				for i in 16:
 					var a:=PI*i/16.
 					var b:=PI*(i+1)/16.
-					var center:=Vector3(x,.345,axle_z)
+					var center:=Vector3(x*1.018,.345,axle_z)
 					g.rod("carbon",center+Vector3(0,.443*sin(a),.443*cos(a)),center+Vector3(0,.443*sin(b),.443*cos(b)),.02,.02,Color.WHITE,4)
 	if rally:
 		for side in [-1.,1.]:
@@ -333,6 +394,7 @@ func build_panels(detail:bool)->void:
 func finish_car(detail:bool)->void:
 	coat(body_mesh)
 	if detail:
+		build_interior()
 		light=SpotLight3D.new()
 		light.position=Vector3(0,.78,-2.33)
 		light.rotation.x=-.075
@@ -355,7 +417,7 @@ func finish_car(detail:bool)->void:
 			if detail:
 				# Brake calipers mount on the upright, independent of rim rotation.
 				var at:=disc.position+Vector3(signf(x)*.103,.042,.181)
-				g.box("caliper",at,Vector3(.036,.132,.068),Color.WHITE,Basis(Vector3.RIGHT,.21))
+				g.box("caliper",at-Vector3(signf(x)*.074,0,0),Vector3(.046,.15,.064),Color.WHITE,Basis(Vector3.RIGHT,.21))
 	if detail:g.finish(self,"Brake calipers")
 
 func build_wheels(detail:bool,compact:bool=false)->Mesh:
@@ -421,16 +483,20 @@ func sub_rows(rows:Array,sub:int)->Array:
 	out.append(rows[n-1])
 	return out
 
-func skin(rows:Array,keys:Array,cabin:bool=false)->void:
+func skin(rows:Array,keys:Array,greenhouse:bool=false)->void:
 	for sign_x in [-1.0,1.0]:
 		var mirror:=Vector3(sign_x,1,1)
 		for i in rows.size()-1:
 			for j in keys.size():
 				var k:String=keys[j]
-				if cabin:
+				if not greenhouse and j==keys.size()-1 and not g.simplified:
+					var z:float=rows[i][0].z
+					if z>-.97 and z<1.21:continue
+				if greenhouse:
+					if j==1 and i>=22:k="paint"
 					if i<=8 or i>=23:
 						# Windscreen (front rows) and rear window (back rows): glass across the width with painted pillars.
-						if j==0 or j==2:k="paint"
+						if j==0 or j==2 or (j==1 and i>=23):k="paint"
 						else:k="glass"
 					elif j==4:
 						k="paint"

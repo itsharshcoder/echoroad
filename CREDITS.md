@@ -2,7 +2,7 @@
 
 ## Suri bodywork
 
-[CarConcept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted exterior mesh in `game/assets/suri.glb` and the reduced geometry version in `game/assets/suri_mobile.glb`. Rescaled and reoriented, combined panels, removed logos, cabin details and wheels, and replaced all source materials and textures.
+[CarConcept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted exterior mesh in `game/assets/suri.glb` and the reduced geometry version in `game/assets/suri_mobile.glb`. Rescaled and reoriented, combined panels, removed logos and replaced all source materials and textures. The adapted seats, dash, steering assembly, brake discs, tyres and rims are separate reduced meshes in `game/assets/cockpit.glb` and `game/assets/forged.glb`. Both derive from the same CarConcept source under CC BY 4.0.
 
 The wheel meshes, trim, other vehicle meshes, coastline, city geometry, vegetation, interface, launcher icon and procedural motor sounds were created for Echo Roads. Text uses the Godot fallback font.
 
