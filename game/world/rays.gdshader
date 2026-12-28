@@ -82,7 +82,7 @@ void fragment() {
 	col += warmth * (vec3(0.06, 0.028, -0.035) * smoothstep(0.42, 1.0, luma) + vec3(0.018, 0.023, 0.03) * (1.0 - smoothstep(0.0, 0.42, luma)));
 	col += night * vec3(.006, .012, .024) * (1.0 - luma);
 	// Preserve detail on the shaded side of buildings and in dark paint.
-	col += vec3(.053,.068,.078)*(1.-smoothstep(.0,.32,luma))*(1.-night*.61);
+	col += vec3(.031,.044,.053)*(1.-smoothstep(.0,.32,luma))*(1.-night*.61);
 	col += vec3(1.0, 0.32, 0.18) * flash * 0.4;
 	float v = distance(uv, vec2(0.5, 0.5));
 	col *= 1.0 - vignette * smoothstep(0.34, 0.98, v);

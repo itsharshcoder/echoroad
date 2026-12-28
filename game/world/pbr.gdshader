@@ -33,6 +33,7 @@ uniform bool mirror_active = false;
 uniform sampler2D mirror_tex : source_color, filter_linear, repeat_disable;
 uniform mat4 mirror_matrix;
 uniform bool roadway = false;
+uniform float residual_water = 0.;
 
 float grain(vec2 p) {
 	vec3 h = fract(p.xyx * vec3(.1031,.103,.0973));
@@ -156,9 +157,18 @@ void fragment() {
 	// Wet pores preserve the roughness map. Only connected pools become mirrors.
 	float wet = clamp(wetness, 0., 1.);
 	float pool = 0.;
-	if (wet>.001) {
+	if (wet>.001 || residual_water>.001) {
 		float relief = value_noise(wpos.xz*.47)*.57+value_noise(wpos.xz*1.58)*.27+noise*.16;
 		pool = smoothstep(.43,.73,relief) * smoothstep(.72,.98,gn.y);
+		float drops = wet;
+		if (residual_water>.001) {
+			// Sheltered shallow pools remain in depressions after the sky clears.
+			float basin = .55*value_noise(wpos.xz*vec2(.21,.416))
+				+.32*relief+.13*value_noise(wpos.xz*4.2);
+			float edge = smoothstep(.573,.641,basin);
+			wet = max(wet,residual_water*(.072+.918*edge));
+			pool = max(pool,edge);
+		}
 		col *= mix(1.,.7-.17*pool,wet);
 		r = mix(r,.27-.173*pool,wet*(.52+.48*pool));
 		if (mirror_active) {
@@ -166,8 +176,8 @@ void fragment() {
 			vec2 uv = clip.xy/max(.001,clip.w)*vec2(.5,-.5)+.5;
 			vec2 rim = min(uv,1.-uv);
 			float fade = smoothstep(.005,.065,min(rim.x,rim.y))*(1.-far_mix);
-			vec2 drips = raindrop(wpos.xz*1.81,TIME)+raindrop(wpos.zx*2.39+.37,TIME*1.2);
-			wn = normalize(wn+vec3(drips.x,0.,drips.y)*.049*pool*fade);
+			vec2 drips = drops*(raindrop(wpos.xz*1.81,TIME)+raindrop(wpos.zx*2.39+.37,TIME*1.2));
+			wn = normalize(mix(wn,gn,pool*wet*.82)+vec3(drips.x,0.,drips.y)*.049*pool*fade);
 			vec2 warp = (wn.xz-gn.xz)*.047 + drips*.003;
 			vec3 scene = texture(mirror_tex,uv+warp).rgb;
 			float fresnel = pow(1.-clamp(dot(gn,vdir),0.,1.),3.);
@@ -177,7 +187,16 @@ void fragment() {
 		}
 	}
 	if (roadway) {
-		col *= .955+.09*value_noise(wpos.xz*.116);
+		float erosion = value_noise(wpos.xz*.32);
+		float patch = smoothstep(.29,.77,erosion);
+		vec2 cut = mat2(vec2(.82,.57),vec2(-.57,.82))*uy*.716;
+		vec3 aggregate = texture(albedo_tex,cut).rgb*tint*COLOR.rgb;
+		col *= mix(vec3(1.),clamp(aggregate/max(alb*tint*COLOR.rgb,vec3(.035)),vec3(.36),vec3(1.5)),patch*.74);
+		col *= .79+.25*value_noise(wpos.xz*.116);
+		// Fine fissures only in worn asphalt, fading before they alias.
+		float gap = abs(value_noise(wpos.xz*1.15+erosion*.67)+.08*value_noise(wpos.xz*8.)-.56);
+		float crack=(1.-smoothstep(.005,.029,gap))*smoothstep(.53,.72,erosion)*(1.-far_mix);
+		col *= 1.-crack*.64*(1.-pool*wet);
 	}
 
 	ALBEDO = col;

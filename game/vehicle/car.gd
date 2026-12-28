@@ -182,7 +182,32 @@ func set_detail(q:int)->void:
 		elif source==g.mats.glass:body_mesh.set_surface_override_material(i,window_finish if q>0 else coatings[1])
 		else:body_mesh.set_surface_override_material(i,null)
 
+func aerofoil()->void:
+	# A swept, cambered carbon wing supported by two pairs of uprights.
+	for s in [-1.,1.]:
+		var x:float=s*.48
+		var foot:=Vector3(x,.94,1.55)
+		g.box("carbon",foot,Vector3(.117,.058,.34))
+		g.rod("carbon",foot-Vector3.BACK*.117,Vector3(x,1.206,1.86),.036,.026,Color.WHITE,6)
+		g.rod("carbon",foot+Vector3.BACK*.128,Vector3(x,1.203,1.93),.03,.035,Color.WHITE,6)
+		for j in 8:
+			var t:=j/8.
+			var u:=(j+1)/8.
+			var a:=Vector3(t*s*1.046,1.213+.049*t*t,1.676+.106*t*t)
+			var b:=Vector3(u*s*1.046,1.213+.049*u*u,1.676+.106*u*u)
+			var rear:=Vector3(0,.041,.294)
+			var lip:=Vector3(0,.064,.296)
+			var under:=Vector3(0,-.041,.027)
+			g.quad("carbon",a,b,b+rear,a+rear)
+			g.quad("carbon",a+under,b+under,b,a)
+			g.quad("carbon",a+rear,b+rear,b+under,a+under)
+			g.quad("grid",a+rear,b+rear,b+lip,a+lip)
+		var end:=Vector3(s*1.044,1.26,1.767)
+		g.quad("carbon",end-Vector3.UP*.073,end+Vector3.UP*.027,end+Vector3(0,.095,.342),end+Vector3(0,-.098,.316))
+		g.rod("grid",end+Vector3.UP*.026,end+Vector3(0,.095,.342),.011,.008,Color.WHITE,4)
+
 func sport_trim()->void:
+	aerofoil()
 	# Wrap the light strip, dark rear valance and air intakes to the body.
 	for side in [-1.0,1.0]:
 		var s:float=side
@@ -200,12 +225,12 @@ func sport_trim()->void:
 			g.quad("carbon",Vector3(x,.252,z-.016),Vector3(u,.252,w-.016),Vector3(u,.409+.072*b*b,w+.01),Vector3(x,.409+.072*a*a,z+.01))
 			g.quad("black",Vector3(x,.205,-2.206+.235*a*a),Vector3(u,.205,-2.206+.235*b*b),Vector3(u,.377-.072*b,-2.246+.215*b*b),Vector3(x,.377-.072*a,-2.246+.215*a*a))
 		for i in 4:
-			g.box("carbon",Vector3(s*(.1+i*.12),.165,1.874),Vector3(.019,.092,.212))
+			g.box("carbon",Vector3(s*(.1+i*.12),.189,1.872),Vector3(.019,.126,.258),Color.WHITE,Basis(Vector3.RIGHT,-.2))
 		g.box("red",Vector3(.745*s,.364,1.892),Vector3(.18,.023,.022))
 		for i in 3:
 			var tilt:=Basis(Vector3.UP,s*.168)
 			var slot:=Vector3(.65*s,.482+i*.041,1.912-i*.002)
-			g.box("black",slot,Vector3(.251,.032,.045),Color.WHITE,tilt)
+			g.box("black",slot-Vector3.BACK*.009,Vector3(.265,.042,.042),Color.WHITE,tilt)
 			g.box("grid",slot+Vector3(.002*s,.014,.023),Vector3(.25,.009,.016),Color.WHITE,tilt)
 		var pipe:=Vector3(s*.612,.255,1.944)
 		g.rod("chrome",pipe-Vector3.BACK*.156,pipe,.069,.071,Color.WHITE,16)
@@ -214,10 +239,11 @@ func sport_trim()->void:
 			var a:=j*.062
 			g.box("grid",Vector3(s*(.42+a),.271,-2.19+a*.35),Vector3(.015,.086,.014),Color.WHITE,Basis(Vector3.UP,s*.4))
 	g.box("steel",Vector3(0,.726,1.948),Vector3(.063,.063,.018),Color.WHITE,Basis(Vector3.BACK,.785))
-	g.box("black",Vector3(0,.333,1.972),Vector3(.478,.133,.032))
+	g.box("chrome",Vector3(0,.333,1.972),Vector3(.504,.155,.031))
+	g.box("black",Vector3(0,.333,1.977),Vector3(.486,.138,.031))
 	var plate:=Label3D.new()
 	plate.text="E R   •   0 9"
-	plate.position=Vector3(0,.327,1.991)
+	plate.position=Vector3(0,.33,1.997)
 	plate.font_size=50
 	plate.pixel_size=.00152
 	plate.outline_size=0

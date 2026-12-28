@@ -244,9 +244,9 @@ func build()->void:
 				if not on_bypass:strip("white",d,e,5.44*s,5.56*s,.02,.02,1,1,fade)
 				if not on_bypass:strip("gravel",d,e,5.74*s,7.79*s,.004,.004,1,2,Color(.66,.64,.57))
 			elif not on_bypass:
-				strip("line",d,e,.085*s,.2*s,.02,.02)
-				strip("white",d,e,6.74*s,6.9*s,.021,.021)
-				if i%3==0:strip("white",d,e,3.54*s,3.66*s,.02,.02)
+				strip("line",d,e,.085*s,.2*s,.02,.02,1.,1.,Color(.76,.69,.51))
+				strip("white",d,e,6.74*s,6.9*s,.021,.021,1.,1.,Color(.72,.71,.65))
+				if i%3==0:strip("white",d,e,3.54*s,3.66*s,.02,.02,1.,1.,Color(.78,.77,.7))
 
 			if town and not on_bypass:
 				# Raised kerb and POM cobblestone sidewalk.
@@ -671,6 +671,7 @@ func set_weather(rain:float,night:float,golden:float)->void:
 		river_mat.set_shader_parameter("sun_dir",(water.get_shader_parameter("sun_dir") as Vector3))
 		river_mat.set_shader_parameter("sun_color",water.get_shader_parameter("sun_color"))
 	g.mats.sign.set_shader_parameter("emission_energy",night*.52+golden*.085)
+	g.mats.loggia.set_shader_parameter("evening",night+.19*golden)
 	g.mats.window.set_shader_parameter("evening",night*.88+golden*.33+rain*.14+.066)
 	for m in g.glow_mats:
 		var base:=float(m.get_meta("day_energy",0.0))

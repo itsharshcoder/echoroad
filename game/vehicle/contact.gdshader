@@ -10,5 +10,6 @@ void fragment() {
 	float d = length(pow(q, vec2(3.0)));
 	float a = (1.0 - smoothstep(0.1, spread, d));
 	ALBEDO = vec3(0.004, 0.01, 0.02);
-	ALPHA = strength * a * a * (3.0 - 2.0 * a);
+	float tyre = 1.-smoothstep(.04,.23,length((q-vec2(.61,.5))*vec2(.88,1.2)));
+	ALPHA = min(.86,strength*a*a*(3.-2.*a)+tyre*.31);
 }

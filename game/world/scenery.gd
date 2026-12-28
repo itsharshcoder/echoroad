@@ -32,6 +32,7 @@ func populate(road_node:Node3D,builder:RefCounted)->void:
 	valley_props()
 	landmarks()
 	promenade()
+	preload("res://world/boulevard.gd").new().build(road,g)
 	marina()
 	mountains()
 	east_ranges()
@@ -122,8 +123,10 @@ func foliage_meshes()->void:
 			var p:Vector3=road.land(d,x)
 			if s<0. and absf(d-44.)<4.:p=road.land(49.2,x)
 			if s>0:p=road.land(d,10.5+1.2*sin(i))
-			var size:=1.04+.28*sin(i*2.5+s)
-			palms.append(Transform3D(Basis(Vector3.UP,i*.71).scaled(Vector3.ONE*size),p-Vector3.UP*.25))
+			var size:=1.08+.31*sin(i*2.5+s)
+			var radial:=.94+.14*cos(i*1.67+s)
+			var pose:=Basis(Vector3.UP,i*2.41+s).scaled(Vector3(radial,size,radial))
+			palms.append(Transform3D(pose,p-Vector3.UP*.25))
 	# Grass and flowers crowd the verges.
 	for i in 2600:
 		var d:=random.randf()*n
@@ -245,9 +248,10 @@ func make_palm()->Mesh:
 		var ang:=i*2.39996+random.randf_range(-.12,.12)
 		var side:=Vector3(cos(ang),0,sin(ang))
 		var normal:=side.cross(Vector3.UP)
-		var droop:=.86+.43*cos(i*1.76)
-		var length:=random.randf_range(3.22,4.38)
-		var tilt:=random.randf_range(.44,1.43)+(.76 if i%5==0 else 0.)
+		var droop:=.91+.56*cos(i*1.76)
+		var length:=random.randf_range(3.38,4.86)
+		var tilt:=random.randf_range(.46,1.54)+(.73 if i%5==0 else 0.)
+		if i%5==0:length*=.48;droop*=.28
 		var prev_l:=top+side*.1
 		var prev_r:=top+side*.1+normal*.03
 		var steps:=5
@@ -256,17 +260,17 @@ func make_palm()->Mesh:
 			var t1:=float(j+1)/steps
 			var c0:=top+side*(t0*length)+Vector3.UP*(sin(t0*PI*.65)*tilt*1.84-t0*t0*droop*2.84)
 			var c1:=top+side*(t1*length)+Vector3.UP*(sin(t1*PI*.65)*tilt*1.84-t1*t1*droop*2.84)
-			var w0:float=0.29+0.28*sin(clampf(t0,0.05,1.0)*PI)
-			var w1:float=0.29+0.28*sin(clampf(t1,0.05,1.0)*PI)
-			var l0:=c0-normal*w0
-			var r0:=c0+normal*w0
-			var l1:=c1-normal*w1
-			var r1:=c1+normal*w1
+			var w0:float=0.055+0.69*pow(maxf(0.,sin(t0*PI)),.62)
+			var w1:float=0.055+0.69*pow(maxf(0.,sin(t1*PI)),.62)
+			var l0:=c0-normal.rotated(side,.56*sin(ang+3.*t0))*w0
+			var r0:=c0+normal.rotated(side,.56*sin(ang+3.*t0))*w0
+			var l1:=c1-normal.rotated(side,.56*sin(ang+3.*t1))*w1
+			var r1:=c1+normal.rotated(side,.56*sin(ang+3.*t1))*w1
 			if j==0:
 				l0=prev_l-normal*.05
 				r0=prev_r+normal*.05
 			var shade:float=0.8+0.2*random.randf()
-			g.quad_uv("palm_leaf",l0,r0,r1,l1,Vector2(0,t0),Vector2(1,t0),Vector2(1,t1),Vector2(0,t1),Color(shade*1.05,shade,shade*.8))
+			g.quad_uv("palm_leaf",l0,r0,r1,l1,Vector2(0,t0),Vector2(1,t0),Vector2(1,t1),Vector2(0,t1),Color(shade*(.97+.16*droop),shade,shade*.82))
 	for i in 4:
 		var a:=i*1.55
 		g.ball("bark",top+Vector3(cos(a)*.28,-.42,sin(a)*.28),.2,Color(.5,.42,.28),6,4)

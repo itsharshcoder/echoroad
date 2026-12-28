@@ -64,7 +64,7 @@ void fragment() {
 
 	float ndv = clamp(dot(n, v), 0.0, 1.0);
 	float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
-	float gloss = tinted ? 1.12 : .74;
+	float gloss = tinted ? 1.04 : .88;
 	// A low reflection catches the road and a cool band picks up the horizon.
 	vec3 ground = vec3(.076,.085,.098) * env;
 	refl = mix(ground, refl, smoothstep(-.42,.03,r.y));
@@ -74,7 +74,10 @@ void fragment() {
 	float spec = pow(max(dot(normalize((VIEW_MATRIX * vec4(fwn, 0.0)).xyz), normalize((VIEW_MATRIX * vec4(hn, 0.0)).xyz)), 0.0), tinted ? 220.0 : 160.0);
 	float glint = pow(max(dot(reflect(-sun_dir, fwn), wv), 0.0), 48.0) * smoothstep(0.62, 0.95, h1) * (tinted ? 0.1 : 1.0);
 
-	vec3 base = lacquer * (tinted ? 0.47 : 0.75);
+	// Stacked candy paint over a darker base. Restore curvature around
+	// the rear haunches, with a subtle shift at grazing angles.
+	float coat = .48+.25*smoothstep(-.37,.78,wn.y)+.16*pow(1.-ndv,2.);
+	vec3 base = lacquer * (tinted ? .39 : coat);
 	if (clubsport && abs(local_pos.x)>.82) {
 		// The side graphic follows both door stampings into the rear fender.
 		float slope = local_pos.y - .29 - .25*smoothstep(-.55,1.58,local_pos.z);
@@ -98,7 +101,7 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS = 0.13;
 
 	float horizon = exp(-abs(r.y)*8.);
-	vec3 bounce = base*(.078+.088*max(0.,wn.y))*(.3+.7*daylight);
+	vec3 bounce = base*(.04+.067*max(0.,wn.y))*(.3+.7*daylight);
 	// Darker lower panels pick up occlusion from the sill and road.
 	float sill = smoothstep(.11,.62,local_pos.y);
 	AO = mix(.46,1.,sill);
@@ -106,6 +109,6 @@ void fragment() {
 #ifdef CABIN
 	ALPHA = clamp(.66+.38*fres+.15*wet, .66, .97);
 #endif
-	EMISSION = bounce + refl * (fres+(tinted ? .11 : .052)+.125*horizon) * gloss * reflection_strength
+	EMISSION = bounce + refl * (fres+(tinted ? .11 : .052)+.112*horizon) * gloss * reflection_strength
 		+ sun_color * (spec * 0.22 + glint * flake_amt * 0.7) * clamp(daylight, 0.0, 1.2) * (tinted ? 0.9 : 1.0);
 }

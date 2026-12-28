@@ -87,6 +87,7 @@ var post_layer:=CanvasLayer.new()
 var post_rect:=ColorRect.new()
 var post_mat:=ShaderMaterial.new()
 var sky_alt:=""
+var dawn:=0.
 var air:=preload("res://world/weather_fx.gd").new()
 # Planar reflection for the hero car paint
 var refl_viewport:=SubViewport.new()
@@ -363,6 +364,7 @@ func weather()->void:
 	golden=smoothstep(115,191,phase)*(1.0-smoothstep(315,370,phase))
 	night=smoothstep(490,565,phase)*(1.0-smoothstep(670,720,phase))
 	rain=smoothstep(345,394,phase)*(1.0-smoothstep(484,542,phase))
+	dawn=1.-smoothstep(22.,83.,minf(phase,720.-phase))
 	motor.wet=rain
 	road.flooding=(phase>=360 and phase<540) if run.index<0 else (run.index==2 and run.rescued)
 	road.sea_level(0.45 if road.flooding else -1.6)
@@ -381,30 +383,33 @@ func weather()->void:
 	road.shop=profile.data.help>=3 or run.index==4 or benchmark
 	road.market_gate.visible=not road.shop
 	road.obstacles.visible=road.gate
-	sun.light_color=Color("fff0db").lerp(Color("ffb673"),golden).lerp(Color("8fb2ff"),night)
+	sun.light_color=Color("fff0db").lerp(Color("ffcf99"),dawn).lerp(Color("ffb673"),golden).lerp(Color("8fb2ff"),night)
 	sun.light_energy=lerpf(.92-.63*rain-.18*golden,.12,night)
 	var canyon:=smoothstep(.021,.08,road.frac(motor.along))*(1.-smoothstep(.381,.432,road.frac(motor.along)))
 	var solar:=sin(phase*TAU/720.)
 	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-14+golden*3,canyon)-solar*3.,-67+126*golden+night*14+canyon*(-118-126*golden)+solar*8.,0)
+	# Early sun crosses the promenade from over the bay.
+	sun.rotation_degrees=sun.rotation_degrees.lerp(Vector3(-16.,-123.,0.),dawn*(1.-canyon))
 	# Cool moon fill so the city stays readable at night.
-	moon.light_energy=lerpf(.29-.14*rain,.76,night)
+	moon.light_energy=lerpf(.23-.12*rain,.67,night)
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=true
 	sun.light_angular_distance=.68+rain*1.42
 	sun.shadow_opacity=.74-.14*golden-.29*rain
 	sun.shadow_blur=1.16+.42*golden+.64*rain
-	env.background_energy_multiplier=lerpf(1.34-.88*rain-.8*golden,.046,night)
+	env.background_energy_multiplier=lerpf(1.17-.67*rain-.58*golden-.16*dawn,.046,night)
 	env.ambient_light_color=Color("afc9e3").lerp(Color("dfcadd"),golden).lerp(Color("6d88bc"),night)
 	env.ambient_light_sky_contribution=.56-.21*night-.12*golden
-	env.ambient_light_energy=.77-.48*night-.12*rain+.08*golden
+	env.ambient_light_energy=.72-.43*night-.085*rain+.08*golden
 	env.tonemap_exposure=1.075-.14*golden-.11*rain
-	env.fog_density=.00093+rain*.0031+night*.0011
-	env.fog_light_color=Color("89a6c3").lerp(Color("ba896b"),golden).lerp(Color("16283e"),night)
+	env.fog_density=.00106+rain*.00265+night*.0011+dawn*.00082
+	env.fog_light_color=Color("91adbf").lerp(Color("e9c4a4"),dawn).lerp(Color("ba896b"),golden).lerp(Color("16283e"),night)
 	env.glow_intensity=.32+night*.11
-	env.adjustment_saturation=1.035-golden*.055-rain*.075
+	env.adjustment_saturation=.968-golden*.042-rain*.051
 	env.adjustment_contrast=1.01-golden*.025
 	road.show_district(motor.along)
 	road.set_weather(rain,night,golden)
+	road.route_road.set_shader_parameter("residual_water",dawn if quality>0 else 0.)
 	road.shop_lights(motor.along,night+.66*golden+.35*rain+.16*(1.-night))
 	# Sky panorama follows the time of day: blue day sky, warm sunset, starry night.
 	var want:String=HDR
@@ -412,7 +417,7 @@ func weather()->void:
 	elif golden>.55:want=HDR_SUNSET
 	# Fade into each exposure over the approaching weather interval.
 	var sky_b:String=HDR_NIGHT if night>0. else HDR_SUNSET
-	var weight:=night if night>0. else golden
+	var weight:=night if night>0. else maxf(golden,dawn*.484)
 	if sky_b!=sky_alt:
 		sky_alt=sky_b
 		atmosphere.set_shader_parameter("alternate",load(sky_b))
@@ -424,7 +429,7 @@ func weather()->void:
 	atmosphere.set_shader_parameter("sun_dir",sun_dir)
 	atmosphere.set_shader_parameter("dark",night)
 	atmosphere.set_shader_parameter("cloud",rain)
-	atmosphere.set_shader_parameter("dusk",golden)
+	atmosphere.set_shader_parameter("dusk",golden+dawn*.47)
 	road.water.set_shader_parameter("sun_dir",sun_dir)
 	road.river_mat.set_shader_parameter("sun_dir",sun_dir)
 	for surface in [road.water,road.river_mat]:surface.set_shader_parameter("sky_tex",pano_ref)
@@ -763,13 +768,13 @@ func follow(dt:float,snap:bool=false)->void:
 	var rear:=Basis(Vector3.UP,chasing).z
 	var p:=driver.position
 	var sp:=absf(motor.speed)
-	var target_fov:=60.0+clampf(sp/maxf(1.0,motor.speed_limit),0.0,1.0)*20.0+(6.0 if motor.boosting else 0.0)
+	var target_fov:=(54. if cam==0 else 60.)+clampf(sp/maxf(1.0,motor.speed_limit),0.0,1.0)*19.0+(6.0 if motor.boosting else 0.0)
 	camera.fov=lerpf(camera.fov,minf(82.0,target_fov),minf(1.0,dt*5.0))
 	if cam==0:
-		var dist:=6.35+clampf(sp*.03,0.0,1.4)
-		var target:=p+rear*dist+Vector3.UP*(2.22+motor.pitch*-1.0+motor.compression*.4)
+		var dist:=5.83+clampf(sp*.024,0.,1.13)
+		var target:=p+rear*dist+Vector3.UP*(1.93+motor.pitch*-1.0+motor.compression*.4)
 		camera.position=target
-		var look:Vector3=p-rear*2.8+Vector3.UP*(.98+motor.pitch*5.2)+road.tangent(motor.along+12)*.4
+		var look:Vector3=p-rear*2.8+Vector3.UP*(.97+motor.pitch*5.2)+road.tangent(motor.along+12)*.4
 		var sh:float=motor.shake+(0.3 if motor.boosting else 0.0)*(sp/55.0)
 		if profile.data.shake:look+=Vector3(rng.randf_range(-.2,.2),rng.randf_range(-.15,.15),0)*sh*.55
 		camera.look_at(look)
@@ -809,7 +814,7 @@ func update_post()->void:
 	post_mat.set_shader_parameter("dof",.07 if mode=="garage" or mode=="photo" else 0.0)
 	post_mat.set_shader_parameter("night",night)
 	post_mat.set_shader_parameter("rain",rain)
-	post_mat.set_shader_parameter("warmth",golden)
+	post_mat.set_shader_parameter("warmth",golden*.81+dawn*.34)
 	post_mat.set_shader_parameter("flash",flash)
 	post_mat.set_shader_parameter("vignette",.14)
 
@@ -818,7 +823,7 @@ func update_reflection()->void:
 	if not review and (mode not in ["garage","drive","home","photo"] or Engine.get_process_frames()%2!=0):return
 	# Reuse the paint camera for puddles during rain. Never bind the
 	# viewport texture to a surface visible to its own camera.
-	var wet:=rain>.18 and mode in ["drive","photo"]
+	var wet:=(rain>.18 or dawn>.06) and mode in ["drive","photo"]
 	var xf:=camera.global_transform
 	var fwd:=-xf.basis.z
 	var up:=xf.basis.y
@@ -956,7 +961,7 @@ func lighting()->void:
 	sun.directional_shadow_blend_splits=true
 	sun.directional_shadow_fade_start=.85
 	sun.shadow_bias=.05
-	sun.shadow_normal_bias=1.5
+	sun.shadow_normal_bias=.86
 	sun.shadow_blur=1.4
 	sun.light_angular_distance=.7
 
@@ -993,6 +998,10 @@ func shots()->void:
 	camera.look_at(road.pos(57.,-12.,4.))
 	camera.fov=54
 	await take("promenade")
+	camera.position=driver.position+driver.basis*Vector3(-2.15,1.86,5.57)
+	camera.look_at(driver.position-driver.basis.z*.87+Vector3.UP*1.12)
+	camera.fov=43.
+	await take("daybreak")
 	var rendered:Transform3D=road.cabins.get_instance_transform(0)
 	print("GONDOLA ",before.origin," -> ",after.origin," rendered ",rendered.origin)
 	if rendered.origin.distance_to(after.origin)>.01:push_error("Cabin transform after draw")

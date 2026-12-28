@@ -1,5 +1,11 @@
 # Engineering decisions
 
+## Promenade at daybreak
+
+- Use the supplied drive as a reference for camera distance, layered streets and the relationship of dawn light to shade. Build the hotel massing, planting and aerofoil with original geometry and existing licensed materials.
+- First Shift begins with pools left by an earlier shower. Keep these cosmetic and use the local road mirror. Active storms retain their own grip and standing-water rules.
+- Keep the hillside and planted beds on Medium and High. Check the normal driving camera alongside the daybreak detail shot. Retain Low budgets including the separated Echo.
+
 ## First Shift and Android frame pacing
 
 - On a fresh profile start on the road in First Shift. Offer a storm race against that exact drive. Keep its replay and checkpoint times separate from the saved best. The rematch changes the open lane at each gate and water reduces momentum.
