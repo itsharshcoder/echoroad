@@ -165,7 +165,7 @@ void fragment() {
 			// Sheltered shallow pools remain in depressions after the sky clears.
 			float basin = .55*value_noise(wpos.xz*vec2(.21,.416))
 				+.32*relief+.13*value_noise(wpos.xz*4.2);
-			float edge = smoothstep(.573,.641,basin);
+			float edge = smoothstep(.553,.654,basin);
 			wet = max(wet,residual_water*(.072+.918*edge));
 			pool = max(pool,edge);
 		}
@@ -183,7 +183,7 @@ void fragment() {
 			float fresnel = pow(1.-clamp(dot(gn,vdir),0.,1.),3.);
 			float strength = (.057+.54*pool)*(.51+.49*fresnel)*wet*fade;
 			col *= 1.-strength*.61;
-			EMISSION = scene*strength;
+			EMISSION = scene*strength*mix(1.,.88,residual_water);
 		}
 	}
 	if (roadway) {

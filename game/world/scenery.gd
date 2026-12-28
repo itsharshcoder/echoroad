@@ -232,7 +232,7 @@ func instances(transforms:Array[Transform3D],mesh:Mesh,reach:float)->void:
 		road.add_child(obj)
 
 func make_palm()->Mesh:
-	var lean:=Vector3(1.46,0,.36)
+	var lean:=Vector3(1.12,0,.29)
 	var pts:Array[Vector3]=[]
 	var seg:=9
 	for i in seg+1:
@@ -248,10 +248,12 @@ func make_palm()->Mesh:
 		var ang:=i*2.39996+random.randf_range(-.12,.12)
 		var side:=Vector3(cos(ang),0,sin(ang))
 		var normal:=side.cross(Vector3.UP)
-		var droop:=.91+.56*cos(i*1.76)
+		var droop:=.87+.38*cos(i*1.76)
 		var length:=random.randf_range(3.38,4.86)
-		var tilt:=random.randf_range(.46,1.54)+(.73 if i%5==0 else 0.)
-		if i%5==0:length*=.48;droop*=.28
+		var tilt:=random.randf_range(.54,1.46)+(.73 if i%5==0 else 0.)
+		if i%5==0:
+			length*=.55
+			droop*=.37
 		var prev_l:=top+side*.1
 		var prev_r:=top+side*.1+normal*.03
 		var steps:=5
@@ -260,8 +262,8 @@ func make_palm()->Mesh:
 			var t1:=float(j+1)/steps
 			var c0:=top+side*(t0*length)+Vector3.UP*(sin(t0*PI*.65)*tilt*1.84-t0*t0*droop*2.84)
 			var c1:=top+side*(t1*length)+Vector3.UP*(sin(t1*PI*.65)*tilt*1.84-t1*t1*droop*2.84)
-			var w0:float=0.055+0.69*pow(maxf(0.,sin(t0*PI)),.62)
-			var w1:float=0.055+0.69*pow(maxf(0.,sin(t1*PI)),.62)
+			var w0:float=0.074+0.66*pow(maxf(0.,sin(t0*PI)),.62)
+			var w1:float=0.074+0.66*pow(maxf(0.,sin(t1*PI)),.62)
 			var l0:=c0-normal.rotated(side,.56*sin(ang+3.*t0))*w0
 			var r0:=c0+normal.rotated(side,.56*sin(ang+3.*t0))*w0
 			var l1:=c1-normal.rotated(side,.56*sin(ang+3.*t1))*w1
@@ -269,7 +271,7 @@ func make_palm()->Mesh:
 			if j==0:
 				l0=prev_l-normal*.05
 				r0=prev_r+normal*.05
-			var shade:float=0.8+0.2*random.randf()
+			var shade:float=.75+.18*random.randf()
 			g.quad_uv("palm_leaf",l0,r0,r1,l1,Vector2(0,t0),Vector2(1,t0),Vector2(1,t1),Vector2(0,t1),Color(shade*(.97+.16*droop),shade,shade*.82))
 	for i in 4:
 		var a:=i*1.55
@@ -1000,8 +1002,8 @@ func promenade()->void:
 			if side>0:
 				g.quad("brick",road.pos(d,outside,-.52),road.pos(d,outside,1.05),road.pos(d+3.,outside,1.05),road.pos(d+3.,outside,-.52),white)
 				g.quad("kerb",road.pos(d,10.57,1.06),road.pos(d,11.13,1.06),road.pos(d+3.,11.13,1.06),road.pos(d+3.,10.57,1.06),white)
-	for i in 7:
-		var d:=14.+i*17.8
+	for i in 4:
+		var d:=17.+i*30.2
 		var side:=1. if i%2 else -1.
 		var b:Basis=road.orient(d)
 		var p:Vector3=road.pos(d,side*9.2)

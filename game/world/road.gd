@@ -529,16 +529,19 @@ func update_ramp()->void:
 		var b:=lerpf(d,end,(i+1)/13.0)
 		var y:=.027+h*clampf((a-d)/18,0,1)
 		var z:=.027+h*clampf((b-d)/18,0,1)
-		g.quad("tar",pos(a,2,y),pos(a,6.7,y),pos(b,6.7,z),pos(b,2,z))
+		g.quad("metal",pos(a,2,y),pos(a,6.7,y),pos(b,6.7,z),pos(b,2,z),Color("79736f"))
 		for side in [2.,6.7]:
-			g.quad("tar",pos(a,side),pos(b,side),pos(b,side,z),pos(a,side,y))
+			g.quad("metal",pos(a,side),pos(b,side),pos(b,side,z),pos(a,side,y),Color("484549"))
+			if i>0:
+				var crossbar:Vector3=pos(a,side,y*.5)
+				g.box("tar",crossbar,Vector3(.061,y,.096),Color.WHITE,orient(a))
 			var inner:float=side+.11*signf(4.-side)
 			g.quad("line",pos(a,side,y+.012),pos(a,inner,y+.012),pos(b,inner,z+.012),pos(b,side,z+.012))
 	for i in 4:
 		var a:=d+3+i*4
 		var y:=h*(a-d)/18+.055
 		for side in [2.22,6.48]:
-			g.quad("line",pos(a,side,y),pos(a+1.12,4.35,y+h*1.12/18),pos(a+1.79,4.35,y+h*1.79/18),pos(a+.67,side,y+h*.67/18))
+			g.quad("line",pos(a,side,y),pos(a+1.12,4.35,y+h*1.12/18),pos(a+1.79,4.35,y+h*1.79/18),pos(a+.67,side,y+h*.67/18),Color("c8bdaa"))
 	g.quad("rust",pos(end,2),pos(end,2,h),pos(end,6.7,h),pos(end,6.7))
 	ramp_node=g.finish(self,"Jump")
 

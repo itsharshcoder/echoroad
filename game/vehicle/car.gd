@@ -186,10 +186,10 @@ func aerofoil()->void:
 	# A swept, cambered carbon wing supported by two pairs of uprights.
 	for s in [-1.,1.]:
 		var x:float=s*.48
-		var foot:=Vector3(x,.94,1.55)
-		g.box("carbon",foot,Vector3(.117,.058,.34))
-		g.rod("carbon",foot-Vector3.BACK*.117,Vector3(x,1.206,1.86),.036,.026,Color.WHITE,6)
-		g.rod("carbon",foot+Vector3.BACK*.128,Vector3(x,1.203,1.93),.03,.035,Color.WHITE,6)
+		var foot:=Vector3(x,.967,1.521)
+		g.box("carbon",foot,Vector3(.107,.049,.266))
+		g.rod("carbon",foot-Vector3.BACK*.087,Vector3(x,1.206,1.86),.036,.026,Color.WHITE,6)
+		g.rod("carbon",foot+Vector3.BACK*.102,Vector3(x,1.203,1.93),.03,.035,Color.WHITE,6)
 		for j in 8:
 			var t:=j/8.
 			var u:=(j+1)/8.

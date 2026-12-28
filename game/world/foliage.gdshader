@@ -51,7 +51,7 @@ void fragment() {
 	if (leaf_shape > 3.5) {
 		col *= .72 + .27*UV.y;
 	} else if (leaf_shape > 1.5) {
-		col *= vec3(.68,.63,.76);
+		col *= vec3(.58,.72,.88);
 	}
 	col *= mix(0.82, 1.14, smoothstep(-0.6, 0.8, p.y));
 	ALBEDO = col;

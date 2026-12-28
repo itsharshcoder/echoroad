@@ -16,13 +16,17 @@ func build(route:Node3D,builder:RefCounted)->void:
 	glass.shader=preload("res://world/loggia.gdshader")
 	g.mats["loggia"]=glass
 	# Distinct heights, footprints and setbacks follow the bend inland.
-	for site in [[44.,49.,10,10.3,16.],[88.,55.,16,12.,12.],[122.,43.,9,10.,13.],
-		[158.,53.,21,12.5,13.],[182.,87.,14,14.,15.],[225.,45.,12,11.,14.],
+	for site in [[49.,47.,11,10.3,16.],[87.,48.,18,12.,12.],[122.,41.,14,10.,13.],
+		[156.,36.,17,11.5,12.],[184.,61.,13,13.,15.],[225.,44.,10,11.,14.],
 		[266.,80.,9,12.,19.]]:
 		var d:float=site[0]
 		var base:Vector3=road.land(d,site[1])
 		base.y=minf(base.y,road.at(d).y)-8.
 		hotel(base,site[2],Vector2(site[3],site[4]),rng.randf_range(-.29,.31))
+	# A narrower sea-facing lodge at the end of the promenade. Align its
+	# long side with the terraces, leaving clearance behind the kiosks.
+	var lodge:Vector3=road.pos(117.,-25.6,-7.3)
+	hotel(lodge,11,Vector2(5.05,10.7),road.orient(117.).get_euler().y)
 	var district:MeshInstance3D=g.finish(road,"Hillside hotels")
 	district.layers|=4
 	district.visibility_range_end=435.
@@ -45,8 +49,8 @@ func hotel(p:Vector3,floors:int,r:Vector2,yaw:float)->void:
 		var start:=corner*PI*.5
 		var x:=1. if corner==0 or corner==3 else -1.
 		var z:=1. if corner<2 else -1.
-		for k in 5:
-			var a:=start+PI*k/8.
+		for k in 4:
+			var a:=start+PI*k/6.
 			rim.append(b.x*r.x*(x*(1.-curve)+curve*cos(a))+b.z*r.y*(z*(1.-curve)+curve*sin(a)))
 	g.box("plaster",p+UP*4.,Vector3(r.x*2.05,10.,r.y*2.06),color,b)
 	for f in range(2,floors+1):
@@ -66,7 +70,7 @@ func hotel(p:Vector3,floors:int,r:Vector2,yaw:float)->void:
 			if f<floors:
 				# Clockwise rim. Keep the outer normals facing the street.
 				g.quad_uv("loggia",h,l,l+UP*3.38,h+UP*3.38,Vector2(station+repeat,f),Vector2(station,f),Vector2(station,f+1),Vector2(station+repeat,f+1),color)
-				if floors%2==0 or i%5!=4 or i==9:
+				if floors%2==0 or i%4!=3 or i==7:
 					g.quad("white",lip+UP*.25,edge+UP*.25,edge+UP*1.13,lip+UP*1.13,Color("52666a"))
 					g.quad("white",lip+UP*1.13,edge+UP*1.13,edge+UP*1.21,lip+UP*1.21,CAP)
 			else:
@@ -100,8 +104,8 @@ func garden(start:float)->void:
 			var top:=base+UP*height*rng.randf_range(.81,1.19)+offset*rng.randf_range(.27,1.1)
 			var edge:=offset.cross(UP)*.52
 			g.quad("leaf_a",root-edge,root+edge,top+edge,top-edge,foliage)
-		if i%9==2:
-			rosette(road.land(d,13.43),1.25+.66*rng.randf())
+		if i%13==2:
+			rosette(road.land(d,13.43),1.14+.53*rng.randf())
 		if i%5==2 and sin(d*.23)>.13:
 			for k in 10:
 				var a:=base+UP*height+b.z*rng.randf_range(-.75,.75)-b.x*rng.randf_range(.42,.96)
@@ -124,12 +128,29 @@ func garden(start:float)->void:
 			g.box("metal",drain+UP*.023+b.z*(k-3.5)*.09,Vector3(.39,.009,.027),Color("91877e"),b)
 
 func rosette(base:Vector3,size:float)->void:
-	for k in 19:
-		var ang:=k*2.4
-		var dir:=Vector3(cos(ang),0,sin(ang))
-		var w:=dir.cross(UP)*size*.112
-		var elbow:=base+(dir*.37+UP*.66)*size
-		var tip:=base+(dir*(.21+.78*k/19.)+UP*(1.53-k*.069))*size
-		var hue:=Color("90a759").lerp(Color("234b29"),k/19.)
-		g.tri("white",base,elbow-w,elbow+w,hue.darkened(.37))
-		g.tri("white",elbow-w,tip,elbow+w,hue)
+	# Arched leaves grow upright in the centre, then curl down on the outside.
+	# Bend the blade around the midrib so each half catches different light.
+	for k in 16:
+		var angle:=k*2.39996+base.x
+		var dir:=Vector3(cos(angle),0,sin(angle))
+		var edge:=dir.cross(UP)
+		var age:=k/16.
+		var tint:=Color("718755").lerp(Color("224733"),age)
+		var reach:=size*(.28+.69*age)
+		var root:=base+dir*age*.13
+		var left:=root-edge*.012
+		var right:=root+edge*.012
+		var mid:=root
+		for j in 4:
+			var t:float=(j+1)*.25
+			var arc:=size*(t*(1.86-age*.43)-t*t*(.68+.73*age))
+			var ridge:=root+dir*(reach*t)+UP*arc
+			var width:=size*.082*sin(t*PI*.98)
+			var side:=edge.rotated(dir,.62*sin(angle+t*2.))*width
+			var a:=ridge-side-UP*width*.49
+			var b:=ridge+side-UP*width*.49
+			g.quad("white",left,mid,ridge,a,tint.darkened(.31-.061*j))
+			g.quad("white",mid,right,b,ridge,tint.darkened(.18-.055*j))
+			mid=ridge
+			left=a
+			right=b
