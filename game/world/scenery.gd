@@ -118,6 +118,7 @@ func foliage_meshes()->void:
 			var x:float=(9.0 if s>0 else 13.5)*s
 			if x<-20.0:continue
 			var p:Vector3=road.land(d,x)
+			if s<0. and absf(d-44.)<4.:p=road.land(49.2,x)
 			if s>0:p=road.land(d,10.5+1.2*sin(i))
 			var size:=1.04+.28*sin(i*2.5+s)
 			palms.append(Transform3D(Basis(Vector3.UP,i*.71).scaled(Vector3.ONE*size),p-Vector3.UP*.25))
@@ -991,7 +992,7 @@ func promenade()->void:
 			g.rod("white",jar+Vector3.UP*.261,jar+Vector3.UP*.306,.143,.074,white,8)
 		var roof:=p+Vector3.UP*3.33
 		var rise:=.33 if j%2 else .61
-		g.box("wood",roof-Vector3.UP*.135,Vector3(3.81,.33,4.56),trim,b)
+		g.box("wood",roof-Vector3.UP*.135,Vector3(3.57,.33,4.56),trim,b)
 		g.box("white",roof,Vector3(4.27,.099,4.93),white,b)
 		for sign_x in [-1.,1.]:
 			var eave:Vector3=roof+b.x*2.14*sign_x
@@ -1001,8 +1002,8 @@ func promenade()->void:
 			g.box("white",eave,Vector3(.074,.133,4.98),white,b)
 			var gable:Vector3=roof+b.z*2.33*sign_x
 			g.tri("wood",gable-b.x*2.14,gable+b.x*2.14,gable+Vector3.UP*rise,trim)
-		g.box("sign",face+Vector3.UP*3.05,Vector3(.32,.62,4.25),trim,b)
-		shop_label(face+b.x*.2+Vector3.UP*3.06,b,-1.,["GELATO","SURF HIRE","LIME BAR","MARINA"][j],white)
+		g.box("sign",face+b.x*.157+Vector3.UP*3.05,Vector3(.18,.54,4.25),trim,b)
+		shop_label(face+b.x*.278+Vector3.UP*3.036,b,-1.,["GELATO","SURF HIRE","LIME BAR","MARINA"][j],white)
 		# Surfboards lean against the side wall facing approaching drivers.
 		if j==1 or j==3:
 			for k in 3:

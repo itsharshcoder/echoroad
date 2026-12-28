@@ -957,8 +957,8 @@ func shots()->void:
 	camera.look_at(driver.position+Vector3.UP*.55)
 	camera.fov=36
 	await take("hero")
-	camera.position=road.pos(32.,-5.8,2.48)
-	camera.look_at(road.pos(40.,-16.,1.83))
+	camera.position=road.pos(29.,-6.,2.52)
+	camera.look_at(road.pos(38.,-17.,1.86))
 	camera.fov=48.
 	await take("waterfront")
 	camera.position=driver.position+driver.basis*Vector3(-3.25,1.38,4.65)
