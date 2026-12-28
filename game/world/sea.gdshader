@@ -110,7 +110,7 @@ void fragment() {
 	vec3 sky = textureLod(sky_tex, suv, 3.0).rgb * brightness;
 	// Retain a blue-green horizon even with the brightest sky exposure.
 	float open_water = (1.-flow)*smoothstep(12.,82.,dist);
-	sky = mix(sky, vec3(.11,.46,.61)*brightness, open_water*.66);
+	sky = mix(sky, vec3(.045,.34,.52)*brightness, open_water*.79);
 
 	float t_depth = 1.0 - exp(-thickness * 0.5);
 	vec3 body = mix(shallow_color, deep_color, t_depth) * (0.5 + 0.5 * brightness);

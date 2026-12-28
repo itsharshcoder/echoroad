@@ -29,7 +29,7 @@ var water:ShaderMaterial
 var ramp_node:MeshInstance3D
 var market_gate:MeshInstance3D
 var boats:MultiMesh
-var moorings:Array[Vector2]=[Vector2(-75.,-7.),Vector2(-121.,-102.),Vector2(-151.,29.),Vector2(-185.,-18.),Vector2(-104.,95.)]
+var moorings:Array[Vector2]=[Vector2(-75.,-7.),Vector2(-121.,-102.),Vector2(-151.,29.),Vector2(-134.,144.),Vector2(-83.,120.)]
 var swell_time:=0.
 var ferris:Node3D
 var cabins:MultiMesh

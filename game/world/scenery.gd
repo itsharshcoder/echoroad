@@ -132,8 +132,10 @@ func foliage_meshes()->void:
 		var p:Vector3=road.land(d,x)
 		if p.y<-0.55:continue
 		var sc:=random.randf_range(.45,1.25)
-		var xf:=Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3.ONE*sc),p)
-		if i%6==0 and random.randf()<.55:blooms.append(xf)
+		var xf:=Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3.ONE*sc),p-Vector3.UP*.063)
+		var flower:=i%6==0 and random.randf()<.55
+		if d<135. and (x<0. or x<11.):continue
+		if flower:blooms.append(xf)
 		else:tufts.append(xf)
 	for i in 530:
 		var d:float=road.length*random.randf_range(.069,.382)
@@ -161,6 +163,9 @@ func foliage_meshes()->void:
 		var p:Vector3=road.land(d,x)
 		var size:=verge.randf_range(.41,1.07)
 		var axes:=Basis(Vector3.UP,verge.randf()*TAU).scaled(Vector3(size*1.15,size*1.18,size))
+		# Keep a clear footprint around the picnic benches and shop counters.
+		if x<0. and (absf(d-road.length*.012)<3.25 or absf(d-road.length*.026)<3.25):continue
+		if x<0. and (absf(d-25.)<3. or absf(d-44.)<3. or absf(d-94.)<3. or absf(d-113.)<3.):continue
 		bushy.append(Transform3D(axes,p-Vector3.UP*.16))
 	instances(palms,palm_mesh,160.0)
 	instances(trees,tree_mesh,190.0)
@@ -666,17 +671,17 @@ func props_bank()->void:
 		model_add("lamp",p+Vector3.UP*3.45,0.,1.55)
 	# Potted plants at the lamp bases and pier mouth.
 	for i in 3:
-		model_add("potted",road.land(12.0+i*24.0,-9.6)+Vector3.UP*.05,i*1.1,.5)
+		model_add("potted",road.pos(12.0+i*24.0,-11.87,-.055),i*1.1,.87)
 	# Scanned painted benches along the coast promenade.
 	for i in 18:
 		var d:=14.0+i*52.0
 		if absf(road.bypass(d))>1.4 or road.valley(d)>.0:continue
 		if road.valley(d)>.25 or road.is_town(d):continue
-		var p:Vector3=road.land(d,-10.5)
+		var p:Vector3=road.pos(d,-10.5,-.056) if d<131. else road.land(d,-10.5)
 		model_add("bench",p,road.orient(d).get_euler().y+PI*.5,.98)
 	# Wooden picnic tables: one at the beach, one at the valley overlook.
-	model_add("table",road.land(n*.012,-13.4),.5,.86)
-	model_add("table",road.land(n*.026,-12.6)+Vector3.UP*.02,.3,.86)
+	model_add("table",road.land(n*.012,-14.25),.5,.86)
+	model_add("table",road.land(n*.026,-14.25),.3,.86)
 	# Wooden buckets by the pier and the fishing boats.
 	model_add("bucket",road.pos(n*.888,8.95,.12),.4,.42)
 	model_add("bucket",road.pos(n*.896,8.9,.12),1.9,.4)
@@ -966,7 +971,7 @@ func promenade()->void:
 			g.box("wood",edge-b.x*.54+Vector3.UP*1.5,Vector3(1.27,3.48,.37),white,b)
 			g.box("white",edge+b.x*.108+Vector3.UP*1.66,Vector3(.084,3.36,.11),white,b)
 			# A window with shutters on the short wall.
-			var win:Vector3=edge-b.x*1.47+b.z*sign_z*.17+Vector3.UP*1.84
+			var win:Vector3=edge-b.x*1.47+b.z*sign_z*.211+Vector3.UP*1.84
 			g.box("window",win,Vector3(1.18,1.19,.061),Color("ffd4a49c"),b)
 			for s in [-1.,1.]:
 				g.box("wood",win+b.x*s*.75,Vector3(.31,1.23,.11),trim,b)
@@ -977,7 +982,7 @@ func promenade()->void:
 		for k in 11:
 			var bottle:=counter-b.x*.82+Vector3.UP*.69+b.z*(k-5)*.271
 			var ink:Color=CLOTH[(j+k*3)%CLOTH.size()]
-			var neck:=bottle+Vector3.UP*(.21+.057*sin(2.*k))
+			var neck:=bottle+Vector3.UP*(.215+.069*sin(2.*k))
 			g.rod("white",bottle,neck,.065,.067,ink,6)
 			g.rod("white",neck,neck+Vector3.UP*.1,.057,.028,white,6)
 		for k in 3:
@@ -985,7 +990,9 @@ func promenade()->void:
 			g.rod("white",jar,jar+Vector3.UP*.261,.104,.13,CLOTH[(j+k)%CLOTH.size()],8)
 			g.rod("white",jar+Vector3.UP*.261,jar+Vector3.UP*.306,.143,.074,white,8)
 		var roof:=p+Vector3.UP*3.33
-		var rise:=.21 if j%2 else .61
+		var rise:=.33 if j%2 else .61
+		g.box("wood",roof-Vector3.UP*.135,Vector3(3.81,.33,4.56),trim,b)
+		g.box("white",roof,Vector3(4.27,.099,4.93),white,b)
 		for sign_x in [-1.,1.]:
 			var eave:Vector3=roof+b.x*2.14*sign_x
 			var ridge:=roof+Vector3.UP*rise
@@ -999,7 +1006,7 @@ func promenade()->void:
 		# Surfboards lean against the side wall facing approaching drivers.
 		if j==1 or j==3:
 			for k in 3:
-				var center:=p+b.z*2.42+b.x*(k*.52-.54)+Vector3.UP*1.14
+				var center:=p+b.z*2.56+b.x*(k*.52-.54)+Vector3.UP*1.1
 				var ink:Color=[Color("5ebfbf"),Color("f7cf66"),Color("ec6a55")][k]
 				for strip in 10:
 					var t:=PI*strip/10.
@@ -1007,7 +1014,7 @@ func promenade()->void:
 					var a:=center+Vector3.UP*1.11*cos(t)-b.z*.16*cos(t)
 					var c:=center+Vector3.UP*1.11*cos(u)-b.z*.16*cos(u)
 					g.quad("white",a-b.x*.23*sin(t),a+b.x*.23*sin(t),c+b.x*.23*sin(u),c-b.x*.23*sin(u),white if strip==3 or strip==7 else ink)
-			g.box("wood",p+b.z*2.56+Vector3.UP*.51,Vector3(1.98,.08,.11),trim,b)
+			g.box("wood",p+b.z*2.69+Vector3.UP*.51,Vector3(1.98,.08,.11),trim,b)
 		for k in 9:
 			var aw:=face+Vector3.UP*2.77+b.z*(k-4.5)*.48
 			var end:=aw+b.x*1.34-Vector3.UP*.43
