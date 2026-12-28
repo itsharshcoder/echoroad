@@ -1093,7 +1093,7 @@ func shots()->void:
 	camera.look_at(driver.position+Vector3.UP*.64)
 	camera.fov=33.
 	await take("fastback")
-	driver.repaint("ec7316")
+	driver.repaint("e66209")
 	world_time=120
 	motor.place(54.,1.5)
 	driver.animate(0,0,false,0)
@@ -1105,6 +1105,13 @@ func shots()->void:
 	camera.look_at(road.pos(57.,5.7,2.33))
 	camera.fov=49.
 	await take("palm_row")
+	world_time=183.
+	motor.place(83.,-2.)
+	driver.repaint("951324")
+	camera.position=driver.position+driver.basis*Vector3(-3.41,1.89,-5.32)
+	camera.look_at(driver.position+Vector3.UP*.66)
+	camera.fov=35.
+	await take("mustang_dusk")
 	world_time=140
 	motor.place(road.length*.018)
 	for id in ["hatch","rally","sport"]:

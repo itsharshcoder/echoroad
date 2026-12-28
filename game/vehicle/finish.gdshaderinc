@@ -6,6 +6,7 @@ uniform vec3 lacquer : source_color = vec3(0.79, 0.04, 0.12);
 uniform sampler2D scenery : filter_linear_mipmap, repeat_enable;
 uniform bool tinted = false;
 uniform bool clubsport = false;
+uniform bool fastback = false;
 uniform float daylight = 1.0;
 uniform float flake_strength = 0.2;
 uniform float flake_scale = 64.0;
@@ -87,6 +88,32 @@ void fragment() {
 		base = mix(base,vec3(.018,.041,.081),band*end);
 		base = mix(base,vec3(.98,.58,.13),edge*end);
 	}
+	if (fastback) {
+		vec3 p = local_pos;
+		float x = abs(p.x);
+		if (tinted) {
+			// Door glass gasket, quarter-window divider and heated rear screen.
+			float post = 1.-smoothstep(.014,.021,abs(p.z-.694+.29*(p.y-1.)));
+			float trim = max(post,1.-smoothstep(.011,.022,p.y-1.-.012*p.z));
+			float wire = 1.-smoothstep(.03,.12,abs(fract(p.y*38.)-.5));
+			base *= 1.-.88*trim*smoothstep(.56,.74,x);
+			base += vec3(.029,.016,.009)*wire*smoothstep(1.2,1.55,p.z);
+		} else {
+			float band = smoothstep(.843,.916,x)*(1.-smoothstep(.985,1.01,p.y));
+			float front = p.z+.782-.113*(p.y-.48);
+			float back = p.z-.696+.102*(1.-smoothstep(.3,.49,p.y));
+			float bottom = p.y-.302;
+			float edge = min(min(front,-back),bottom);
+			float aa = max(.001,fwidth(edge)*.66);
+			float seam = 1.-smoothstep(.002,.004+aa,abs(edge));
+			base *= 1.-.83*band*seam;
+			// Graphite twin stripes with a narrow painted gap.
+			float upper = smoothstep(.803,.906,p.y)*(1.-smoothstep(2.08,2.19,p.z));
+			float stripe = smoothstep(.014,.021,x)*(1.-smoothstep(.183,.188,x));
+			float line = 1.-smoothstep(.003,.007,abs(x-.204));
+			base = mix(base,vec3(.013,.019,.029),upper*(stripe+.89*line)*.94);
+		}
+	}
 	float dn = hash13(floor(local_pos * 1.7) + 3.1);
 	float low = 1.0 - smoothstep(0.15, 1.15, local_pos.y);
 	float dirt_mask = clamp(dirt, 0.0, 1.0) * smoothstep(0.22, 0.95, dn * 0.6 + low * 0.8);
@@ -108,6 +135,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = .24;
 #ifdef CABIN
 	ALPHA = clamp(.66+.38*fres+.15*wet, .66, .97);
+	if (fastback) ALPHA = max(ALPHA,.79+.17*(1.-smoothstep(.014,.021,abs(local_pos.z-.694+.29*(local_pos.y-1.)))));
 #endif
 	EMISSION = bounce + refl * (fres+(tinted ? .11 : .052)+.112*horizon) * gloss * reflection_strength
 		+ sun_color * (spec * 0.22 + glint * flake_amt * 0.7) * clamp(daylight, 0.0, 1.2) * (tinted ? 0.9 : 1.0);

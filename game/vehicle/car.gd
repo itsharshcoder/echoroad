@@ -26,6 +26,7 @@ var full_mesh:Mesh
 var mobile_mesh:Mesh
 var simple_wheel:Mesh
 var main_wheel:Mesh
+var trim_mesh:MeshInstance3D
 var cabin:MeshInstance3D
 var forged:Mesh
 var wheel_overlays:Array[MeshInstance3D]=[]
@@ -44,6 +45,7 @@ func coat(node:MeshInstance3D)->void:
 		mat.set_shader_parameter("lacquer",g.mats[key].albedo_color)
 		mat.set_shader_parameter("scenery",load(HDR))
 		mat.set_shader_parameter("tinted",key=="glass")
+		mat.set_shader_parameter("fastback",body=="mustang")
 		mat.set_shader_parameter("clubsport",body=="rally" and key=="paint")
 		mat.set_shader_parameter("reflection_matrix",Transform3D.IDENTITY)
 		for i in node.mesh.get_surface_count():
@@ -105,6 +107,8 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		blur_mat=null
 
 	if body=="mustang":
+		brake.albedo_color=Color("810510")
+		brake.emission=Color("ec0016")
 		track=.839
 		wheel_y=.345
 		var lens:=g.mat("lens","a5c2d6",.07,.24)
@@ -117,6 +121,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 		body_mesh.mesh=full_mesh
 		shell.add_child(body_mesh)
 		if detail:
+			fastback_trim()
 			var tag:=Label3D.new()
 			tag.text="ER  •  50"
 			tag.position=Vector3(0,.605,2.471)
@@ -135,6 +140,41 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	else:
 		build_panels(detail)
 	finish_car(detail)
+
+func fastback_trim()->void:
+	# Recessed handles, painted rockers and a rolled edge on each exhaust.
+	for side in [-1.,1.]:
+		var flank:Vector3=Vector3.RIGHT*side
+		var handle:=flank*.938+Vector3(0,.869,.552)
+		g.ball("carbon",handle,.08,Color.WHITE,24,9,Vector3(.096,.39,1.16))
+		g.ball("steel",handle+flank*.012+Vector3.UP*.006,.078,Color.WHITE,24,8,Vector3(.177,.155,1.04))
+		g.box("carbon",flank*.944+Vector3(0,.217,-.012),Vector3(.072,.048,2.08))
+		g.box("steel",flank*.979+Vector3(0,.216,-.016),Vector3(.004,.007,1.95))
+		for offset in [.45,.528]:
+			var end:Vector3=flank*offset+Vector3(0,.307,2.37)
+			g.rod("chrome",end-Vector3.BACK*.078,end,.038,.039,Color.WHITE,28)
+			g.rod("black",end,end+Vector3.BACK*.002,.035,.034,Color.WHITE,28)
+		var marker:=flank*.692+Vector3(0,.494,2.426)
+		var rot:=Basis(Vector3.UP,.194*side)
+		g.box("carbon",marker,Vector3(.254,.053,.049),Color.WHITE,rot)
+		g.box("red",marker+rot.z*.026,Vector3(.211,.015,.004),Color("982c27"),rot)
+	# A thin, flared air dam with a shadow gap.
+	for j in 28:
+		var a:=float(j)/14.-1.
+		var b:=a+1./14.
+		var left:=Vector3(.912*a,.2,-2.334+.224*pow(a,4))
+		var right:=Vector3(.912*b,.2,-2.334+.224*pow(b,4))
+		var rise:=Vector3.UP*.035
+		var inset:=Vector3.BACK*.212
+		g.quad("carbon",left,right,right+rise,left+rise)
+		g.quad("carbon",left+rise,right+rise,right+rise+inset,left+rise+inset)
+	# Two solid bars and an inset badge across the centre of the grille.
+	g.box("carbon",Vector3(0,.698,-2.193),Vector3(.249,.109,.024))
+	for sign_x in [-1.,1.]:
+		var corner:=Vector3(sign_x*.089,.725,-2.207)
+		g.rod("silver",corner,Vector3(0,.67,-2.211),.009,.008,Color.WHITE,8)
+		g.rod("steel",corner+Vector3.UP*.014,Vector3(0,.696,-2.211),.006,.005,Color.WHITE,8)
+	trim_mesh=g.finish(shell,"Fastback trim")
 
 func import_body(scene:PackedScene)->Mesh:
 	var source:=scene.instantiate()
@@ -164,6 +204,7 @@ func build_interior()->void:
 	window_finish=coatings[1].duplicate() as ShaderMaterial
 	window_finish.shader=GLAZING
 	window_finish.set_shader_parameter("tinted",true)
+	window_finish.set_shader_parameter("fastback",body=="mustang")
 	window_finish.set_shader_parameter("lacquer",Color("1c3042"))
 	window_finish.set_shader_parameter("scenery",load(HDR))
 	coatings.append(window_finish)
@@ -197,6 +238,8 @@ func set_detail(q:int)->void:
 		for node in wheels:node.mesh=simple_wheel if q==0 else (forged if q==2 else main_wheel)
 	if not cabin:return
 	cabin.visible=q>0
+	if trim_mesh:trim_mesh.visible=q>0
+	for caliper in calipers:caliper.visible=q>0
 	for overlay in wheel_overlays:overlay.visible=q==2
 	if full_mesh:
 		if q==0 and not mobile_mesh:mobile_mesh=import_body(preload("res://assets/suri_mobile.glb"))
@@ -367,7 +410,8 @@ func build_panels(detail:bool)->void:
 	g.box("black",Vector3(0,.54,tail+.012),Vector3(.57,.185,.034))
 	g.box("steel",Vector3(0,.537,tail+.034),Vector3(.455,.119,.014))
 	if detail:
-		var tag:=Label3D.new()
+		fastback_trim()
+			var tag:=Label3D.new()
 		tag.text="ER • 04" if rally else "ER • 15"
 		tag.modulate=Color("101e2a")
 		tag.outline_size=0
@@ -549,7 +593,8 @@ func animate(speed:float,steer:float,stopping:bool,dt:float)->void:
 		if i<calipers.size():
 			calipers[i].position=wheels[i].position
 			calipers[i].basis=Basis(Vector3.UP,steer if i<2 else 0.)*Basis.from_scale(Vector3(-1 if i%2==0 else 1,1,1))
-	if brake:brake.emission_energy_multiplier=4.2 if stopping else 1.15
+	if body=="mustang":brake.emission_energy_multiplier=1.24 if stopping else .47
+	elif brake:brake.emission_energy_multiplier=4.2 if stopping else 1.15
 	if blur_mat:
 		var b:=shutter(speed)
 		blur_mat.set_shader_parameter("blur",b)
