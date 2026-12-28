@@ -98,3 +98,7 @@ Smooth shared normals within crease limits on both body meshes. Keep hard panel 
 ## Bay Fuel and coastal light
 
 The two pumps are scenery only, using the existing PBR material library and a single culled batch on Medium and High. Keep the existing four-ray suspension, route and storm logic. Preserve the night cycle while warming dry daytime. Use one live HDR panorama for car paint and both sets of apartment windows. Surround the animated sea with a non-overlapping distant ring. No new third-party assets.
+
+## Open world
+
+Keep the coastal missions on their spline. Open World reuses the tyre model and integrates directly in XZ over flat streets with three body collision discs. Stream 120 m tiles around the player. Nine city centres are spaced 2.4 km apart across a 7.2 km square. All districts use shared game materials and existing fuel, plant and facade geometry. The world map provides manual navigation, optional travel and local jobs. No new external assets.

@@ -212,6 +212,41 @@ func verify()->void:
 	check(absf(m.car.position.y-road.land(m.along,m.offset).y)<.12 and m.car.position.y<road.at(m.along).y-.45,"slope contact height")
 	game.hud.pointers.clear()
 	game.start(-1)
+	game.command("explore")
+	check(game.atlas!=null and m.free_map!=null and not road.visible,"open world entry")
+	var atlas:Node3D=game.atlas
+	for i in 9:
+		game.city=i
+		game.command("travel")
+		check(atlas.chunks.size()==25 and m.car.position.distance_to(atlas.point(atlas.centre(i)))<100.,"city "+str(i))
+	var before_world:Vector3=m.car.position
+	for i in 180:m.tick(1./60,Vector3(0,1,0),false,false)
+	check(m.car.position.distance_to(before_world)>10.,"free travel")
+	game.command("contract_0")
+	var balance:int=data.coins
+	m.velocity=Vector3.ZERO
+	m.car.position=atlas.point(atlas.goal,.004)
+	for i in 130:atlas.update_job(game,1./60)
+	check(data.coins==balance+90,"park once")
+	game.command("contract_1")
+	m.car.position=atlas.point(atlas.goal,.004)
+	m.drift=true
+	m.speed=12.
+	for i in 490:atlas.update_job(game,1./60)
+	check(data.coins==balance+260,"drift zone")
+	game.command("contract_2")
+	for i in 5:
+		m.car.position=atlas.point(atlas.goal,.004)
+		atlas.update_job(game,.1)
+	check(data.coins==balance+520,"sprint gates")
+	game.command("contract_3")
+	m.car.position=atlas.point(atlas.goal,.004)
+	atlas.update_job(game,.1)
+	m.hits+=3
+	atlas.update_job(game,.1)
+	check(atlas.task==-1 and data.coins==balance+520,"damaged delivery")
+	game.command("coast")
+	check(game.atlas==null and road.visible and m.free_map==null,"return to original route")
 	var path:="user://check.json"
 	data.coins=234
 	game.profile.save(path)

@@ -15,6 +15,9 @@ const HDR_SUNSET:="res://assets/sky/belfast_sunset_puresky_2k.hdr"
 const HDR_NIGHT:="res://assets/sky/qwantani_night_puresky_2k.hdr"
 const Birds=preload("res://world/birds.gd")
 
+const Atlas=preload("res://world/atlas.gd")
+var atlas:Atlas
+var city:=4
 var road:=Road.new()
 var driver:Car
 var camera:=Camera3D.new()
@@ -326,7 +329,39 @@ func change(to:String)->void:
 	hud.queue_redraw()
 	if is_instance_valid(motor_audio):motor_audio.stream_paused=mode!="drive"
 
+func enter_world(job:int,travel:bool=false)->void:
+	if not atlas:
+		benchmark=false
+		start(-1)
+		voice.stop_all()
+		hud.subtitle_time=0.
+		atlas=Atlas.new()
+		add_child(atlas)
+		atlas.low=quality==0
+		atlas.setup(road)
+		road.visible=false
+		fleet.visible=false
+		camera.far=252.
+		motor.free_map=atlas
+		travel=true
+	if travel:
+		atlas.spawn(motor,city)
+		for mark in road_marks:mark.visible=false
+		race_started=false
+		chasing=motor.heading
+	atlas.choose(city,job,motor.hits)
+	change("drive")
+	weather()
+	follow(1,true)
+
 func start(idx:int,second:bool=false,storm:bool=false)->void:
+	if atlas:
+		atlas.visible=false
+		atlas.queue_free()
+		atlas=null
+		motor.free_map=null
+		road.visible=true
+		camera.far=1750.
 	fleet.visible=true
 	voice.stop_all()
 	hud.subtitle_time=0
@@ -407,6 +442,10 @@ func weather()->void:
 	env.glow_intensity=.24+night*.095
 	env.adjustment_saturation=.968-golden*.042-rain*.051
 	env.adjustment_contrast=1.01-golden*.025
+	if atlas:
+		env.fog_density=.009
+		atlas.asphalt.set_shader_parameter("wetness",rain)
+		warning=""
 	road.show_district(motor.along)
 	road.set_weather(rain,night,golden)
 	road.route_road.set_shader_parameter("residual_water",dawn*.93 if quality>0 else 0.)
@@ -463,6 +502,29 @@ func _notification(what:int)->void:
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:command("pause" if mode=="drive" else "back")
 
 func command(k:String)->void:
+	if k=="explore":
+		if atlas:change("atlas")
+		else:enter_world(-1,true)
+		return
+	if k.begins_with("city_"):
+		city=k.get_slice("_",1).to_int()
+		hud.queue_redraw()
+		return
+	if k.begins_with("contract_"):
+		enter_world(k.get_slice("_",1).to_int())
+		return
+	if atlas:
+		match k:
+			"map","jobs":change("atlas");return
+			"coastal_jobs":last_menu="atlas";change("map");return
+			"travel":enter_world(-1,true);return
+			"route":enter_world(-1);return
+			"reset","checkpoint","restart","rewind":
+				city=Atlas.nearest(Atlas.flat(driver.position))
+				enter_world(-1,true)
+				return
+			"back":
+				if mode=="atlas":command("resume");return
 	if mode=="result" and k=="reset":return
 	if k=="horn":
 		if mode=="drive":sfx.play("horn",-3.0)
@@ -558,10 +620,15 @@ func command(k:String)->void:
 	hud.queue_redraw()
 
 func replace_car()->void:
+	var old_pose:=driver.transform
 	var d:=motor.along
 	var lane:=motor.offset
 	load_car()
 	motor.place(d,lane)
+	if atlas:
+		driver.transform=old_pose
+		motor.heading=driver.rotation.y
+		fleet.visible=false
 	if run.index>=0:
 		start(run.index,false,run.storm)
 		change("garage")
@@ -631,7 +698,7 @@ func step_game(dt:float)->void:
 	else:
 		motor.assist=.62 if profile.data.assist else 0.0
 		motor.tick(dt,Vector3(input_x,float((gas or profile.data.auto) and not stop),float(stop)),drift,boost)
-	fleet.traffic(motor,dt,run,start_d,benchmark)
+	if not atlas:fleet.traffic(motor,dt,run,start_d,benchmark)
 	frames_since_reset+=1
 	world_time+=dt
 	ripple_clock+=dt
@@ -640,7 +707,7 @@ func step_game(dt:float)->void:
 	dirt=clampf(dirt+ (0.012 if motor.sand else 0.0)*dt*(1.0+absf(motor.speed)*.04),0.06,0.95)
 	if frames_since_reset%12==0:weather()
 	if benchmark:return
-	if frames_since_reset%6==0:
+	if not atlas and frames_since_reset%6==0:
 		rewind.append([motor.along,motor.offset,motor.velocity,motor.heading,run.distance])
 		if rewind.size()>30:rewind.pop_front()
 	if motor.drift and frames_since_reset%2==0:
@@ -649,6 +716,9 @@ func step_game(dt:float)->void:
 			skid_index=(skid_index+1)%road_marks.size()
 			mark.visible=true;mark.basis=road.orient(motor.along)
 			mark.position=road.pos(motor.along-1.27,motor.offset+x,.042)
+			if atlas:
+				mark.basis=driver.basis
+				mark.position=driver.transform*Vector3(x,.018,driver.axle)
 	fx_update(dt)
 	if motor.hits!=previous_hits:
 		motor_audio.hit=1.0
@@ -670,6 +740,9 @@ func step_game(dt:float)->void:
 	elif not motor.drift:drift_announced=false
 	if motor.nitro<.2:nitro_low=true
 	elif nitro_low and motor.nitro>.95:nitro_low=false;voice.say("nitro")
+	if atlas:
+		atlas.update_job(self,dt)
+		return
 	if run.index<0 and motor.submerged:
 		motor.place(motor.along,road.bypass(motor.along))
 		notify("RESET")
@@ -774,7 +847,7 @@ func follow(dt:float,snap:bool=false)->void:
 		var dist:=5.83+clampf(sp*.024,0.,1.13)
 		var target:=p+rear*dist+Vector3.UP*(1.93+motor.pitch*-1.0+motor.compression*.4)
 		camera.position=target
-		var look:Vector3=p-rear*2.8+Vector3.UP*(.97+motor.pitch*5.2)+road.tangent(motor.along+12)*.4
+		var look:Vector3=p-rear*2.8+Vector3.UP*(.97+motor.pitch*5.2)+(-rear if atlas else road.tangent(motor.along+12))*.4
 		var sh:float=motor.shake+(0.3 if motor.boosting else 0.0)*(sp/55.0)
 		if profile.data.shake:look+=Vector3(rng.randf_range(-.2,.2),rng.randf_range(-.15,.15),0)*sh*.55
 		camera.look_at(look)
@@ -823,7 +896,7 @@ func update_reflection()->void:
 	if not review and (mode not in ["garage","drive","home","photo"] or Engine.get_process_frames()%2!=0):return
 	# Reuse the paint camera for puddles during rain. Never bind the
 	# viewport texture to a surface visible to its own camera.
-	var wet:=(rain>.18 or dawn>.06) and mode in ["drive","photo"]
+	var wet:=atlas==null and (rain>.18 or dawn>.06) and mode in ["drive","photo"]
 	var xf:=camera.global_transform
 	var fwd:=-xf.basis.z
 	var up:=xf.basis.y
@@ -860,7 +933,7 @@ func update_reflection()->void:
 func _process(dt:float)->void:
 	if review:return
 	if mode=="drive":
-		fleet.visible=true
+		fleet.visible=atlas==null
 		follow(dt)
 		tune_android(dt)
 		if benchmark:timings.append(dt)
@@ -1214,6 +1287,19 @@ func shots()->void:
 	fleet.reset(motor.along)
 	for i in 95:step_game(1./60)
 	await take("low_valley")
+	profile.data.quality=2
+	apply_quality()
+	world_time=140.
+	city=4
+	enter_world(1,true)
+	await take("open_world")
+	change("atlas")
+	await take("regions")
+	change("photo")
+	camera.position=Vector3(76,10,108)
+	camera.look_at(Vector3(30,3,47))
+	camera.fov=58.
+	await take("yard")
 	release_audio()
 	# Block briefly so the audio thread finishes dropping every stopped playback before teardown.
 	OS.delay_msec(700)

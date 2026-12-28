@@ -179,10 +179,12 @@ func hud()->void:
 			draw_line(Vector2(W,H)*.5+d*t,Vector2(W,H)*.5+d*(t+.09),Color("d9ffff80"),1.8)
 	# Minimap.
 	var map_p:=Vector2(margin+79,118)
-	draw_map(map_p,87,false)
+	if game.atlas:atlas_hud(map_p)
+	else:draw_map(map_p,87,false)
 	targets["map"]=Rect2(map_p-Vector2.ONE*89,Vector2.ONE*178)
 	if run.index<0 and not game.debug and not game.benchmark:
 		action("jobs",tr("JOBS"),map_p.x-84,218,168,44)
+		if not game.atlas:action("explore","OPEN WORLD",map_p.x-84,272,168,44)
 	# Top centre banner.
 	if game.benchmark:
 		section(Rect2(W*.5-230,28,460,60))
@@ -360,6 +362,61 @@ func draw_map(center:Vector2,r:float,full:bool)->void:
 		label(center+Vector2(0,r-13),"!",22,GOLD,true,true)
 	draw_colored_polygon([pos+Vector2(0,-15),pos+Vector2(11,12),pos+Vector2(0,7),pos+Vector2(-11,12)],BLUE)
 
+const Region=preload("res://world/atlas.gd")
+
+func atlas_menu(x:float,y:float)->void:
+	var a:Region=game.atlas
+	var left:=x-526.
+	var pos:=Region.flat(game.driver.position)
+	var id:int=game.city
+	section(Rect2(left-24,y+28,1100,658),Color("071822f6"),24)
+	label(Vector2(left,y+96),"OPEN WORLD",43,WHITE,true)
+	action("back","RESUME",x+332,y+54,192,55)
+	label(Vector2(left,y+150),"Choose a city",22,BLUE,true)
+	for j in 3:
+		var mid:=Vector2(left+87+j*184,y+352)
+		draw_line(mid-Vector2.UP*119,mid+Vector2.UP*119,Color("58737b"),4)
+		draw_line(Vector2(left+86,y+233+j*119),Vector2(left+456,y+233+j*119),Color("58737b"),4)
+	for i in 9:
+		action("city_"+str(i),Region.NAMES[i],left+(i%3)*184,y+200+(i/3)*119,174,65,id==i)
+	draw_circle(Vector2(left+87,y+233)+((pos+Vector2.ONE*2400.)/2400.)*Vector2(184,119)+Vector2(0,40),7,BLUE)
+	label(Vector2(left,y+572),"You are near "+Region.NAMES[Region.nearest(pos)],20,BLUE)
+	action("coastal_jobs","COASTAL JOBS",left,y+598,257,55)
+	action("coast","RETURN TO COAST",left+268,y+598,270,55)
+	var r:=x+57.
+	label(Vector2(r,y+180),Region.PLACES[id],32,GOLD,true)
+	label(Vector2(r,y+220),"%.1f km away     /     %s Fuel"%[pos.distance_to(Region.centre(id)+Vector2(60,60))*.001,Region.FUELS[id]],20,WHITE)
+	action("route","SET WAYPOINT",r,y+247,229,58,true)
+	action("travel","FAST TRAVEL",r+241,y+247,228,58)
+	label(Vector2(r,y+359),"Jobs in "+Region.NAMES[id],23,BLUE,true)
+	for j in 4:
+		action("contract_"+str(j),Region.TASKS[j]+"    +"+str(Region.PAY[j]),r,y+382+j*67,469,56)
+
+func atlas_hud(center:Vector2)->void:
+	var a:Region=game.atlas
+	var p:=Region.flat(game.driver.position)
+	draw_circle(center,85,Color("071c25ec"))
+	var district:=Region.centre(Region.nearest(p))
+	var step:=120. if (p-district).abs().length()<520. else 600.
+	var zoom:=.46 if step<200. else .106
+	for i in range(-2,3):
+		for axis in [Vector2.RIGHT,Vector2.DOWN]:
+			var offset:float=(snappedf(p.dot(axis),step)+i*step-p.dot(axis))*zoom
+			if absf(offset)>80.:continue
+			var v:Vector2=axis.rotated(game.motor.heading)
+			var h:=v.orthogonal()*sqrt(85.*85.-offset*offset)
+			draw_line(center+offset*v-h,center+offset*v+h,Color("607980"),6,true)
+	draw_colored_polygon([center+Vector2(0,-12),center+Vector2(-8,8),center+Vector2(8,8)],WHITE)
+	if a.marker.visible:
+		var target:Vector2=(a.goal-p).rotated(game.motor.heading)*zoom
+		draw_circle(center+target.limit_length(78.),7,GOLD)
+	var origin:=Vector2(W*.5-232,24)
+	section(Rect2(origin,Vector2(464,86)),Color("071826e6"))
+	var title:=Region.TASKS[a.task] if a.task>=0 else Region.NAMES[Region.nearest(p)]
+	if a.task==3 and a.stage>0:title+="   %ds   %d hits left"%[ceili(a.clock),3-game.motor.hits+a.damage]
+	label(origin+Vector2(232,35),title,24,GOLD,true,true,434)
+	label(origin+Vector2(232,66),a.summary(p),19,WHITE,false,true,438)
+
 func menu()->void:
 	var x:=W*.5
 	var y:float=(H-720)*.5
@@ -368,6 +425,9 @@ func menu()->void:
 	var run:RefCounted=game.run
 	var mode:String=game.mode
 	draw_rect(Rect2(0,0,W,H),Color("0413210a") if mode=="garage" else Color("041321b8"))
+	if mode=="atlas":
+		atlas_menu(x,y)
+		return
 	if mode=="garage":
 		var c:=StyleBoxFlat.new()
 		c.bg_color=Color("061624c4")
@@ -387,7 +447,8 @@ func menu()->void:
 		label(Vector2(l,y+266),"ROADS",112,GOLD,true)
 		label(Vector2(l,y+300),"COASTAL CITY  /  OFFLINE",16,MUTED,true)
 		action("resume",tr("CRUISE"),l,y+334,424,80,true)
-		action("map",tr("JOBS"),l,y+432,424)
+		action("map",tr("JOBS"),l,y+432,174)
+		action("explore","OPEN WORLD",l+186,y+432,238)
 		action("garage",tr("GARAGE"),l,y+506,204)
 		action("settings",tr("SETTINGS"),l+220,y+506,204)
 		action("credits",tr("CREDITS"),l,y+580,424)
@@ -398,11 +459,16 @@ func menu()->void:
 	match mode:
 		"pause":
 			var items:=[["map",tr("JOBS")],["garage",tr("GARAGE")],["restart",tr("RESTART")],["rewind",tr("REWIND")],["checkpoint",tr("CHECKPOINT")],["settings",tr("SETTINGS")],["benchmark",tr("BENCHMARK")],["home",tr("HOME")]]
+			if game.atlas:
+				items[0]=["map","WORLD MAP"]
+				items[2]=["coast","RETURN TO COAST"]
+				items[3]=["coastal_jobs","COASTAL JOBS"]
 			for i in items.size():
 				action(items[i][0],items[i][1],l+(i%2)*501,158+y+105*(i/2),484,83,i==0)
 			label(Vector2(l,616+y),game.help_text(),20,MUTED,false,false,975)
 		"map":
 			draw_map(Vector2(l+235,y+377),237,true)
+			action("explore","OPEN WORLD",l+72,y+623,319,54,true)
 			for i in 5:
 				var job:Dictionary=run.jobs[i]
 				var rating:int=data.stars.get(job.id,0)

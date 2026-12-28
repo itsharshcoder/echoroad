@@ -5,6 +5,7 @@ extends RefCounted
 # circle, surface grip (asphalt, cobble, sand, grass, wet), handbrake drift,
 # nitro, jumps and soft wall deflection. Wheel positions are kept for rendering.
 var spec:Dictionary
+var free_map:Node3D
 var road:Node3D
 var car:Node3D
 var along:float
@@ -84,6 +85,9 @@ func place(at:float,lane:float=-1.8)->void:
 	tire_slip=0; accel=0; wheel_spin_rate=0; distance_delta=0
 	velocity=Vector3.ZERO
 	car.position=road.pos(along,lane,.006+road.ground_offset(along,lane))
+	car.shell.rotation=Vector3.ZERO
+	car.shadow.rotation=Vector3.ZERO
+	car.shadow.visible=true
 	car.shell.position.y=0.
 	for wheel in car.wheels:wheel.position.y=wheel_y()
 	car.basis=road.orient(along)
@@ -115,7 +119,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	crash_cd=maxf(0,crash_cd-dt)
 	shift_cut=maxf(0,shift_cut-dt)
 	shake=move_toward(shake,0,dt*2.9)
-	var tangent:Vector3=road.tangent(along)
+	var tangent:Vector3=Vector3.FORWARD if free_map else road.tangent(along)
 	var right:Vector3=road.crossroad(along)
 	var forward:=Vector3(-sin(heading),0,-cos(heading))
 	var lateral:=Vector3(-forward.z,0,forward.x)
@@ -130,6 +134,11 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	submerged=tidal and offset>-8.2
 	var surf_grip:float=road.surface_grip(along,offset)
 	var road_grip:float=surf_grip*(1.0-.31*wet)
+	if free_map:
+		sand=free_map.grass(Vector2(car.position.x,car.position.z))
+		surface="grass" if sand else "asphalt"
+		submerged=false
+		road_grip=(.64 if sand else 1.)*(1.-.31*wet)
 	if sand and spec.body=="rally":road_grip=maxf(road_grip,.9)
 	grip=road_grip*float(spec.grip)
 	if submerged:grip*=.72
@@ -139,7 +148,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	# Speed-sensitive steering: the faster the car, the less lock the driver gets.
 	var steer_gain:float=1.0/(1.0+v*v*.006)
 	var target:=input.x*steer_gain
-	if speed>1 and absf(aim)<1.0 and not handbrake:
+	if not free_map and speed>1 and absf(aim)<1.0 and not handbrake:
 		var lane:float=-1.8
 		if absf(path)>1.0 and (absf(offset)>5.4 and offset*path>0 or (road.flooding and along/road.length>.85)):
 			lane=path
@@ -217,6 +226,19 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	wheel_spin_rate=move_toward(wheel_spin_rate,speed/wheel_y(),dt*30.0) if wheel_y()>0 else 0.0
 	# Integrate and project onto the road spline.
 	var p:Vector3=car.position+velocity*dt
+	if free_map:
+		var moved:Vector3=free_map.drive(self,p)
+		distance_delta=moved.distance_to(car.position)
+		travelled+=distance_delta
+		car.position=moved
+		pitch=lerpf(pitch,clampf(accel*.0026,-.037,.029),dt*8.)
+		lean=lerpf(lean,clampf(-side_force*.005,-.063,.063),dt*8.)
+		car.rotation.y=heading
+		car.shell.rotation=Vector3(pitch,0,lean)
+		car.shell.position.y=.009
+		car.animate(speed,-wheel_angle,braking,dt)
+		engine_rpm=lerpf(engine_rpm,clampf(.18+vr*5.5-(gear-1)*.9+throttle*.06,.14,1.),dt*10.)
+		return
 	var old:=along
 	along=fposmod(along+velocity.dot(tangent)*dt,road.length)
 	for i in 2:
