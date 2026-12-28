@@ -151,8 +151,8 @@ func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
 		g.quad_uv("loggia",p+v,p+u,p+u+h,p+v+h,Vector2(end,0),Vector2(station_u,0),Vector2(station_u,floors),Vector2(end,floors),tone)
 		g.tri("stripe",p+h,p+h+v,p+h+u,tone.darkened(.27))
 		for y in [0.,height-.38,3.12]:
-			var a:=p+u*1.013+UP*y
-			var b:=p+v*1.013+UP*y
+			var a:Vector3=p+u*1.013+UP*y
+			var b:Vector3=p+v*1.013+UP*y
 			g.quad("stripe",b,a,a+UP*.39,b+UP*.39,tone.darkened(.34 if y<4 else .07))
 		if i%(steps+1)==0:
 			g.box("stripe",p+u+h*.5,Vector3(.43,height,.43),tone)
@@ -226,7 +226,7 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 	var axis:=Vector2(sin(m.heading),cos(m.heading))
 	# Three discs follow the chassis, including the front and rear overhang.
 	for t in [0.,1.42,-1.42]:
-		var at:=pos+axis*t
+		var at:Vector2=pos+axis*t
 		var bound:=at.clamp(Vector2.ONE*(-EDGE+1.),Vector2.ONE*(EDGE-1.))
 		if at!=bound:
 			var normal:Vector2=(bound-at).normalized()

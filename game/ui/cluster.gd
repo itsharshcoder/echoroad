@@ -412,7 +412,7 @@ func atlas_hud(center:Vector2)->void:
 		draw_circle(center+target.limit_length(78.),7,GOLD)
 	var origin:=Vector2(W*.5-232,24)
 	section(Rect2(origin,Vector2(464,86)),Color("071826e6"))
-	var title:=Region.TASKS[a.task] if a.task>=0 else Region.NAMES[Region.nearest(p)]
+	var title:String=Region.TASKS[a.task] if a.task>=0 else Region.NAMES[Region.nearest(p)]
 	if a.task==3 and a.stage>0:title+="   %ds   %d hits left"%[ceili(a.clock),3-game.motor.hits+a.damage]
 	label(origin+Vector2(232,35),title,24,GOLD,true,true,434)
 	label(origin+Vector2(232,66),a.summary(p),19,WHITE,false,true,438)
