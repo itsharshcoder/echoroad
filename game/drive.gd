@@ -109,7 +109,7 @@ var birds:Node3D
 func _ready()->void:
 	TranslationServer.set_locale("en")
 	if not review:profile.load_profile()
-	for name_id in ["sport","hatch","rally"]:
+	for name_id in ["sport","hatch","rally","mustang"]:
 		specs[name_id]=JSON.parse_string(FileAccess.get_file_as_string("res://data/"+name_id+".json"))
 	lighting()
 	add_child(road)
@@ -540,7 +540,7 @@ func command(k:String)->void:
 		"size":data.size=1.12 if data.size==1.0 else (.85 if data.size>1 else 1.0)
 		"difficulty":data.difficulty=(int(data.difficulty)+1)%3
 		"debug":debug=not debug
-		"sport","rally","hatch":
+		"sport","rally","hatch","mustang":
 			data.car=k;data.paint=""
 			replace_car()
 		_:
@@ -1078,6 +1078,35 @@ func shots()->void:
 	camera.look_at(driver.position+Vector3.UP*.58)
 	camera.fov=38
 	await take("rear")
+	profile.data.car="mustang"
+	profile.data.paint=specs.mustang.color
+	replace_car()
+	motor.place(39.,.48)
+	driver.animate(0,-.18,false,0)
+	camera.position=driver.position+driver.basis*Vector3(3.92,1.22,-5.66)
+	camera.look_at(driver.position+Vector3.UP*.63)
+	camera.fov=32.
+	await take("mustang")
+	motor.place(17.,-1.62)
+	driver.animate(0,.11,true,0)
+	camera.position=driver.position+driver.basis*Vector3(-3.7,1.4,5.63)
+	camera.look_at(driver.position+Vector3.UP*.64)
+	camera.fov=33.
+	await take("fastback")
+	driver.repaint("ec7316")
+	world_time=120
+	motor.place(54.,1.5)
+	driver.animate(0,0,false,0)
+	camera.position=driver.position+driver.basis*Vector3(-2.18,2.02,5.94)
+	camera.look_at(driver.position-driver.basis.z*1.27+Vector3.UP*.94)
+	camera.fov=42.
+	await take("mustang_coast")
+	camera.position=road.pos(45.,-3.5,1.52)
+	camera.look_at(road.pos(57.,5.7,2.33))
+	camera.fov=49.
+	await take("palm_row")
+	world_time=140
+	motor.place(road.length*.018)
 	for id in ["hatch","rally","sport"]:
 		profile.data.car=id
 		profile.data.paint=specs[id].color

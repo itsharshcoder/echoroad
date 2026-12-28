@@ -20,6 +20,7 @@ var blur_mat:ShaderMaterial
 var head_mat:StandardMaterial3D
 var rim_mat:StandardMaterial3D
 var wheel_y:=0.38
+var calipers:Array[MeshInstance3D]=[]
 var body_mesh:MeshInstance3D
 var full_mesh:Mesh
 var mobile_mesh:Mesh
@@ -103,7 +104,28 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	else:
 		blur_mat=null
 
-	if detail and body=="sport":
+	if body=="mustang":
+		track=.839
+		wheel_y=.345
+		var lens:=g.mat("lens","a5c2d6",.07,.24)
+		lens.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		lens.albedo_color.a=.19
+		mobile_mesh=import_body(preload("res://assets/mustang_mobile.glb"))
+		full_mesh=import_body(preload("res://assets/mustang.glb")) if detail else mobile_mesh
+		body_mesh=MeshInstance3D.new()
+		body_mesh.name="Mustang"
+		body_mesh.mesh=full_mesh
+		shell.add_child(body_mesh)
+		if detail:
+			var tag:=Label3D.new()
+			tag.text="ER  •  50"
+			tag.position=Vector3(0,.605,2.471)
+			tag.font_size=54
+			tag.pixel_size=.00139
+			tag.outline_size=0
+			tag.modulate=Color("faedcf")
+			shell.add_child(tag)
+	elif detail and body=="sport":
 		full_mesh=import_body(preload("res://assets/suri.glb"))
 		body_mesh=MeshInstance3D.new()
 		body_mesh.name="Suri"
@@ -132,6 +154,9 @@ func build_interior()->void:
 	cabin.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if body=="sport":
 		cabin.scale=Vector3(.925,.984,.96)
+	elif body=="mustang":
+		cabin.scale=Vector3(.897,1.068,.905)
+		cabin.position=Vector3(0,.048,.216)
 	else:
 		cabin.scale=Vector3(.807,1.17 if body=="rally" else 1.23,.658)
 		cabin.position=Vector3(0,.078,.13)
@@ -143,7 +168,7 @@ func build_interior()->void:
 	window_finish.set_shader_parameter("scenery",load(HDR))
 	coatings.append(window_finish)
 	# Keep the imported shadow geometry in sync with its original five surfaces.
-	forged=import_body(preload("res://assets/forged.glb"))
+	forged=main_wheel if body=="mustang" else import_body(preload("res://assets/forged.glb"))
 	var machined:=StandardMaterial3D.new()
 	machined.albedo_color=Color("484f58" if body!="hatch" else "686562")
 	machined.metallic=.78
@@ -451,7 +476,7 @@ func finish_car(detail:bool)->void:
 		light.visible=false
 		add_child(light)
 	# Wheels (one shared mesh, symmetric, with rim, spokes, disc, caliper, blur disc).
-	var wheel_mesh:=build_wheels(detail)
+	var wheel_mesh:=import_body(preload("res://assets/mustang_wheel.glb")) if body=="mustang" else build_wheels(detail)
 	if detail:main_wheel=wheel_mesh
 	for z in [-axle,axle]:
 		for x in [-track,track]:
@@ -461,12 +486,20 @@ func finish_car(detail:bool)->void:
 			add_child(disc)
 			disc.position=Vector3(x,wheel_y,z)
 			wheels.append(disc)
-			if detail:
+			if detail and body=="mustang":
+				# Each upright follows suspension and steering without spinning with the rotor.
+				var mount:=Vector3(.038,0,.153)
+				g.box("caliper",mount,Vector3(.054,.151,.063))
+				for h in [-.072,.072]:
+					var cap:=mount+Vector3.UP*h
+					g.rod("caliper",cap-Vector3.RIGHT*.027,cap+Vector3.RIGHT*.027,.032,.032,Color.WHITE,12)
+				calipers.append(g.finish(self,"Upright"))
+			elif detail:
 				# Brake calipers mount on the upright, independent of rim rotation.
 				var at:=disc.position+Vector3(signf(x)*.103,.042,.181)
 				g.box("caliper",at-Vector3(signf(x)*.074,0,0),Vector3(.046,.15,.064),Color.WHITE,Basis(Vector3.RIGHT,.21))
 	if detail:
-		g.finish(self,"Brake calipers")
+		if body!="mustang":g.finish(self,"Brake calipers")
 		build_interior()
 
 func build_wheels(detail:bool,compact:bool=false)->Mesh:
@@ -513,6 +546,9 @@ func animate(speed:float,steer:float,stopping:bool,dt:float)->void:
 	spin=fmod(spin-speed*dt/wheel_y,TAU)
 	for i in wheels.size():
 		wheels[i].basis=Basis(Vector3.UP,steer if i<2 else 0.0)*Basis(Vector3.RIGHT,spin)*Basis(Vector3.UP,PI if i%2==0 else 0.)
+		if i<calipers.size():
+			calipers[i].position=wheels[i].position
+			calipers[i].basis=Basis(Vector3.UP,steer if i<2 else 0.)*Basis.from_scale(Vector3(-1 if i%2==0 else 1,1,1))
 	if brake:brake.emission_energy_multiplier=4.2 if stopping else 1.15
 	if blur_mat:
 		var b:=shutter(speed)

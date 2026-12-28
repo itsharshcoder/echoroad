@@ -1,5 +1,9 @@
 # Credits
 
+## Mustang GT
+
+The player supplied the Blender and OBJ archives dated 13 April 2021. The three Mustang meshes use the exported OBJ with rebuilt finishes, revised wheel hubs, lights, rear trim and a separate mobile mesh. The interior uses the credited CarConcept cockpit below. The archives contain no licence file. Confirm redistribution and vehicle branding rights before publishing.
+
 ## Suri bodywork
 
 [CarConcept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted exterior mesh in `game/assets/suri.glb` and the reduced geometry version in `game/assets/suri_mobile.glb`. Rescaled and reoriented, combined panels, removed logos and replaced all source materials and textures. The adapted seats, dash, steering assembly, brake discs, tyres and rims are separate reduced meshes in `game/assets/cockpit.glb` and `game/assets/forged.glb`. Both derive from the same CarConcept source under CC BY 4.0.

@@ -15,6 +15,9 @@ func build(route:Node3D,builder:RefCounted)->void:
 	var glass:=ShaderMaterial.new()
 	glass.shader=preload("res://world/loggia.gdshader")
 	g.mats["loggia"]=glass
+	var leaves:=ShaderMaterial.new()
+	leaves.shader=preload("res://world/leaves.gdshader")
+	g.mats["litter"]=leaves
 	# Distinct heights, footprints and setbacks follow the bend inland.
 	for site in [[49.,47.,11,10.3,16.],[87.,48.,18,12.,12.],[122.,41.,14,10.,13.],
 		[156.,36.,17,11.5,12.],[184.,61.,13,13.,15.],[225.,44.,10,11.,14.],
@@ -33,6 +36,7 @@ func build(route:Node3D,builder:RefCounted)->void:
 	road.small_props.append(district)
 	for segment in 3:
 		garden(3.+segment*43.)
+		kerb_details(3.+segment*43.)
 		var planting:MeshInstance3D=g.finish(road,"Promenade garden")
 		planting.layers|=4
 		planting.visibility_range_end=108.
@@ -126,6 +130,74 @@ func garden(start:float)->void:
 		g.box("white",drain,Vector3(.39,.034,.74),Color("292722"),b)
 		for k in 8:
 			g.box("metal",drain+UP*.023+b.z*(k-3.5)*.09,Vector3(.39,.009,.027),Color("91877e"),b)
+
+
+# Multi-stem fan palms beneath the taller feather palms. Each fan has a
+# folded centre and split, drooping tips instead of a flat canopy card.
+func fan_palm(root:Vector3,height:float,angle:float)->void:
+	var lean:=Vector3(cos(angle),0,sin(angle))
+	var crown:=root+UP*height+lean*height*.21
+	g.rod("bark",root-UP*.32,crown,.132,.088,Color("ceb599"),10)
+	for k in 8:
+		var p:=root.lerp(crown,.65+k*.044)
+		g.rod("bark",p,p+UP*.108,.093,.153,Color("af9270"),9)
+	for i in 14:
+		var theta:=angle+i*2.39996
+		var outward:=Vector3(cos(theta),0,sin(theta))
+		var tangent:=outward.cross(UP)
+		var tilt:=1.22-i*.127
+		var axis:=outward*cos(tilt)+UP*sin(tilt)
+		var fold:=tangent.cross(axis)
+		var base:=crown+axis*(.47+.28*sin(theta))
+		var hue:=Color("87a642").lerp(Color("295a40"),i/14.)
+		if i==13:hue=Color("96703c")
+		g.rod("white",crown,base,.024,.013,hue,5)
+		var reach:=.89+.24*cos(theta*4.)
+		for j in 15:
+			var arc:=(j-7)*.157
+			var ray:=axis*cos(arc)+tangent*sin(arc)
+			var mid:=base+ray*reach*.68
+			var left:=mid-ray.cross(fold)*.054*reach
+			var right:=mid+ray.cross(fold)*.054*reach
+			var ridge:=mid-fold*.039
+			var tip:=base+ray*reach*(.97+.115*sin(theta+j*4.))-UP*(.16+.19*absf(arc))
+			g.quad("white",base,left,tip,ridge,hue)
+			g.quad("white",base,ridge,tip,right,hue.darkened(.23))
+
+func kerb_details(start:float)->void:
+	for item in [[8.,12.7,2.9],[10.3,13.4,1.76],[15.,-13.7,2.1],[30.,13.,3.8],[32.,12.8,2.1],
+			[49.,-13.8,2.54],[51.,-14.,1.38],[60.,13.1,2.06],[69.,-13.8,3.23],[84.,12.8,3.51],
+			[82.,13.46,1.69],[99.,-13.4,2.3],[110.,13.2,3.4],[123.,-14.,2.72]]:
+		var d:float=item[0]
+		if d>=start and d<start+43.:
+			fan_palm(road.land(d,item[1]),item[2],d*.87)
+	# Slatted waste bins with domed rims on the promenade, clear of the lane.
+	for d in [21.,40.,91.,117.]:
+		if d<start or d>=start+43.:continue
+		var base:Vector3=road.pos(d,-11.73,-.054)
+		var top:=base+UP*.94
+		g.rod("white",base,top,.285,.31,SHADOW,20)
+		for k in 18:
+			var b:=Basis(UP,k*TAU/18.)
+			g.box("wood",base+b.x*.306+UP*.474,Vector3(.046,.811,.089),Color("b48256"),b)
+		for h in [.058,.883,.97]:
+			g.rod("white",base+UP*h,base+UP*(h+.057),.349,.349,Color("344946"),24)
+		for k in 24:
+			var b:=Basis(UP,k*TAU/24.)
+			g.box("white",top+UP*.073+b.x*.258,Vector3(.175,.057,.095),Color("435854"),b)
+	# Each curled leaf shares a wind phase across all of its triangles.
+	for k in 124:
+		var d:=start+fmod(k*17.791,42.9)
+		var x:=(7.15+.5*sin(d*.43)+.47*cos(k*.61))*(-1. if k%3 else 1.)
+		var root:Vector3=road.pos(d,x,.038+road.ground_offset(d,x))
+		var b:Basis=road.orient(d)*Basis(UP,k*1.41)
+		var tip:=root+b.z*(.135+.071*sin(d))+UP*.018
+		var mid:=root.lerp(tip,.54)-UP*.008
+		var tint:Color=[Color("c68942"),Color("cea955"),Color("888139"),Color("8f532b")][k%4]
+		tint.a=fmod(k*.31271,1.)
+		for s in [-1.,1.]:
+			var edge:Vector3=mid+b.x*.039*s+UP*.014
+			g.quad("litter",root,edge,tip,mid,tint)
 
 func rosette(base:Vector3,size:float)->void:
 	# Arched leaves grow upright in the centre, then curl down on the outside.

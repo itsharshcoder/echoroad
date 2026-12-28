@@ -280,7 +280,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	if recover>3:place(along)
 
 func wheel_y()->float:
-	return 0.38
+	return car.wheel_y
 
 func suspension(dt:float,y:float,ramp_h:float)->void:
 	var space:PhysicsDirectSpaceState3D=car.get_world_3d().direct_space_state
@@ -294,10 +294,10 @@ func suspension(dt:float,y:float,ramp_h:float)->void:
 		var hit:=space.intersect_ray(wheel_query)
 		var dist:float=clampf(hit.position.y+ramp_h-origin.y,-.13,.13) if hit else clampf(y+ramp_h-origin.y,-.13,.13)
 		if hit and lift<.23:contact+=1
-		var travel:=wheel.position.y-.379
+		var travel:=wheel.position.y-wheel_y()+.001
 		var anti_roll:float=(car.wheels[i^1].position.y-wheel.position.y)*53.0
 		spring[i]+=((dist-travel)*215+anti_roll-spring[i]*25)*dt
-		wheel.position.y=clampf(wheel.position.y+spring[i]*dt,.238,.521)
+		wheel.position.y=clampf(wheel.position.y+spring[i]*dt,wheel_y()-.142,wheel_y()+.141)
 		sum+=travel
 	compression=lerpf(compression,sum*.25,dt*11)
 	wheel_load=lerpf(wheel_load,clampf(.99+compression*.55-maxi(0,3-contact)*.055,.76,1.09),dt*10)

@@ -1061,13 +1061,40 @@ func promenade()->void:
 				g.quad("fabric",ledge-end,ledge+end,lip+end,lip-end,trim)
 				g.quad("fabric",lip-end,lip+end,lip+end-Vector3.UP*.18,lip-end-Vector3.UP*.18,white)
 		var peak:=p+Vector3.UP*floors*3.3
+		# Distinct rooflines for the six seafront houses.
+		if i in [1,3,4]:
+			g.box("white",peak,Vector3(9.76,.27,span+.7),white,b)
+			for side in [-1.,1.]:
+				g.box("plaster",peak+b.x*side*4.43+Vector3.UP*.32,Vector3(.23,.64,span),tone,b)
+				g.box("plaster",peak+b.z*side*span*.5+Vector3.UP*.32,Vector3(9.,.64,.23),tone,b)
+			var crown:=peak+b.z*span*.19
+			if i==1:
+				# Cedar pergola with a striped canvas shade.
+				for s in [-1.,1.]:
+					for t in [-1.,1.]:
+						var post:Vector3=crown+b.x*s*3.6+b.z*t*2.32
+						g.rod("wood",post,post+Vector3.UP*2.71,.087,.076,trim,8)
+				for slat in 14:
+					g.box("wood",crown+Vector3.UP*2.71+b.z*(slat-6.5)*.38,Vector3(7.85,.163,.127),trim,b)
+				g.box("fabric",crown+Vector3.UP*2.64,Vector3(7.27,.043,4.66),white,b)
+			elif i==3:
+				g.box("plaster",crown+Vector3.UP*1.63,Vector3(5.,3.26,5.1),tone,b)
+				g.box("window",crown-b.x*2.51+Vector3.UP*1.5,Vector3(.08,1.86,4.64),room_tint(i,2,1),b)
+				g.box("white",crown+Vector3.UP*3.27,Vector3(6.35,.23,6.2),white,b)
+			else:
+				g.rod("plaster",crown,crown+Vector3.UP*3.24,2.39,2.39,tone,24)
+				g.rod("window",crown+Vector3.UP*2.,crown+Vector3.UP*3.,2.41,2.41,room_tint(i,1,2),24)
+				g.rod("roof",crown+Vector3.UP*3.24,crown+Vector3.UP*5.4,2.99,.06,trim,24)
+			continue
+		var rise:float=[1.42,0.,2.61,0.,0.,1.18][i]
+		var tiles:Color=[Color("d99879"),white,Color("724737"),white,white,Color("51696b")][i]
 		var roof:=b.z*(span*.5+.37)
 		for side in [-1.,1.]:
 			var edge:Vector3=peak+b.x*side*5.06
-			var ridge:=peak+Vector3.UP*1.66
-			g.quad("roof",edge-roof,edge+roof,ridge+roof,ridge-roof,Color("d99879"))
+			var ridge:=peak+Vector3.UP*rise
+			g.quad("roof",edge-roof,edge+roof,ridge+roof,ridge-roof,tiles)
 			var gable:Vector3=peak+roof*side
-			g.tri("plaster",gable-b.x*5.,gable+b.x*5.,gable+Vector3.UP*1.66,tone)
+			g.tri("plaster",gable-b.x*5.,gable+b.x*5.,gable+Vector3.UP*rise,tone)
 	for j in 4:
 		var d:float=[25.,44.,94.,113.][j]
 		var b:Basis=Basis.looking_at(road.tangent(d),Vector3.UP)

@@ -416,9 +416,9 @@ func menu()->void:
 			label(Vector2(l,y+403),game.goal_copy(key),26,BLUE,true,false,976)
 			action("launch",tr("LAUNCH"),l,y+521,390,81,true)
 		"garage":
-			for i in 3:
-				var id:String=["sport","hatch","rally"][i]
-				action(id,game.specs[id].name,l+i*334,y+570,310,68,data.car==id)
+			for i in 4:
+				var id:String=["sport","hatch","rally","mustang"][i]
+				action(id,game.specs[id].name,l+i*248,y+570,236,68,data.car==id)
 			for i in 6:
 				var at:=Vector2(l+26+i*70,y+510)
 				draw_circle(at,26,WHITE if data.paint==game.colors[i] else INK)

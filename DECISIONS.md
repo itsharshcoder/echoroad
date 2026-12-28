@@ -83,3 +83,10 @@
 - Used the game-visuals, godot-3d-essentials and godot-shaders guides plus the Glitch visual quality, asset pipeline, mobile and final optimization prompts. The comparison set starts at 0357646. Review window reflections, rim highlights and silhouette at the same camera positions, and inspect road readability in motion.
 - Reused the licensed CarConcept source for the cabin and wheels. High adds the forged rims with isolated motion blur geometry. Medium retains the cabin and uses procedural rims. Low uses opaque glazing, simpler wheels and the reduced exterior. The paint and glazing share one shader include.
 - Keep the detailed kiosk batch and five instanced cutters on Medium and High. Existing Low draw call and primitive limits remain unchanged. Run the scene and shader checks and compare the waterfront shot after changing bay lighting.
+
+
+## Mustang and waterfront planting
+
+Use the supplied OBJ exterior with separate movable wheels and the shared cockpit. Keep the studio rig, modelling cutters and oversized fastener mesh out of the game. Low detail and echoes use the lighter body. Suspension follows each car’s wheel radius. The Mustang appears as an additional garage choice so saved vehicles remain unchanged. Clear the source rights before release.
+
+Keep the planting pass within the starting promenade. Group short fan palms beneath feather palms, with bins by kiosks and leaves moving along the gutters. Garden batches remain on Medium and High. Six terrace silhouettes use different pitches, parapets and roof structures.
