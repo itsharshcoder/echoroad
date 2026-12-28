@@ -491,7 +491,7 @@ func finish_car(detail:bool)->void:
 				var mount:=Vector3(.038,0,.153)
 				g.box("caliper",mount,Vector3(.054,.151,.063))
 				for h in [-.072,.072]:
-					var cap:=mount+Vector3.UP*h
+					var cap:Vector3=mount+Vector3.UP*h
 					g.rod("caliper",cap-Vector3.RIGHT*.027,cap+Vector3.RIGHT*.027,.032,.032,Color.WHITE,12)
 				calipers.append(g.finish(self,"Upright"))
 			elif detail:
