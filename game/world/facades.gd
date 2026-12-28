@@ -95,6 +95,21 @@ func oriel(at:Vector3,light:Color,wood:Color)->void:
 	mesh.rod("white",corners[3]-UP*1.07,corners[3]+UP*.93,.057,.057,wood,6)
 	trim(at+UP*1.31+out*.17,Vector3(.48,.09,1.05),WALNUT)
 
+func planter(at:Vector3,variant:int)->void:
+	var terra:=Color("b85836") if variant%2 else TEAL
+	mesh.rod("white",at,at+UP*.56,.207,.338,terra,10)
+	mesh.rod("white",at+UP*.47,at+UP*.58,.365,.36,terra.lightened(.14),10)
+	for i in 18:
+		var angle:=i*2.4+variant
+		var dir:=along*cos(angle)+out*sin(angle)
+		var r:=dir.cross(UP)*.278
+		var tip:=at+UP*(.91+.55*sin(angle*3.)+.38*(variant%2))+dir*.497
+		var foot:=at+UP*.48+dir*.14
+		mesh.quad("leaf_a",foot-r,foot+r,tip+r,tip-r,Color("eaf2bf"))
+		if i%3==0:
+			var color:=Color("ec406f") if variant%2 else Color("ffc65d")
+			mesh.quad("flower",tip-along*.092,tip+along*.092,tip+along*.092+UP*.183,tip-along*.092+UP*.183,color)
+
 func shop(at:Vector3,half:float,deep:float,y:float,board:Vector3,wood:Color,glazed:bool)->void:
 	# Three shallow steps meet the paving and close the gap below the counters.
 	for i in 3:
@@ -143,12 +158,15 @@ func facade(base:Vector3,b:Basis,side:float,width:float,floors:int,slot:int,tint
 	trim(p(.12,height-.24,0),Vector3(.33,.23,width+.04),paint)
 	trim(p(.23,height-.073,0),Vector3(.52,.13,width+.27))
 	trim(p(.19,height-.39,0),Vector3(.19,.065,width),SHADE)
-	if gallery:arcade(3.36,span,cols,paint)
+	if gallery:
+		arcade(3.36,span,cols,paint)
+		planter(p(1.51,3.38,span*.41),slot)
+	if slot%3!=1:planter(p(1.24,-.06,-width*.421),slot+1)
 	for f in range(1,floors):
 		for k in cols:
 			var z:=lerpf(-width*.3,width*.3,k/float(cols-1))
 			var mid:=p(.185,3.2*f+1.85,z)
-			if (not gallery or f>1) and k==(slot+f)%cols:
+			if (not gallery or f>1) and k==(slot+f)%cols and (f>1 or (slot*3)%16 not in [1,3,12]):
 				oriel(mid,lights[(f-1)*cols+k],wood)
 			else:
 				trim(mid+UP*.87,Vector3(.23,.15,1.57),paint)
@@ -162,6 +180,8 @@ func facade(base:Vector3,b:Basis,side:float,width:float,floors:int,slot:int,tint
 		for j in 5:
 			var foot:=p(-.54,height+.64,(j-2)*width*.202)
 			mesh.rod("white",foot,foot+UP*1.78,.089,.066,wood,6)
+		for s in [-1.,1.]:
+			mesh.rod("white",p(-2.96,height+.64,width*.4*s),p(-2.96,height+1.54,width*.4*s),.1,.08,wood,6)
 		var top:=p(-.54,height+2.41,0)
 		hood(top,width*.87,1.2,.61)
 		mesh.quad("roof",top-along*width*.435,top+along*width*.435,top+along*width*.435-out*2.6-UP*.97,top-along*width*.435-out*2.6-UP*.97,Color.WHITE)

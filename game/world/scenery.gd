@@ -353,6 +353,7 @@ func bazaar()->void:
 	var n:float=road.length
 	var d:float=n*.406
 	var chunk_start:=d
+	var detail_start:=d
 	var slot:=0
 	while d<n*.708:
 		var width:=random.randf_range(9.6,12.6)
@@ -369,9 +370,11 @@ func bazaar()->void:
 		if absf(road.bypass(d+step*.5))<1.5 and slot%7==0:
 			stall(d+step*.5,-1.0 if random.randf()<.5 else 1.0)
 		d+=step
+		if d-detail_start>39. or d>=n*.708:
+			details.flush(road)
+			detail_start=d
 		if d-chunk_start>95. or d>=n*.708:
 			if not g.batches.is_empty():road.town_chunks.append(g.finish(road,"Bazaar blocks"))
-			details.flush(road)
 			chunk_start=d
 
 func building(side:float,d:float,width:float,slot:int)->void:
@@ -911,6 +914,70 @@ func boat(p:Vector3,idx:int)->void:
 
 # ---------------------------------------------------------------- landmarks
 
+# A seam follows each change in direction so the ridges catch the sun.
+func kiosk_roof(roof:Vector3,b:Basis,j:int,trim:Color,white:Color)->void:
+	var up:=Vector3.UP
+	var x:=b.x*2.23
+	var z:=b.z*2.52
+	if j%2:
+		# Barrel vault with exposed ribs and wooden end panels.
+		for segment in 16:
+			var t:=PI*segment/16.
+			var u:=PI*(segment+1)/16.
+			var a:=roof+z*cos(t)+up*(.062+.93*sin(t))
+			var c:=roof+z*cos(u)+up*(.062+.93*sin(u))
+			g.quad("iron",a+x,c+x,c-x,a-x,Color("89bac1"))
+			for s in [-1.,1.]:
+				var dx:Vector3=x*s
+				g.tri("wood",roof+dx*.952,a+dx*.952,c+dx*.952,trim)
+				g.rod("white",a+dx,c+dx,.066,.066,white,6)
+			if segment%2==0:g.rod("white",a-x,a+x,.027,.027,white,5)
+		var eye:=roof+x+up*.461
+		g.rod("white",eye-b.x*.14,eye,.347,.347,white,20)
+		g.rod("glass",eye,eye+b.x*.018,.277,.277,Color.WHITE,20)
+		for i in 4:
+			g.box("white",eye+b.x*.044+up*(i-1.5)*.124,Vector3(.043,.031,.49),white,b)
+	else:
+		# Four hips, a clerestory with dark louvers and a second cap.
+		var summit:=roof+up*.91
+		var ink:=Color("efae81") if j==0 else Color("bfddd2")
+		for i in 4:
+			var a:Vector3=[x+z,-x+z,-x-z,x-z][i]
+			var c:Vector3=[-x+z,-x-z,x-z,x+z][i]
+			g.quad("roof",roof+a,roof+c,summit+c*.23,summit+a*.23,ink)
+			g.rod("white",roof+a,summit+a*.23,.049,.049,white,6)
+			g.rod("white",roof+a,roof+c,.081,.081,white,6)
+			g.tri("roof",summit+a*.34+up*.43,summit+c*.34+up*.43,summit+up*.86,ink)
+			g.rod("white",summit+a*.34+up*.43,summit+c*.34+up*.43,.045,.045,white,6)
+		g.box("wood",summit+up*.21,Vector3(1.06,.48,1.23),trim,b)
+		for k in 4:
+			g.box("white",summit+up*(.03+k*.111),Vector3(1.21,.042,1.36),white,b)
+		g.ball("white",summit+up*.88,.096,white,8,4)
+
+func kiosk_joinery(face:Vector3,b:Basis,trim:Color,white:Color)->void:
+	var up:=Vector3.UP
+	for s in [-1.,1.]:
+		var post:Vector3=face+b.z*s*2.045
+		for h in [.22,1.04,2.54]:
+			g.box("white",post+up*h-b.x*.014,Vector3(.39,.093,.41),white,b)
+		# Bent awning support and pendant lantern.
+		var hook:Vector3=post+up*2.48+b.x*.967
+		g.rod("steel",post+up*1.85,hook,.031)
+		g.rod("steel",hook,post+up*2.69,.034)
+		g.rod("steel",hook,hook-up*.148,.014)
+		g.rod("black",hook-up*.21,hook-up*.129,.154,.041)
+		g.ball("bulb",hook-up*.296,.113,white,10,5,Vector3(1.,1.23,1.))
+		g.rod("black",hook-up*.46,hook-up*.416,.041,.093)
+		for k in 6:
+			g.box("white",post-b.x*1.472+b.z*.258*s+up*(1.435+k*.151),Vector3(1.24,.057,.135),white,b)
+		# Lap siding along both end walls.
+		for k in 8:
+			g.box("wood",post-b.x*1.62+b.z*.154*s+up*(.04+k*.141),Vector3(2.79,.114,.116),trim,b)
+	for k in 26:
+		g.box("white",face+b.x*.032+b.z*(k-12.5)*.147+up*.436,Vector3(.058,1.12,.022),white,b)
+	g.box("white",face+b.x*.044+up*.894,Vector3(.1,.083,3.85),white,b)
+	g.rod("white",face+b.x*.428+up*1.08-b.z*2.08,face+b.x*.428+up*1.08+b.z*2.08,.064,.064,trim,10)
+
 func promenade()->void:
 	# Keep the active route and its shoulders free. The upper terraces step up
 	# the bank, while the waterside path follows the gradient of the road.
@@ -959,13 +1026,27 @@ func promenade()->void:
 				for edge in [-1.,1.]:
 					g.box("wood",door+b.z*edge*step*.361,Vector3(.17,2.44,.37),trim,b)
 			var deck:=base-b.x*1.39
+			if i%2 and f<floors-1:
+				# Shaded colonnade facing the water.
+				for j in 5:
+					var foot:=deck+b.z*step*(j-2)
+					g.rod("white",foot,foot+Vector3.UP*2.33,.146,.107,white,8)
+					g.box("white",foot+Vector3.UP*2.27,Vector3(.37,.16,.37),white,b)
+					if j==4:continue
+					var prev:=foot+Vector3.UP*2.32
+					for k in 10:
+						var t:float=(k+1)*PI*.1
+						var end:=foot+b.z*step*.5*(1.-cos(t))+Vector3.UP*(2.32+.81*sin(t))
+						g.quad("white",prev,end,end+Vector3.UP*(3.23-end.y+foot.y),prev+Vector3.UP*(3.23-prev.y+foot.y),tone)
+						g.rod("white",prev,end,.069,.069,white,5)
+						prev=end
 			g.box("white",base-b.x*.72,Vector3(1.73,.19,span+.18),white,b)
 			for k in 11:
 				var post:=deck+b.z*span*(k*.1-.5)
 				g.box("white",post+Vector3.UP*.54,Vector3(.044,1.06,.044),white,b)
 			for h in [.29,.66,1.04]:
 				g.box("white",deck+Vector3.UP*h,Vector3(.065,.052,span),white,b)
-			if i%2==0 or f==0:
+			if i%2==0 or f==floors-1:
 				var ledge:=base+Vector3.UP*2.92
 				var lip:=ledge-b.x*1.85-Vector3.UP*.46
 				var end:Vector3=b.z*span*.5
@@ -1013,17 +1094,10 @@ func promenade()->void:
 			g.rod("white",jar,jar+Vector3.UP*.261,.104,.13,CLOTH[(j+k)%CLOTH.size()],8)
 			g.rod("white",jar+Vector3.UP*.261,jar+Vector3.UP*.306,.143,.074,white,8)
 		var roof:=p+Vector3.UP*3.33
-		var rise:=.33 if j%2 else .61
+		kiosk_joinery(face,b,trim,white)
 		g.box("wood",roof-Vector3.UP*.135,Vector3(3.57,.33,4.56),trim,b)
 		g.box("white",roof,Vector3(4.27,.099,4.93),white,b)
-		for sign_x in [-1.,1.]:
-			var eave:Vector3=roof+b.x*2.14*sign_x
-			var ridge:=roof+Vector3.UP*rise
-			var edge:=b.z*2.48
-			g.quad("roof",eave-edge,eave+edge,ridge+edge,ridge-edge,trim)
-			g.box("white",eave,Vector3(.074,.133,4.98),white,b)
-			var gable:Vector3=roof+b.z*2.33*sign_x
-			g.tri("wood",gable-b.x*2.14,gable+b.x*2.14,gable+Vector3.UP*rise,trim)
+		kiosk_roof(roof,b,j,trim,white)
 		g.box("sign",face+b.x*.157+Vector3.UP*3.05,Vector3(.18,.54,4.25),trim,b)
 		shop_label(face+b.x*.278+Vector3.UP*3.036,b,-1.,["GELATO","SURF HIRE","LIME BAR","MARINA"][j],white)
 		# Surfboards lean against the side wall facing approaching drivers.
