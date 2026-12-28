@@ -14,7 +14,7 @@ uniform float saturation = 1.0;
 uniform float contrast = 1.0;
 uniform float warmth = 0.0;
 uniform float night = 0.0;
-uniform float grain = 0.003;
+
 uniform float flash = 0.0;
 
 void fragment() {
@@ -34,7 +34,7 @@ void fragment() {
 	if (amt > 0.001) {
 		vec3 acc = col;
 		for (int i = 1; i <= 5; i++) {
-			vec2 p = clamp(uv - dir * (float(i) / 5.0) * amt * 0.062, vec2(0.001), vec2(0.999));
+			vec2 p = clamp(uv - dir * (float(i) / 5.0) * amt * 0.026, vec2(0.001), vec2(0.999));
 			acc += textureLod(screen_tex, p, 0.0).rgb;
 		}
 		col = acc / 6.0;
@@ -76,11 +76,9 @@ void fragment() {
 	col += warmth * (vec3(0.06, 0.028, -0.035) * smoothstep(0.42, 1.0, luma) + vec3(0.018, 0.023, 0.03) * (1.0 - smoothstep(0.0, 0.42, luma)));
 	col += night * vec3(.006, .012, .024) * (1.0 - luma);
 	// Preserve detail on the shaded side of buildings and in dark paint.
-	col += vec3(.044,.052,.06)*(1.-smoothstep(.0,.32,luma))*(1.-night*.61);
+	col += vec3(.053,.068,.078)*(1.-smoothstep(.0,.32,luma))*(1.-night*.61);
 	col += vec3(1.0, 0.32, 0.18) * flash * 0.4;
 	float v = distance(uv, vec2(0.5, 0.5));
 	col *= 1.0 - vignette * smoothstep(0.34, 0.98, v);
-	float g = fract(sin(dot(uv * vec2(1920.0, 1080.0) + TIME * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-	col += g * grain;
 	COLOR = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

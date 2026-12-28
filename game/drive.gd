@@ -337,18 +337,19 @@ func weather()->void:
 	var canyon:=smoothstep(.021,.08,road.frac(motor.along))*(1.-smoothstep(.381,.432,road.frac(motor.along)))
 	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-14+golden*3,canyon),-67+126*golden+night*14+canyon*(-118-126*golden),0)
 	# Cool moon fill so the city stays readable at night.
-	moon.light_energy=.9*night
+	moon.light_energy=lerpf(.29-.14*rain,.76,night)
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
-	moon.visible=night>.02
+	moon.visible=true
+	sun.shadow_opacity=.78-.13*golden
 	env.background_energy_multiplier=lerpf(1.34-.88*rain-.8*golden,.046,night)
 	env.ambient_light_color=Color("afc9e3").lerp(Color("dfcadd"),golden).lerp(Color("6d88bc"),night)
 	env.ambient_light_sky_contribution=.56-.21*night-.12*golden
-	env.ambient_light_energy=.62-.32*night-.1*rain+.09*golden
-	env.tonemap_exposure=.96-.12*golden-.07*rain+.1*night
-	env.fog_density=.00105+rain*.0031+night*.0011
+	env.ambient_light_energy=.77-.48*night-.12*rain+.08*golden
+	env.tonemap_exposure=1.075-.14*golden-.11*rain
+	env.fog_density=.00093+rain*.0031+night*.0011
 	env.fog_light_color=Color("89a6c3").lerp(Color("ba896b"),golden).lerp(Color("16283e"),night)
 	env.glow_intensity=.32+night*.11
-	env.adjustment_saturation=.98-golden*.05-rain*.06
+	env.adjustment_saturation=1.035-golden*.055-rain*.075
 	env.adjustment_contrast=1.01-golden*.025
 	road.show_district(motor.along)
 	road.set_weather(rain,night,golden)
@@ -369,6 +370,7 @@ func weather()->void:
 	road.water.set_shader_parameter("sun_dir",sun_dir)
 	road.river_mat.set_shader_parameter("sun_dir",sun_dir)
 	for surface in [road.water,road.river_mat]:surface.set_shader_parameter("sky_tex",pano_ref)
+	fleet.lighting(pano_ref,1.-.8*night-.5*rain,rain,sun_dir)
 	if is_instance_valid(driver):
 		for mat in driver.coatings:
 			mat.set_shader_parameter("scenery",pano_ref)
@@ -735,7 +737,7 @@ func update_post()->void:
 	post_mat.set_shader_parameter("night",night)
 	post_mat.set_shader_parameter("warmth",golden)
 	post_mat.set_shader_parameter("flash",flash)
-	post_mat.set_shader_parameter("vignette",.3)
+	post_mat.set_shader_parameter("vignette",.14)
 
 func update_reflection()->void:
 	if not refl_on or not is_instance_valid(driver):return
@@ -882,6 +884,7 @@ func shots()->void:
 			var shader:=load("res://world/"+file) as Shader
 			if not shader or shader.get_shader_uniform_list().is_empty():
 				push_error("Missing shader interface for "+file)
+	print("MIPMAP ",road.route_road.get_shader_parameter("albedo_tex").get_image().has_mipmaps())
 	profile.data.auto=true
 	motor_audio.update(.45,1,.75,true,0)
 	world_time=120
@@ -941,6 +944,16 @@ func shots()->void:
 	camera.look_at(driver.position+Vector3.UP*.58)
 	camera.fov=38
 	await take("rear")
+	for id in ["hatch","rally","sport"]:
+		profile.data.car=id
+		profile.data.paint=specs[id].color
+		driver.visible=false
+		replace_car()
+		if id=="sport":break
+		camera.position=driver.position+driver.basis*Vector3(3.76,1.53,-4.89 if id=="hatch" else 4.89)
+		camera.look_at(driver.position+Vector3.UP*.71)
+		camera.fov=39.
+		await take(id)
 	world_time=140
 	start(-1)
 	motor.place(road.length*.36)
@@ -972,6 +985,9 @@ func shots()->void:
 	apply_quality()
 	start(1)
 	await take("low_market")
+	start(0)
+	for i in 161:step_game(1./60)
+	await take("low_coast")
 	world_time=95
 	start(-1)
 	motor.place(road.length*.094)

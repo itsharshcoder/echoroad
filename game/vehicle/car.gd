@@ -55,10 +55,11 @@ func coat(node:MeshInstance3D)->void:
 func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	body=spec.body
 	g.simplified=not detail
+	g.preserve_finish=not detail
 	wheels.clear()
 	coatings.clear()
 	axle=float(spec.wheelbase)*.5
-	track=.90 if body=="sport" else .84
+	track=.90 if body=="sport" else (.855 if body=="rally" else .794)
 	shell=Node3D.new()
 	add_child(shell)
 	paint=g.mat("paint",tone,.16,.6)
@@ -72,8 +73,8 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	g.mat("black","040508",.62)
 	g.mat("steel","9aa0a8",.26,.8)
 	g.mat("chrome","888f96",.08,.9)
-	g.mat("silver","f7f5ef",.22,.7)
-	g.mat("alloy","72767c",.25,.68)
+	g.mat("silver","e6eaef",.26,.38,.09)
+	g.mat("alloy","9ea8b3",.31,.44)
 	g.mat("lamp","d6f4ff",.14,.25,2.8)
 	# Shells are thin single-layer skins: render both faces so no panel can drop out.
 	for m in g.mats.values():
@@ -82,7 +83,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	g.mat("red","dd0208",.22,.1,1.5)
 	brake=g.mats.red
 	g.mat("grid","22252c",.5,.5)
-	g.mat("disc","6d727a",.36,.8)
+	g.mat("disc","7b8188",.42,.43,.035)
 	g.mat("caliper","ffc233",.35,.4,0.4)
 	g.mat("leather","2a1c18",.72,.05)
 	g.mat("screen","0e2733",.1,.5,0.5)
@@ -151,6 +152,14 @@ func sport_trim()->void:
 		for i in 4:
 			g.box("carbon",Vector3(s*(.1+i*.12),.165,1.874),Vector3(.024,.105,.25))
 		g.box("red",Vector3(.745*s,.364,1.892),Vector3(.18,.023,.022))
+		for i in 3:
+			g.box("grid",Vector3(.653*s,.49+i*.042,1.931),Vector3(.248,.013,.038),Color.WHITE,Basis(Vector3.UP,s*.174))
+		var pipe:=Vector3(s*.612,.255,1.944)
+		g.rod("chrome",pipe-Vector3.BACK*.156,pipe,.069,.071,Color.WHITE,16)
+		g.rod("black",pipe,pipe+Vector3.BACK*.004,.057,.057,Color.WHITE,16)
+		for j in 6:
+			var a:=j*.054
+			g.box("steel",Vector3(s*(.42+a),.265,-2.207+a*.42),Vector3(.018,.091,.023),Color.WHITE,Basis(Vector3.UP,s*.4))
 	g.box("steel",Vector3(0,.726,1.948),Vector3(.063,.063,.018),Color.WHITE,Basis(Vector3.BACK,.785))
 	g.box("black",Vector3(0,.333,1.972),Vector3(.478,.133,.032))
 	var plate:=Label3D.new()
@@ -164,138 +173,113 @@ func sport_trim()->void:
 	g.finish(shell,"Suri trim")
 
 func build_panels(detail:bool)->void:
-	var h:=1.0 if body=="sport" else (1.12 if body=="rally" else 1.16)
-	var w:=1.0 if body=="sport" else (0.985 if body=="rally" else .93)
-	# Transverse control stations: rocker, shoulder, deck and rear haunches.
-	var stations:Array=[
-		[-2.31,.64*w,.345*h,.43*h,.44*h],[-2.24,.81*w,.405*h,.53*h,.5*h],[-2.02,.93*w,.52*h,.64*h,.58*h],
-		[-1.72,.985*w,.64*h,.73*h,.66*h],[-1.38,1.0*w,.72*h,.80*h,.73*h],[-1.05,1.0*w,.755*h,.835*h,.775*h],
-		[-.72,.985*w,.74*h,.82*h,.815*h],[-.2,.975*w,.71*h,.80*h,.835*h],[.42,.98*w,.72*h,.82*h,.855*h],
-		[.95,1.03*w,.78*h,.90*h,.875*h],[1.38,1.075*w,.82*h,.95*h,.9*h],[1.78,1.06*w,.80*h,.93*h,.89*h],
-		[2.12,.99*w,.755*h,.88*h,.855*h],[2.28,.88*w,.70*h,.82*h,.80*h],[2.31,.78*w,.66*h,.78*h,.76*h]
-	]
-	if body!="sport":
-		stations=[[-2.2,.66,.44*h,.56*h,.56*h],[-2.12,.82,.5*h,.66*h,.62*h],[-1.9,.93,.62*h,.78*h,.7*h],
-			[-1.58,.985,.72*h,.86*h,.76*h],[-1.3,1.0,.78*h,.9*h,.8*h],[-1.02,1.0,.8*h,.92*h,.82*h],
-			[-.6,.99,.8*h,.92*h,.84*h],[0.0,.985,.79*h,.92*h,.86*h],[.6,.99,.8*h,.93*h,.88*h],
-			[1.15,1.03,.82*h,.96*h,.9*h],[1.55,1.055,.85*h,1.0*h,.92*h],[1.98,1.02,.82*h,.96*h,.9*h],
-			[2.18,.93,.76*h,.88*h,.84*h],[2.24,.8,.7*h,.8*h,.78*h]]
+	# Wheelbase fixes the axle openings. Length, belt line and roof are independent.
+	var coupe:=body=="sport"
+	var rally:=body=="rally"
+	var width:=1.01 if coupe else (.99 if rally else .93)
+	var nose:=axle+(.88 if coupe else .81)
+	var tail:=axle+(.93 if rally else .76)
+	var belt:=.81 if coupe else (.97 if rally else .99)
+	var height:=1.3 if coupe else (1.46 if rally else 1.57)
 	var rows:Array=[]
-	for row in stations:
-		var z:float=row[0]
-		var r:float=row[1]
-		var y:float=row[2]
-		var top:float=row[3]
-		var mid:float=row[4]
+	var sections:Array[float]=[-nose,-nose+.06,-nose+.18]
+	var steps:=16 if detail else 8
+	for sign_z in [-1.,1.]:
+		var center:float=sign_z*axle
+		for j in steps+1:sections.append(center-.446*cos(PI*j/steps))
+		if sign_z<0:sections.append(0.)
+	sections.append_array([tail-.21,tail-.08,tail])
+	for z in sections:
 		var gap:=absf(absf(z)-axle)
-		# Wheel wells: the body side rises into a round arch opening over each wheel
-		# while the sill stays low between the wheels.
-		var arch_top:float=0.0
-		if gap<=.5:arch_top=.3+sqrt(maxf(0,.25-gap*gap))
-		var side_low:float=maxf(.2,arch_top)
-		var side_y:float=maxf(y,arch_top)
-		rows.append([
-			Vector3(r*.84,.165,z),Vector3(.985*r,side_low,z),Vector3(r,side_y,z),
-			Vector3(.985*r,maxf(top-.05,side_y),z),Vector3(.9*r,top,z),Vector3(.75*r,top-.018,z),
-			Vector3(.61*r,mid,z),Vector3(0,mid+.03,z)])
-	rows=sub_rows(rows,4)
+		var arch:=.18
+		if gap<.4459:arch=.345+sqrt(maxf(0.,.446*.446-gap*gap))
+		var f:=smoothstep(nose-.62,nose,-z)
+		var r:=smoothstep(tail-.43,tail,z)
+		var flare:=1.-smoothstep(.22,.81,gap)
+		var x:=width*(.977+.034*flare-.155*f-.117*r)
+		var y:=maxf(arch+.042,belt-.235*f-.088*r+.032*flare+.028*z)
+		rows.append([Vector3(x-.076,arch,z),Vector3(x-.008,arch+.015,z),
+			Vector3(x,lerpf(arch,y,.63),z),Vector3(x+.006,y-.046,z),
+			Vector3(x-.022,y,z),Vector3(x-.09,y+.035,z),
+			Vector3(x*.6,y+.021,z),Vector3(0,y+.048,z)])
 	skin(rows,["carbon","paint","paint","paint","paint","paint","paint"])
-	# Greenhouse: windscreen, roof, side glass and pillars.
-	var cap:=1.24 if body=="sport" else (1.48 if body=="rally" else 1.54)
-	var cabin:Array
-	if body=="sport":
-		cabin=[[-.99,.755,.80*h],[-.84,.746,.885*h],[-.2,.653,cap-.05],[.056,.64,cap],[.56,.65,cap+.004],[.78,.671,cap-.03],[1.22,.73,.995*h],[1.52,.78,.875*h]]
-	else:
-		cabin=[[-1.12,.74,.85*h],[-.95,.73,1.05*h],[-.32,.685,cap-.048],[.04,.683,cap],[.91,.69,cap],[1.32,.72,cap-.054],[1.66,.77,1.1*h],[1.8,.8,.96*h]]
+	var rear_post:=.68 if coupe else (1.02 if rally else 1.4)
+	var roof_end:=tail-(.41 if coupe else .18)
+	var crown:=height-belt
 	var roof:Array=[]
-	for row in cabin:
-		var z:float=row[0]
-		var x:float=row[1]*w
-		var y:float=row[2]
-		roof.append([Vector3(.838*w,.72*h,z),Vector3(.815*w,.79*h,z),Vector3(x+.045,maxf(.815*h,y-.07),z),Vector3(x,y-.03,z),Vector3(x-.066,y,z),Vector3(0,y+.032,z)])
-	roof=sub_rows(roof,4)
-	skin(roof,["paint","glass","paint","paint","paint"],true)
-	# Mirrors, door lines, handles, skirts, intakes.
-	for side in [-1.0,1.0]:
-		var s:float=side*w
-		g.rod("carbon",Vector3(s*.85,.785*h,-.56),Vector3(s*1.05,.96*h,-.48),.026)
-		g.box("paint",Vector3(s*1.075,.962*h,-.5),Vector3(.215,.09,.14))
-		g.box("glass",Vector3(s*1.075,.96*h,-.427),Vector3(.185,.064,.016))
-		g.box("carbon",Vector3(s*.975,.27,.28),Vector3(.03,.09,1.25))
-		g.rod("carbon",Vector3(s*.92,.167,-.92),Vector3(s*.975,.16,.864),.058)
-		g.rod("paint",Vector3(s*.88,.205,-.94),Vector3(s*.992,.203,.8),.02)
-		g.box("carbon",Vector3(s*.985,.62*h,.1),Vector3(.03,.028,.19))
-		g.rod("black",Vector3(s*.814,.8*h,.566),Vector3(s*.65,cap-.028,.43),.038)
-		# Door shut lines.
-		g.rod("black",Vector3(s*.995,.74*h,-.52),Vector3(s*.997,.5*h,-.5),.01)
-		g.rod("black",Vector3(s*.99,.5*h,-.5),Vector3(s*.982,.34*h,-.52),.01)
+	for p in [[-1.13,.035],[-1.,.18],[-.37,.91],[-.21,1.],[.07,1.02],[rear_post,.97],[rear_post+.13,.88],[roof_end,.16],[roof_end+.06,.08]]:
+		var z:float=p[0]
+		var y:float=belt+crown*p[1]+.043
+		var edge:=width*(.91-.195*float(p[1]))
+		var sill:=belt-.015+.027*z
+		roof.append([Vector3(.938*width,sill-.051,z),Vector3(.912*width,sill+.061,z),
+			Vector3(edge+.035,maxf(y-.045,sill+.067),z),Vector3(edge,y-.018,z),
+			Vector3(edge-.06,y,z),Vector3(0,y+.033,z)])
+	skin(sub_rows(roof,4),["paint","glass","paint","paint","paint"],true)
+	# Close both ends down to the floor and wrap the bumpers around the corners.
+	for end in [-1.,1.]:
+		var row:Array=rows[0] if end<0 else rows[-1]
+		var z:float=row[0].z
+		for side in [-1.,1.]:
+			var flip:=Vector3(side,1.,1.)
+			for k in 7:
+				var a:Vector3=row[k]*flip
+				var b:Vector3=row[k+1]*flip
+				var c:=Vector3(0,.18,z)
+				if end*side>0:g.tri("paint",a,b,c)
+				else:g.tri("paint",b,a,c)
+		g.box("carbon",Vector3(0,.181,z),Vector3(width*1.65,.081,.126))
+	g.box("black",Vector3(0,.39,-nose-.016),Vector3(1.02,.26,.046))
+	for j in (5 if detail else 2):
+		g.box("grid",Vector3(0,.303+j*.044,-nose-.046),Vector3(.97,.014,.019))
+	g.box("chrome",Vector3(0,.47,-nose-.055),Vector3(.083,.079,.024),Color.WHITE,Basis(Vector3.BACK,.785))
+	g.box("black",Vector3(0,.54,tail+.012),Vector3(.57,.185,.034))
+	g.box("silver",Vector3(0,.537,tail+.034),Vector3(.455,.119,.014))
+	g.box("carbon",Vector3(0,.273,tail+.01),Vector3(width*1.45,.144,.086))
+	for side in [-1.,1.]:
+		var s:float=side
+		var x:=width*s
+		var head:=belt-.382
+		var back:=belt-.228
+		g.box("black",Vector3(x*.639,head,-nose-.015),Vector3(.332,.116,.05))
+		g.box("lamp",Vector3(x*.637,head+.026,-nose-.048),Vector3(.301,.028,.018))
+		g.box("lamp",Vector3(x*.778,head-.005,-nose-.048),Vector3(.025,.071,.018))
+		g.box("grid",Vector3(x*.667,.314,-nose-.023),Vector3(.24,.134,.04))
+		g.box("black",Vector3(x*.62,back,tail+.015),Vector3(.446,.154,.04))
+		g.box("red",Vector3(x*.62,back+.023,tail+.044),Vector3(.426,.036,.017))
+		g.box("red",Vector3(x*.71,back-.03,tail+.044),Vector3(.236,.023,.017))
+		g.rod("red",Vector3(x*.829,back+.024,tail+.04),Vector3(x*1.007,back+.092,tail-.43),.026,.018,Color.WHITE,5)
+		g.rod("chrome",Vector3(.563*s,.248,tail+.038),Vector3(.563*s,.248,tail+.124),.071,.063,Color.WHITE,10)
+		g.rod("black",Vector3(.563*s,.248,tail+.125),Vector3(.563*s,.248,tail+.13),.052,.052,Color.WHITE,10)
+		g.rod("carbon",Vector3(.872*x,belt+.07,-.63),Vector3(x*1.047,belt+.164,-.56),.029)
+		g.ball("paint",Vector3(1.07*x,belt+.162,-.56),.111,Color.WHITE,8,4,Vector3(1.08,.55,.64))
+		g.box("glass",Vector3(1.07*x,belt+.17,-.496),Vector3(.151,.064,.012))
+		g.rod("black",Vector3(.916*x,belt+.019,.24),Vector3(.714*x,height+.021,.205),.037,.044)
+		g.box("carbon",Vector3(.982*x,.204,0),Vector3(.06,.102,1.62))
+		g.box("chrome",Vector3(.991*x,belt-.14,.13),Vector3(.038,.031,.165))
 		if detail:
-			for i in 9:
-				var a:=PI*i/9
-				var b:=PI*(i+1)/9
-				for sign_z in [-1,1]:
-					var x:float=s*(1.03 if sign_z<0 else 1.062)
-					g.rod("carbon",Vector3(x,.37+.4*sin(a),axle*sign_z+.42*cos(a)),Vector3(x,.37+.4*sin(b),axle*sign_z+.42*cos(b)),.024,-1,Color.WHITE,4)
-		# Headlight blades on the nose face, with a slim daytime strip under each.
-		g.box("lamp",Vector3(s*.56,.615*h,-2.305),Vector3(.38,.07,.045),Color.WHITE,Basis(Vector3.UP,s*.32)*Basis(Vector3.RIGHT,-.2))
-		g.box("lamp",Vector3(s*.66,.475*h,-2.27),Vector3(.2,.028,.03),Color.WHITE,Basis(Vector3.UP,s*.4))
-		g.box("black",Vector3(s*.8,.335*h,-2.12),Vector3(.28,.15,.34),Color.WHITE,Basis(Vector3.UP,s*.18))
-		g.box("grid",Vector3(s*.8,.335*h,-2.295),Vector3(.2,.1,.03),Color.WHITE,Basis(Vector3.UP,s*.18))
-	# Front fascia: grille, splitter, badge.
-	g.box("black",Vector3(0,.3*h,-2.275),Vector3(1.0,.2,.07))
-	for i in 7:
-		g.box("grid",Vector3((i-3)*.13,.3*h,-2.313),Vector3(.035,.16,.02))
-	g.box("carbon",Vector3(0,.11,-2.27),Vector3(1.88,.045,.44))
-	g.box("paint",Vector3(0,.095,-2.44),Vector3(1.72,.03,.07))
-	g.box("chrome",Vector3(0,.5*h,-2.325),Vector3(.1,.075,.025))
-	# Hood vents.
-	for side in [-1.0,1.0]:
-		g.box("carbon",Vector3(side*.3*w,.775*h,-1.62),Vector3(.26,.014,.46),Color.WHITE,Basis(Vector3.RIGHT,-.1))
-	# Rear fascia: blade tail lights, mesh grille, diffuser, quad exhausts.
-	for side in [-1.0,1.0]:
-		var s:float=side*w
-		g.quad("carbon",Vector3(0,.16,2.36),Vector3(.66*s,.2,2.28),Vector3(.86*s,.21,2.16),Vector3(0,.09,1.76))
-		g.quad("carbon",Vector3(.01*s,.17,2.355),Vector3(.64*s,.17,2.3),Vector3(.54*s,.3,2.225),Vector3(0,.25,2.23))
-		g.rod("red",Vector3(s*.06,.63*h,2.235),Vector3(s*.84,.66*h,2.225),.024,.028)
-		g.rod("red",Vector3(s*.84,.66*h,2.225),Vector3(s*.63,.545*h,2.232),.026,.012)
-		g.rod("red",Vector3(s*.63,.545*h,2.232),Vector3(s*.32,.55*h,2.236),.012,.008)
-		g.rod("red",Vector3(s*.84,.66*h,2.215),Vector3(s*1.005,.73*h,2.02),.026,.014)
-		for ex in [.44,.66]:
-			g.rod("chrome",Vector3(s*ex,.235,2.16),Vector3(s*ex,.235,2.35),.052,.048,Color.WHITE,12)
-			g.rod("black",Vector3(s*ex,.235,2.352),Vector3(s*ex,.235,2.358),.038,.034,Color.WHITE,12)
-		if detail:
-			for i in 9:
-				g.box("grid",Vector3(s*(.25+i*.055),.54*h,2.236),Vector3(.008,.075,.01))
-			for i in 4:g.box("grid",Vector3((i-1.5)*s*.14,.18,2.12),Vector3(.026,.1,.24))
-			for i in 5:
-				g.box("carbon",Vector3((i-2)*.26,.135,2.1),Vector3(.03,.16,.42))
-	g.rod("carbon",Vector3(0,.85*h,2.19),Vector3(0,.87*h,1.86),.035,.025)
-	g.rod("carbon",Vector3(-.82*w,.865*h,2.17),Vector3(.82*w,.865*h,2.17),.032,.032)
-	# Rear wing.
-	if body=="sport" or body=="rally":
-		var wy:=1.02 if body=="sport" else 1.34
-		var wz:=2.02 if body=="sport" else 2.0
-		for side in [-1.0,1.0]:
-			g.rod("carbon",Vector3(side*.5,wy-.22,wz),Vector3(side*.5,wy+.03,wz-.04),.03,.028)
-			g.box("carbon",Vector3(side*(.93 if body=="sport" else .98),wy+.05,wz-.02),Vector3(.04,.2,.5))
-		g.box("carbon",Vector3(0,wy+.06,wz-.02),Vector3(1.86 if body=="sport" else 2.0,.055,.42),Color.WHITE,Basis(Vector3.RIGHT,-.12))
-	# Interior visible through glass.
-	if detail:
-		g.box("leather",Vector3(.38,.62,.1),Vector3(.48,.9,.16),Color.WHITE,Basis(Vector3.RIGHT,-.25))
-		g.box("leather",Vector3(.38,1.05,.26),Vector3(.3,.24,.14))
-		g.box("leather",Vector3(-.38,.62,.1),Vector3(.48,.9,.16),Color.WHITE,Basis(Vector3.RIGHT,-.25))
-		g.box("leather",Vector3(-.38,1.05,.26),Vector3(.3,.24,.14))
-		g.box("carbon",Vector3(0,.86,-.52),Vector3(1.36,.1,.36))
-		g.box("screen",Vector3(-.36,.92,-.6),Vector3(.3,.1,.05))
-		g.rod("black",Vector3(-.38,.82,-.34),Vector3(-.38,1.0,-.16),.03,.025)
-		g.box("black",Vector3(-.38,1.0,-.16),Vector3(.3,.06,.04))
-	g.box("grid",Vector3(0,.52,2.132),Vector3(1.7,.51,.114))
-	g.box("carbon",Vector3(0,.268,-2.1),Vector3(1.72,.241,.18))
+			for k in [-.7,.29]:
+				g.rod("grid",Vector3(.99*x,belt-.064,k),Vector3(.978*x,.215,k+.027),.006,.005,Color.WHITE,4)
+			for axle_z in [-axle,axle]:
+				for i in 16:
+					var a:=PI*i/16.
+					var b:=PI*(i+1)/16.
+					var center:=Vector3(x,.345,axle_z)
+					g.rod("carbon",center+Vector3(0,.443*sin(a),.443*cos(a)),center+Vector3(0,.443*sin(b),.443*cos(b)),.02,.02,Color.WHITE,4)
+	if rally:
+		for side in [-1.,1.]:
+			g.rod("carbon",Vector3(side*.566,belt+.06,tail-.16),Vector3(side*.611,1.28,tail-.06),.036)
+			g.box("paint",Vector3(side*.973,1.29,tail-.06),Vector3(.035,.165,.29))
+		g.box("carbon",Vector3(0,1.31,tail-.05),Vector3(1.96,.052,.251),Color.WHITE,Basis(Vector3.RIGHT,-.13))
+		g.box("carbon",Vector3(0,belt+.074,-1.46),Vector3(.51,.082,.29),Color.WHITE,Basis(Vector3.RIGHT,-.1))
+	elif not coupe:
+		g.box("carbon",Vector3(0,height+.025,rear_post+.1),Vector3(1.44,.059,.268))
+		g.box("red",Vector3(0,height+.018,rear_post+.235),Vector3(.54,.024,.012))
 	body_mesh=g.finish(shell,"Coachwork")
 
 func finish_car(detail:bool)->void:
+	coat(body_mesh)
 	if detail:
-		coat(body_mesh)
 		light=SpotLight3D.new()
 		light.position=Vector3(0,.78,-2.33)
 		light.rotation.x=-.075
@@ -317,48 +301,34 @@ func finish_car(detail:bool)->void:
 			wheels.append(disc)
 
 func build_wheels(detail:bool,compact:bool=false)->Mesh:
-	var segs:=(16 if compact else 36) if detail else 10
-	var bands:Array=[[-.135,.335,"rubber"],[.135,.335,"rubber"],[-.112,.362,"rubber"],[-.08,.368,"rubber"],[.08,.368,"rubber"],[.112,.362,"rubber"]]
-	# Tread and shoulders.
-	for i in 5:
-		var a0:Array=bands[i]
-		var a1:Array=bands[i+1]
-		g.rod("rubber",Vector3(a0[0]-.02,0,0),Vector3(a1[0]+.02,0,0),a1[1],a1[1],Color.WHITE,segs)
-	g.rod("rubber",Vector3(-.14,0,0),Vector3(-.134,0,0),.37,.325,Color.WHITE,segs)
-	g.rod("rubber",Vector3(.134,0,0),Vector3(.14,0,0),.325,.37,Color.WHITE,segs)
-	# Sidewalls and rim lips: the tyre opens onto a visible alloy face.
-	for sx in [-1.0,1.0]:
-		var x:float=sx*.138
-		g.rod("sidewall",Vector3(x,0,0),Vector3(x+sx*.006,0,0),.368,.305,Color.WHITE,segs)
-		g.rod("chrome",Vector3(x+sx*.006,0,0),Vector3(x+sx*.014,0,0),.308,.298,Color.WHITE,segs)
-		g.rod("black",Vector3(x+sx*.014,0,0),Vector3(x+sx*.018,0,0),.298,.292,Color.WHITE,segs)
-	# Rim barrel (recessed), brake disc, hub and caliper visible behind the spokes.
-	g.rod("steel",Vector3(-.115,0,0),Vector3(.115,0,0),.286,.286,Color(.8,.82,.86),segs)
-	g.rod("disc",Vector3(-.07,0,0),Vector3(.07,0,0),.215,.215,Color.WHITE,segs)
-	g.rod("steel",Vector3(-.1,0,0),Vector3(.1,0,0),.075,.075,Color.WHITE,10)
-	if detail:
-		g.box("caliper",Vector3(-.082,.17,.06),Vector3(.04,.15,.1),Color.WHITE,Basis(Vector3.RIGHT,.5))
-		g.box("caliper",Vector3(.082,.17,.06),Vector3(.04,.15,.1),Color.WHITE,Basis(Vector3.RIGHT,.5))
-	# Five twin spokes fanning out to the rim lip on both faces.
-	var spokes:=5 if detail else 0
-	for i in spokes:
-		for twin in [-1.0,1.0]:
-			for sx in [-1.0,1.0]:
-				var rot:=Basis(Vector3.RIGHT,i*TAU/spokes+twin*.115)
-				var mid:Vector3=rot*Vector3(0,.165,0)+Vector3(sx*.142,0,0)
-				g.box("alloy",mid,Vector3(.036,.24,.031),Color.WHITE,rot)
-				var lip:Vector3=rot*Vector3(0,.262,0)+Vector3(sx*.146,0,0)
-				g.box("alloy",lip,Vector3(.03,.075,.051),Color.WHITE,rot)
-	# Hub cap and badge.
-	for sx in [-1.0,1.0]:
-		g.rod("chrome",Vector3(sx*.15,0,0),Vector3(sx*.17,0,0),.07,.05,Color.WHITE,12)
-		g.rod("red",Vector3(sx*.17,0,0),Vector3(sx*.176,0,0),.036,.03,Color.WHITE,10)
-	# Spoke motion-blur discs.
+	# Sweep an open annulus. Capped cylinders hide the brake disc and spokes.
+	var segments:=(40 if not compact else 16) if detail else 12
+	var contour:=[[.029,-.106],[.277,-.106],[.349,-.117],[.37,-.083],[.37,.088],[.359,.114],[.332,.13],[.282,.134],[.279,.143],[.262,.143],[.259,.074],[.224,.08],[.069,.08],[.059,.141],[.006,.147]]
+	var keys:=["black","rubber","rubber","rubber","rubber","sidewall","sidewall","chrome","alloy","steel","black","disc","steel","alloy"]
+	for j in segments:
+		var t0:=TAU*j/segments
+		var t1:=TAU*(j+1)/segments
+		var a:=Vector3(0,cos(t0),sin(t0))
+		var b:=Vector3(0,cos(t1),sin(t1))
+		for i in keys.size():
+			var u:Array=contour[i]
+			var v:Array=contour[i+1]
+			g.quad(keys[i],Vector3.RIGHT*u[1]+a*u[0],Vector3.RIGHT*u[1]+b*u[0],Vector3.RIGHT*v[1]+b*v[0],Vector3.RIGHT*v[1]+a*v[0])
+	var count:=5 if body=="sport" else (8 if body=="rally" else 6)
+	for i in count:
+		var rot:=Basis(Vector3.RIGHT,TAU*i/count)
+		for split in ([-1.,1.] if detail and not compact and body!="rally" else [0.]):
+			var start:=rot*Vector3(.143,.046,0)
+			var end:=rot*Vector3(.136,.265,split*.054+.017)
+			var crossbar:=rot.z*(.014 if detail else .022)
+			g.quad("silver",start-crossbar,end-crossbar*.67,end+crossbar*.67,start+crossbar)
+			g.quad("alloy",start+crossbar,end+crossbar*.67,end+crossbar-Vector3.RIGHT*.024,start+crossbar-Vector3.RIGHT*.024)
+		if detail and not compact:
+			var nut:=rot*Vector3(.145,.04,0)
+			g.rod("black",nut,nut+Vector3.RIGHT*.006,.008,.008,Color.WHITE,5)
+	g.rod("alloy",Vector3(.141,0,0),Vector3(.156,0,0),.033,.03,Color.WHITE,10)
 	if detail and not compact:
-		for sx in [-1.0,1.0]:
-			var x:float=sx*.164
-			g.quad_uv("blur",Vector3(x,-.28,-.28),Vector3(x,-.28,.28),Vector3(x,.28,.28),Vector3(x,.28,-.28),Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1),Color.WHITE)
-	# Commit the wheel batch into a standalone mesh resource.
+		g.quad("blur",Vector3(.16,-.27,-.27),Vector3(.16,-.27,.27),Vector3(.16,.27,.27),Vector3(.16,.27,-.27))
 	var mesh:=ArrayMesh.new()
 	for k in g.batches:
 		var wst:SurfaceTool=g.batches[k]
@@ -369,7 +339,7 @@ func build_wheels(detail:bool,compact:bool=false)->Mesh:
 func animate(speed:float,steer:float,stopping:bool,dt:float)->void:
 	spin=fmod(spin-speed*dt/wheel_y,TAU)
 	for i in wheels.size():
-		wheels[i].basis=Basis(Vector3.UP,steer if i<2 else 0.0)*Basis(Vector3.RIGHT,spin)
+		wheels[i].basis=Basis(Vector3.UP,steer if i<2 else 0.0)*Basis(Vector3.RIGHT,spin)*Basis(Vector3.UP,PI if i%2==0 else 0.)
 	if brake:brake.emission_energy_multiplier=4.2 if stopping else 1.15
 	if blur_mat:
 		var b:=clampf((absf(speed)-3.0)/20.0,0.0,1.0)
@@ -400,7 +370,7 @@ func skin(rows:Array,keys:Array,cabin:bool=false)->void:
 			for j in keys.size():
 				var k:String=keys[j]
 				if cabin:
-					if i<=8 or i>=20:
+					if i<=8 or i>=23:
 						# Windscreen (front rows) and rear window (back rows): glass across the width with painted pillars.
 						if j==0 or j==2:k="paint"
 						else:k="glass"

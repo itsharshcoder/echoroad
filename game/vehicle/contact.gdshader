@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled;
 // Soft contact shadow projected under each vehicle (blob shadows on Low).
 
-uniform float strength = 0.86;
+uniform float strength = 0.61;
 uniform float spread = 0.94;
 
 void fragment() {

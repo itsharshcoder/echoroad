@@ -13,10 +13,11 @@ void sky() {
 	sky *= mix(1., 1./(1.+.24*glow), smoothstep(.8,3.,glow));
 	float mist = exp(-max(EYEDIR.y,0.)*5.);
 	float distance_to_sun = length(EYEDIR - sun_dir);
-	vec3 air = mix(vec3(.48,.7,.93),vec3(1.2,.7,.43),dusk);
+	vec3 air = mix(vec3(.41,.81,1.1),vec3(1.2,.7,.43),dusk);
 	float gray = dot(sky,vec3(.2126,.7152,.0722));
 	sky = mix(sky,vec3(gray),.09+cloud*.64);
-	sky += (1.-dark)*air*(.09+.29*mist);
+	sky += (1.-dark)*air*(.16+.32*mist);
+	sky.g += (1.-dark)*(1.-dusk)*.072;
 	vec3 radiance = mix(vec3(1.,.86,.62),vec3(1.,.56,.26),dusk);
 	float halo = .19*exp(-distance_to_sun*5.)+.62*exp(-distance_to_sun*24.);
 	float disc = 1.-smoothstep(.011,.013,distance_to_sun);

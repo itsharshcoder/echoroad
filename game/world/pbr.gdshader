@@ -114,6 +114,9 @@ void fragment() {
 			+ vec3(nz.x, nz.y, 0.0) * bw.z * normal_strength);
 	}
 
+	// Avoid high-frequency normal sparkle where a pixel spans many texels.
+	float far_mix = smoothstep(8.,48.,length(CAMERA_POSITION_WORLD - wpos));
+	wn = normalize(mix(wn,gn,far_mix*.78));
 	vec3 col = alb * tint * COLOR.rgb;
 	float r = clamp(rough * roughness_mul, 0.04, 1.0);
 

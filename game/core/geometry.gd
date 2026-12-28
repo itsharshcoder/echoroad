@@ -6,6 +6,7 @@ const PBR_SHADER:="res://world/pbr.gdshader"
 var batches: Dictionary = {}
 var mats: Dictionary = {}
 var simplified:=false
+var preserve_finish:=false
 var pack_solids:=false
 var tint_key:=""
 var weather_mats: Array[ShaderMaterial] = []
@@ -92,7 +93,7 @@ func pbr_uv(key:String, tex:String, tint:Color=Color.WHITE, opts:Dictionary={})-
 
 func batch(k: String) -> SurfaceTool:
 	tint_key=""
-	if simplified or (pack_solids and mats.get(k) is StandardMaterial3D and not mats[k].emission_enabled and not mats[k].albedo_texture and mats[k].metallic<.45):
+	if (simplified and not (preserve_finish and k in ["paint","glass","lamp","red"])) or (pack_solids and mats.get(k) is StandardMaterial3D and not mats[k].emission_enabled and not mats[k].albedo_texture and mats[k].metallic<.45):
 		tint_key=k
 		k="batch"
 	if not mats.has(k):

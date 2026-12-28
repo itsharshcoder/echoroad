@@ -64,6 +64,14 @@ func build(game:Node)->void:
 		g.rod("goal",Vector3(0,4.7,0),Vector3(s*1.28,5.25,0),.179)
 	gate=g.finish(self,"Dispatch gate")
 
+func lighting(sky:Texture2D,daylight:float,wet:float,sun_dir:Vector3)->void:
+	for car in cars+[police,van]:
+		for mat in car.coatings:
+			mat.set_shader_parameter("scenery",sky)
+			mat.set_shader_parameter("daylight",daylight)
+			mat.set_shader_parameter("wetness",wet)
+			mat.set_shader_parameter("sun_dir",sun_dir)
+
 func reset(d:float)->void:
 	projected.clear()
 	for car in cars:car.body_mesh.material_overlay=null
@@ -97,7 +105,7 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		elif frac>.026 and frac<.044 and x>3:x=1.45
 		car.position=track.pos(distances[i],x,.036)
 		car.basis=track.orient(distances[i])*Basis(Vector3.UP,PI if sign_z<0 else 0)
-		if absf(gap)<60:car.animate(v,0,false,dt)
+		if absf(gap)<68:car.animate(absf(v),0,false,dt)
 		for w in car.wheels:w.visible=absf(gap)<(42. if reach<150. else 64.)
 		if absf(gap)<4.15 and absf(state.offset-x)<1.93 and state.lift<1.1 and state.grace<=0:
 			var normal:Vector3=(state.car.position-car.position).normalized()
@@ -122,9 +130,11 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		var f:float=start+(run.distance-13 if run.role==0 else run.chase)
 		police.position=track.pos(f,-1.7)
 		police.basis=track.orient(f)
+		police.animate(absf(state.speed),0,false,dt)
 	van.visible=run.index==2
 	if van.visible:
 		var z:float=start+(130.0 if not run.rescued else maxf(130,run.distance-9))
 		var van_lane:=lerpf(5.0,float(track.bypass(z))-1.1,smoothstep(130,166,run.distance))
 		van.position=track.pos(z,van_lane)
 		van.basis=track.orient(z)
+		van.animate(absf(state.speed) if run.rescued else 0.,0,false,dt)
