@@ -28,6 +28,9 @@ var route_road:Material
 var water:ShaderMaterial
 var ramp_node:MeshInstance3D
 var market_gate:MeshInstance3D
+var boats:MultiMesh
+var moorings:Array[Vector2]=[Vector2(-75.,-7.),Vector2(-121.,-102.),Vector2(-151.,29.),Vector2(-185.,-18.),Vector2(-104.,95.)]
+var swell_time:=0.
 var ferris:Node3D
 var cabins:MultiMesh
 var cabin_pose:=Transform3D.IDENTITY
@@ -597,6 +600,17 @@ func show_district(d:float)->void:
 	var f:=frac(d)
 	for item in district_items:
 		item.visible=f<.102 or f>.66
+
+func swing_at_anchor(dt:float)->void:
+	if not boats or tier==0:return
+	swell_time+=dt
+	for i in moorings.size():
+		var p:=moorings[i]
+		var t:=swell_time+i*2.7
+		var spin:=Basis(Vector3.UP,i*1.36+.31+.07*sin(t*.21))
+		var roll:=Basis(Vector3.BACK,.055*sin(t*1.25))
+		var basis:Basis=(spin*roll).scaled(Vector3.ONE*(1.-.075*i))
+		boats.set_instance_transform(i,Transform3D(basis,Vector3(p.x,sea_y+.19*sin(t),p.y)))
 
 func turn_wheel(dt:float)->void:
 	if not ferris or not cabins:return

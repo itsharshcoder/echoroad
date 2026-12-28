@@ -782,6 +782,7 @@ func _process(dt:float)->void:
 		motor_audio.volume_db=-80
 		ambience.update(rain,0,0,night,0,0.8,profile.data.audio,road.valley(motor.along)*.6)
 	road.turn_wheel(dt)
+	road.swing_at_anchor(dt)
 	for t in road.turbines:t.rotation.z+=dt*.9
 	if birds:birds.update(dt)
 	road.follow_sea(camera.position)
@@ -956,6 +957,10 @@ func shots()->void:
 	camera.look_at(driver.position+Vector3.UP*.55)
 	camera.fov=36
 	await take("hero")
+	camera.position=road.pos(30.,-6.1,2.36)
+	camera.look_at(road.pos(38.,-17.,1.93))
+	camera.fov=48.
+	await take("waterfront")
 	camera.position=driver.position+driver.basis*Vector3(-3.25,1.38,4.65)
 	camera.look_at(driver.position+Vector3.UP*.58)
 	camera.fov=38
@@ -1018,6 +1023,7 @@ func shots()->void:
 	get_tree().quit()
 
 func take(id:String)->void:
+	road.swing_at_anchor(.033)
 	if mode=="drive":follow(1,true)
 	fleet.exposure(camera,quality==2 and mode=="drive")
 	if birds:birds.update(.04)

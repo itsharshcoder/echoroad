@@ -27,6 +27,7 @@ var simple_wheel:Mesh
 var main_wheel:Mesh
 var cabin:MeshInstance3D
 var forged:Mesh
+var wheel_overlays:Array[MeshInstance3D]=[]
 var window_finish:ShaderMaterial
 const PAINT:=preload("res://vehicle/finish.gdshader")
 const GLAZING:=preload("res://vehicle/glazing.gdshader")
@@ -91,9 +92,9 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	g.mat("grid","22252c",.5,.5)
 	g.mat("disc","484951",.48,.55,.022)
 	g.mat("caliper","ef8531",.35,.4,0.12)
-	g.mat("leather","282d32",.66,.035)
+	g.mat("leather","121921",.75,.035)
 	g.mat("seat","49484a",.8)
-	g.mat("suede","a94534" if body=="sport" else "8c8478",.73)
+	g.mat("suede","813735" if body=="sport" else "534a42",.73)
 	g.mat("screen","0e2733",.1,.5,0.5)
 	if detail:
 		blur_mat=ShaderMaterial.new()
@@ -141,13 +142,25 @@ func build_interior()->void:
 	window_finish.set_shader_parameter("lacquer",Color("1c3042"))
 	window_finish.set_shader_parameter("scenery",load(HDR))
 	coatings.append(window_finish)
-	# The same wheel geometry and blur surface serve all four hubs.
-	var rim:=import_body(preload("res://assets/forged.glb")) as ArrayMesh
+	# Keep the imported shadow geometry in sync with its original five surfaces.
+	forged=import_body(preload("res://assets/forged.glb"))
+	var machined:=StandardMaterial3D.new()
+	machined.albedo_color=Color("484f58" if body!="hatch" else "686562")
+	machined.metallic=.78
+	machined.roughness=.3
+	for i in forged.get_surface_count():
+		if forged.surface_get_material(i)==g.mats.alloy:
+			forged.surface_set_material(i,machined)
 	g.quad("blur",Vector3(.154,-.294,-.294),Vector3(.154,-.294,.294),Vector3(.154,.294,.294),Vector3(.154,.294,-.294))
 	var disc:SurfaceTool=g.batches["blur"]
-	disc.commit(rim)
+	var blur_mesh:=disc.commit()
 	g.batches.clear()
-	forged=rim
+	for wheel in wheels:
+		var cover:=MeshInstance3D.new()
+		cover.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cover.mesh=blur_mesh
+		wheel.add_child(cover)
+		wheel_overlays.append(cover)
 
 func set_detail(q:int)->void:
 	if main_wheel:
@@ -159,6 +172,7 @@ func set_detail(q:int)->void:
 		for node in wheels:node.mesh=simple_wheel if q==0 else (forged if q==2 else main_wheel)
 	if not cabin:return
 	cabin.visible=q>0
+	for overlay in wheel_overlays:overlay.visible=q==2
 	if full_mesh:
 		if q==0 and not mobile_mesh:mobile_mesh=import_body(preload("res://assets/suri_mobile.glb"))
 		body_mesh.mesh=mobile_mesh if q==0 else full_mesh
@@ -186,10 +200,13 @@ func sport_trim()->void:
 			g.quad("carbon",Vector3(x,.252,z-.016),Vector3(u,.252,w-.016),Vector3(u,.409+.072*b*b,w+.01),Vector3(x,.409+.072*a*a,z+.01))
 			g.quad("black",Vector3(x,.205,-2.206+.235*a*a),Vector3(u,.205,-2.206+.235*b*b),Vector3(u,.377-.072*b,-2.246+.215*b*b),Vector3(x,.377-.072*a,-2.246+.215*a*a))
 		for i in 4:
-			g.box("carbon",Vector3(s*(.1+i*.12),.165,1.874),Vector3(.024,.105,.25))
+			g.box("carbon",Vector3(s*(.1+i*.12),.165,1.874),Vector3(.019,.092,.212))
 		g.box("red",Vector3(.745*s,.364,1.892),Vector3(.18,.023,.022))
 		for i in 3:
-			g.box("grid",Vector3(.653*s,.49+i*.042,1.931),Vector3(.248,.013,.038),Color.WHITE,Basis(Vector3.UP,s*.174))
+			var tilt:=Basis(Vector3.UP,s*.168)
+			var slot:=Vector3(.65*s,.482+i*.041,1.912-i*.002)
+			g.box("black",slot,Vector3(.251,.032,.045),Color.WHITE,tilt)
+			g.box("grid",slot+Vector3(.002*s,.014,.023),Vector3(.25,.009,.016),Color.WHITE,tilt)
 		var pipe:=Vector3(s*.612,.255,1.944)
 		g.rod("chrome",pipe-Vector3.BACK*.156,pipe,.069,.071,Color.WHITE,16)
 		g.rod("black",pipe,pipe+Vector3.BACK*.004,.057,.057,Color.WHITE,16)
@@ -253,7 +270,11 @@ func build_panels(detail:bool)->void:
 			Vector3(x-.025,y,z),Vector3(x-.092,y+.037,z),
 			Vector3(x*.75,y+.039,z),Vector3(x*.62,y+.019,z),
 			Vector3(0,y+.047,z)])
-	if detail:rows=sub_rows(rows,2)
+	if detail:
+		rows=sub_rows(rows,2)
+		for row in rows:
+			for i in 2:
+				row[i].y=maxf(.175,row[i].y)
 	var panels:Array=[]
 	panels.resize(rows[0].size()-1)
 	panels.fill("paint")
@@ -394,7 +415,6 @@ func build_panels(detail:bool)->void:
 func finish_car(detail:bool)->void:
 	coat(body_mesh)
 	if detail:
-		build_interior()
 		light=SpotLight3D.new()
 		light.position=Vector3(0,.78,-2.33)
 		light.rotation.x=-.075
@@ -411,6 +431,7 @@ func finish_car(detail:bool)->void:
 		for x in [-track,track]:
 			var disc:=MeshInstance3D.new()
 			disc.mesh=wheel_mesh
+			disc.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(disc)
 			disc.position=Vector3(x,wheel_y,z)
 			wheels.append(disc)
@@ -418,7 +439,9 @@ func finish_car(detail:bool)->void:
 				# Brake calipers mount on the upright, independent of rim rotation.
 				var at:=disc.position+Vector3(signf(x)*.103,.042,.181)
 				g.box("caliper",at-Vector3(signf(x)*.074,0,0),Vector3(.046,.15,.064),Color.WHITE,Basis(Vector3.RIGHT,.21))
-	if detail:g.finish(self,"Brake calipers")
+	if detail:
+		g.finish(self,"Brake calipers")
+		build_interior()
 
 func build_wheels(detail:bool,compact:bool=false)->Mesh:
 	# Sweep an open annulus. Capped cylinders hide the brake disc and spokes.

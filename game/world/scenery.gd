@@ -30,6 +30,7 @@ func populate(road_node:Node3D,builder:RefCounted)->void:
 	valley_props()
 	landmarks()
 	promenade()
+	marina()
 	mountains()
 	east_ranges()
 	flush_models()
@@ -955,11 +956,44 @@ func promenade()->void:
 		var b:Basis=Basis.looking_at(road.tangent(d),Vector3.UP)
 		var p:Vector3=road.land(d,-16.5)
 		var trim:Color=blue if j%2 else Color("cf6443")
-		g.box("wood",p+Vector3.UP*1.5,Vector3(3.2,3.5,4.43),white,b)
-		g.box("roof",p+Vector3.UP*3.34,Vector3(4.28,.27,5.03),trim,b)
 		var face:=p+b.x*1.67
-		g.box("window",face+Vector3.UP*1.92,Vector3(.13,1.52,3.47),Color("ffcb8da8"),b)
-		g.box("wood",face+Vector3.UP*1.09,Vector3(.86,.136,4.16),trim,b)
+		# Model the recess so the shelves and counter cast separate shadows.
+		g.box("wood",p-b.x*.52+Vector3.UP*1.41,Vector3(2.13,3.36,4.36),white,b)
+		g.box("wood",face-b.x*.5+Vector3.UP*.39,Vector3(1.01,1.41,4.36),trim,b)
+		g.box("wood",face-b.x*.52+Vector3.UP*2.88,Vector3(1.08,.65,4.41),white,b)
+		for sign_z in [-1.,1.]:
+			var edge:Vector3=face+b.z*2.045*sign_z
+			g.box("wood",edge-b.x*.54+Vector3.UP*1.5,Vector3(1.27,3.48,.37),white,b)
+			g.box("white",edge+b.x*.108+Vector3.UP*1.66,Vector3(.084,3.36,.11),white,b)
+			# A window with shutters on the short wall.
+			var win:Vector3=edge-b.x*1.47+b.z*sign_z*.17+Vector3.UP*1.84
+			g.box("window",win,Vector3(1.18,1.19,.061),Color("ffd4a49c"),b)
+			for s in [-1.,1.]:
+				g.box("wood",win+b.x*s*.75,Vector3(.31,1.23,.11),trim,b)
+			g.box("white",win-Vector3.UP*.65,Vector3(1.75,.073,.26),white,b)
+		var counter:=face+Vector3.UP*1.08
+		g.box("wood",counter,Vector3(.88,.113,4.16),white,b)
+		g.box("white",counter-b.x*.81+Vector3.UP*.66,Vector3(.31,.062,3.93),white,b)
+		for k in 11:
+			var bottle:=counter-b.x*.82+Vector3.UP*.69+b.z*(k-5)*.271
+			var ink:Color=CLOTH[(j+k*3)%CLOTH.size()]
+			var neck:=bottle+Vector3.UP*(.21+.057*sin(2.*k))
+			g.rod("white",bottle,neck,.065,.067,ink,6)
+			g.rod("white",neck,neck+Vector3.UP*.1,.057,.028,white,6)
+		for k in 3:
+			var jar:=counter+b.z*(k*.41+.33)+Vector3.UP*.061
+			g.rod("white",jar,jar+Vector3.UP*.261,.104,.13,CLOTH[(j+k)%CLOTH.size()],8)
+			g.rod("white",jar+Vector3.UP*.261,jar+Vector3.UP*.306,.143,.074,white,8)
+		var roof:=p+Vector3.UP*3.33
+		var rise:=.21 if j%2 else .61
+		for sign_x in [-1.,1.]:
+			var eave:Vector3=roof+b.x*2.14*sign_x
+			var ridge:=roof+Vector3.UP*rise
+			var edge:=b.z*2.48
+			g.quad("roof",eave-edge,eave+edge,ridge+edge,ridge-edge,trim)
+			g.box("white",eave,Vector3(.074,.133,4.98),white,b)
+			var gable:Vector3=roof+b.z*2.33*sign_x
+			g.tri("wood",gable-b.x*2.14,gable+b.x*2.14,gable+Vector3.UP*rise,trim)
 		g.box("sign",face+Vector3.UP*3.05,Vector3(.32,.62,4.25),trim,b)
 		shop_label(face+b.x*.2+Vector3.UP*3.06,b,-1.,["GELATO","SURF HIRE","LIME BAR","MARINA"][j],white)
 		# Surfboards lean against the side wall facing approaching drivers.
@@ -977,10 +1011,66 @@ func promenade()->void:
 		for k in 9:
 			var aw:=face+Vector3.UP*2.77+b.z*(k-4.5)*.48
 			var end:=aw+b.x*1.34-Vector3.UP*.43
-			g.quad("fabric",aw,aw+b.z*.48,end+b.z*.48,end,trim if k%2 else white)
+			var canvas:=trim if k%2 else white
+			g.quad("fabric",aw,aw+b.z*.48,end+b.z*.48,end,canvas)
+			g.quad("fabric",end,end+b.z*.48,end+b.z*.48-Vector3.UP*.115,end-Vector3.UP*.115,canvas)
 	var block:MeshInstance3D=g.finish(road,"Marina terraces and kiosks")
 	block.visibility_range_end=218.
 	road.small_props.append(block)
+
+func marina()->void:
+	# One hull and rig, instanced across the sheltered water outside the wheel.
+	# The keel sits below the troughs of the surface wave.
+	var hull:=Color("edece0")
+	var trim:=Color("165473")
+	var half_beam:=[.09,1.08,1.62,1.71,1.69,1.5,1.23]
+	for side in [-1.,1.]:
+		var s:float=side
+		for i in half_beam.size()-1:
+			var a:=Vector3(half_beam[i]*s,1.+.035*(i-3)*(i-3),i*1.97-6.)
+			var b:=Vector3(half_beam[i+1]*s,1.+.035*(i-2)*(i-2),i*1.97-4.03)
+			var keel:=Vector3(.63,0.,1.)
+			g.quad("white",a,b,b*keel-Vector3.UP*.99,a*keel-Vector3.UP*.99,hull)
+			g.quad("white",a,b,b*Vector3(0,1,1),a*Vector3(0,1,1),hull)
+			g.rod("white",a,b,.087,.087,trim,5)
+		g.box("white",Vector3(.99*s,1.57,1.6),Vector3(.04,.35,3.92),trim)
+	g.box("white",Vector3(0,1.42,1.6),Vector3(1.95,.91,4.43),hull)
+	g.box("white",Vector3(0,1.89,1.6),Vector3(2.22,.15,4.56),hull)
+	g.rod("white",Vector3(0,1.,-.97),Vector3(0,16.3,-.97),.103,.061,hull,6)
+	g.rod("white",Vector3(0,2.71,-.97),Vector3(0,2.71,5.5),.089,.089,hull,6)
+	g.rod("white",Vector3(0,1.38,-6.),Vector3(0,14.,-.97),.023,.023,hull,4)
+	for j in 2:
+		var sheet:=6.22 if j==0 else -4.24
+		for i in 12:
+			var a:=i/12.
+			var b:=(i+1)/12.
+			var low:=Vector3(0,2.78+a*(12.9-2.*j),-.97)
+			var high:=Vector3(0,2.78+b*(12.9-2.*j),-.97)
+			for k in 5:
+				var corners:Array[Vector3]=[]
+				for uv:Vector2 in [Vector2(k*.2,a),Vector2((k+1)*.2,a),Vector2((k+1)*.2,b),Vector2(k*.2,b)]:
+					var bulge:=sin(uv.x*PI)*(.9 if j==0 else .53)
+					var corner:=low if is_equal_approx(uv.y,a) else high
+					corner+=Vector3(bulge+.44*uv.x,0,uv.x*sheet)*(1.-uv.y*.982)
+					corners.append(corner)
+				var color:=trim if (j==0 and i==8) else (Color("e8693e") if j==0 and i==9 else hull)
+				g.quad("white",corners[0],corners[1],corners[2],corners[3],color)
+	var source:MeshInstance3D=g.finish(road,"Cutter")
+	source.visible=false
+	var boats:=MultiMesh.new()
+	boats.transform_format=MultiMesh.TRANSFORM_3D
+	boats.mesh=source.mesh
+	boats.instance_count=road.moorings.size()
+	var node:=MultiMeshInstance3D.new()
+	node.multimesh=boats
+	node.name="Outer moorings"
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+	node.visibility_range_end=325.
+	road.add_child(node)
+	road.small_props.append(node)
+	road.boats=boats
+	road.swing_at_anchor(0.)
 
 func landmarks()->void:
 	# Lighthouse on the headland (unchanged landmark position).

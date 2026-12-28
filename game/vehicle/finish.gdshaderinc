@@ -104,7 +104,7 @@ void fragment() {
 	AO = mix(.46,1.,sill);
 	AO_LIGHT_AFFECT = .24;
 #ifdef CABIN
-	ALPHA = clamp(.44+.48*fres+.17*wet, .44, .97);
+	ALPHA = clamp(.66+.38*fres+.15*wet, .66, .97);
 #endif
 	EMISSION = bounce + refl * (fres+(tinted ? .11 : .052)+.125*horizon) * gloss * reflection_strength
 		+ sun_color * (spec * 0.22 + glint * flake_amt * 0.7) * clamp(daylight, 0.0, 1.2) * (tinted ? 0.9 : 1.0);

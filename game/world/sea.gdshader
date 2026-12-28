@@ -108,6 +108,9 @@ void fragment() {
 	r.y = abs(r.y) + 0.02;
 	vec2 suv = vec2(atan(r.x, r.z) * 0.159155 + 0.5, acos(clamp(normalize(r).y, 0.0, 1.0)) * 0.31831);
 	vec3 sky = textureLod(sky_tex, suv, 3.0).rgb * brightness;
+	// Retain a blue-green horizon even with the brightest sky exposure.
+	float open_water = (1.-flow)*smoothstep(12.,82.,dist);
+	sky = mix(sky, vec3(.11,.46,.61)*brightness, open_water*.66);
 
 	float t_depth = 1.0 - exp(-thickness * 0.5);
 	vec3 body = mix(shallow_color, deep_color, t_depth) * (0.5 + 0.5 * brightness);
@@ -130,7 +133,9 @@ void fragment() {
 	col = col*(.83+.16*flow)+shallow_color*ca*.36;
 	col = mix(col,vec3(.018,.24,.235)*brightness,.38*flow);
 
-	float spec = pow(max(dot(reflect(-vdir, wn), normalize(sun_dir)), 0.0), 160.0) * 2.2;
+	float alignment = max(dot(reflect(-vdir, wn),normalize(sun_dir)),0.);
+	float spec = 1.6*pow(alignment,160.)+.32*pow(alignment,24.);
+	col += vec3(.018,.095,.101)*brightness*open_water;
 
 	ALBEDO = vec3(0.0);
 	EMISSION = col * (1.0 - fres * 0.35) + min(sky,vec3(.64)) * fres * mix(.54,.21,flow) + sun_color * spec * brightness * (.32-.22*flow);

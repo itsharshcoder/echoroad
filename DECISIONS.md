@@ -52,3 +52,9 @@
 - Concentrate the new architecture, planted verges and beach concessions in the opening 132 m. The wheel uses instanced cabins that move around a common pivot. Low uses a lighter rim and omits the close scenery batch.
 - The Suri uses the licensed concept exterior with new running gear and trim. The Mira and Kite use original wheelbase-driven body profiles and wraparound fascias. Traffic uses the same paint and glazing shader, with cheaper geometry.
 - Generate texture mipmaps on import to reduce distant aliasing. Remove artificial grain and reduce radial blur. Include close car shots, the promenade and the Low coast budget in the preview.
+
+## Vehicle and waterfront review
+
+- Used the game-visuals, godot-3d-essentials and godot-shaders guides plus the Glitch visual quality, asset pipeline, mobile and final optimization prompts. The comparison set starts at 0357646. Review window reflections, rim highlights and silhouette at the same camera positions, and inspect road readability in motion.
+- Reused the licensed CarConcept source for the cabin and wheels. High adds the forged rims with isolated motion blur geometry. Medium retains the cabin and uses procedural rims. Low uses opaque glazing, simpler wheels and the reduced exterior. The paint and glazing share one shader include.
+- Keep the detailed kiosk batch and five instanced cutters on Medium and High. Existing Low draw call and primitive limits remain unchanged. Run the scene and shader checks and compare the waterfront shot after changing bay lighting.
