@@ -8,6 +8,7 @@ var blue:Node3D
 var rival:Node3D
 var track:Node3D
 var gate:Node3D
+var flood_lane:MeshInstance3D
 var lamps:StandardMaterial3D
 var lanes:=[-5.15,5.2,1.91,-1.76,5.24,-5.18]
 var forward:=[1,-1,-1,1,-1,1]
@@ -64,6 +65,13 @@ func build(game:Node)->void:
 		g.box("goal",Vector3(5.78*s,5,0),Vector3(1.5,.18,.17))
 		g.rod("goal",Vector3(0,4.7,0),Vector3(s*1.28,5.25,0),.179)
 	gate=g.finish(self,"Dispatch gate")
+	# Crossing the marked sheet of water costs momentum in the storm rematch.
+	g.mat("standing_water","457692",.065,.41)
+	g.box("standing_water",Vector3(0,.03,0),Vector3(7.1,.064,7.2))
+	for i in 10:
+		g.box("goal",Vector3(i*.71-3.2,.088,3.64),Vector3(.39,.05,.17))
+	flood_lane=g.finish(self,"Flooded lane")
+	flood_lane.visible=false
 
 func lighting(sky:Texture2D,daylight:float,wet:float,sun_dir:Vector3)->void:
 	for car in cars+[police,van]:
@@ -115,17 +123,24 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 			state.grace=.5
 			distances[i]+=sign_z*6
 	gate.visible=run.index>=0
+	flood_lane.visible=run.storm
 	if gate.visible:
 		var goal:float=start+run.goal()
 		var lane:float=track.bypass(goal) if track.flooding else 0
+		if run.storm:
+			lane=run.storm_lane()
+			flood_lane.position=track.pos(goal,-lane,.022)
+			flood_lane.basis=track.orient(goal)
 		gate.position=track.pos(goal,lane,.02)
-		gate.basis=track.orient(goal)
+		gate.basis=track.orient(goal).scaled_local(Vector3(.53,1.,1.) if run.storm else Vector3.ONE)
 	blue.visible=run.index==3 and run.role==1
 	if blue.visible:
 		run.leg.playback(run.elapsed,blue)
 		state.ghost_target=blue.position
 	rival.visible=run.rival.count_frames()>0 and run.elapsed*20<run.rival.count_frames()
-	if rival.visible:run.rival.playback(run.elapsed,rival)
+	if rival.visible:
+		run.rival.playback(run.elapsed,rival)
+		if run.storm and rival.position.distance_to(state.car.position)<2.25:rival.visible=false
 	police.visible=run.index==3
 	if police.visible:
 		var f:float=start+(run.distance-13 if run.role==0 else run.chase)

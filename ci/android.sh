@@ -64,6 +64,9 @@ grep -F "package: name='$package'" "$out/report.txt"
 # aapt badging omits launchers defined through activity aliases.
 apkanalyzer manifest print "$apk" > "$out/manifest.xml"
 python3 "$root/ci/launcher.py" "$out/manifest.xml" | tee -a "$out/report.txt"
+# Catch any future template that excludes Android 8.0 (API 26).
+minimum="$(sed -n "s/^sdkVersion:'\([0-9]*\)'.*/\1/p" "$out/report.txt")"
+test -n "$minimum" && test "$minimum" -le 26 || { echo "Check minimum SDK"; exit 1; }
 grep -F "targetSdkVersion:'36'" "$out/report.txt"
 for abi in armeabi-v7a arm64-v8a; do
   unzip -Z1 "$apk" "lib/$abi/*.so" | tee -a "$out/report.txt" | grep -E 'libgodot(_android)?\.so$'

@@ -1,5 +1,9 @@
 # Echo Roads · Android preview
 
+First Shift now offers Race your Echo. Beat the recorded drive through alternating lanes while a storm rolls in. The rematch leaves the dry personal best intact.
+
+Android targets 60–120 FPS depending on the active display mode. Use Auto for adaptive rendering. Android 8.0 compatibility, frame pacing and sustained performance require device testing. Check both ARM ABIs and confirm the package minimum SDK in the approved Android workflow.
+
 The main branch runs `bash ci/preview.sh` on GitHub Actions. It imports Godot, renders gameplay with software graphics and runs the headless driving checks. Screenshots and logs are attached to the `preview-latest` release and the Gameplay artifact. Android exports stay manual until the owner approves the visuals.
 
 ## How to drive

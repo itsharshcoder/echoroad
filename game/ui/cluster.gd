@@ -263,7 +263,7 @@ func _popup(p:Vector2,text:String,a:float)->void:
 	label(p,text,27,Color(GOLD,a),true,true,460)
 
 func arrow(run:RefCounted,state:RefCounted)->void:
-	var dest:Vector3=game.road.at(game.start_d+run.goal())-game.driver.position
+	var dest:Vector3=game.road.pos(game.start_d+run.goal(),run.storm_lane())-game.driver.position
 	var local:=Vector2(dest.x,dest.z).rotated(state.heading)
 	var dir:=Vector2(local.x,local.y)
 	if dir.y<0 and absf(dir.x)<-dir.y*1.38:return
@@ -353,7 +353,7 @@ func draw_map(center:Vector2,r:float,full:bool)->void:
 			draw_circle(at,16,GOLD)
 			label(at+Vector2(0,7),str(i+1),19,INK,true,true)
 	if not full and game.run.index>=0:
-		var dest:Vector3=route.at(game.start_d+game.run.goal())-game.driver.position
+		var dest:Vector3=route.pos(game.start_d+game.run.goal(),game.run.storm_lane())-game.driver.position
 		var target:=center+(Vector2(dest.x,dest.z).rotated(state.heading)*r/154).limit_length(r-9)
 		draw_circle(target,8,GOLD)
 	if game.road.flooding or game.warning!="":
@@ -431,7 +431,7 @@ func menu()->void:
 				var k:String=keys[i][0]
 				action(k,keys[i][1]+"    "+game.preference(k),l+(i%2)*500,y+143+(i/2)*82,481,67)
 		"result":
-			label(Vector2(l,198+y),tr("WIN" if run.solved else run.reason),45,WHITE,true)
+			label(Vector2(l,198+y),tr(("STORM_WIN" if run.storm else "WIN") if run.solved else run.reason),45,WHITE,true)
 			label(Vector2(l,277+y),"%.2f s    ·    +%d "%[run.elapsed,run.cash]+tr("COINS"),33,BLUE,true)
 			var st:String=""
 			for i in 3:st+="★" if i<run.stars else "☆"
@@ -440,7 +440,10 @@ func menu()->void:
 				draw_circle(Vector2(l+26+i*62,358+y),15,GOLD.lightened(.4) if i<run.stars else Color("071826"))
 			label(Vector2(l+210,372+y),str(run.stars)+"/3",30,GOLD,true)
 			label(Vector2(l,420+y),game.result_note,22,WHITE,false,false,975)
-			action("restart",tr("RESTART"),l,462+y,422,77,true)
+			if run.can_rematch():
+				action("storm",tr("STORM_RACE"),l,462+y,422,77,true)
+				action("restart",tr("RESTART"),l+457,562+y,426)
+			else:action("restart",tr("RESTART"),l,462+y,422,77,true)
 			action("map",tr("JOBS"),l+457,462+y,426,77)
 			action("coast",tr("CRUISE"),l,562+y,422)
 		"credits":

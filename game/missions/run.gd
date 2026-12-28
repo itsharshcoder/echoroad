@@ -35,6 +35,30 @@ var limit:float
 var training:bool
 var rewind_used:bool
 var patrol:float
+var storm:=false
+var target_splits:Array=[]
+var reference:=Tape.new()
+var missed:=0
+
+func storm_lane()->float:
+	if not storm:return 0.
+	return [-3.55,3.55,-3.55][mini(stage,2)]
+
+func can_rematch()->bool:
+	return index==0 and solved and not storm and tape.count_frames()>=2 and elapsed<600.
+
+func start_storm(save:Dictionary)->void:
+	if not storm:
+		reference=tape
+		target_splits=splits.duplicate()
+	begin(0,save)
+	storm=true
+	rival=reference
+	par=target_splits.back()
+	name="storm"
+	training=false
+
+
 
 func daily(date:String)->Dictionary:
 	var random:=RandomNumberGenerator.new()
@@ -46,6 +70,8 @@ func daily(date:String)->Dictionary:
 	return result
 
 func begin(which:int,save:Dictionary,second:bool=false)->void:
+	storm=false
+	missed=0
 	index=which
 	personal_best=false
 	day=Time.get_date_string_from_system()
@@ -97,10 +123,22 @@ func tick(dt:float,physics:RefCounted,store:Dictionary)->String:
 	if distance<goal():return ""
 	if index==2 and stage==0:rescued=true
 	splits.append(elapsed)
-	if store.times.has(name) and store.times[name].size()>stage:delta=elapsed-store.times[name][stage]
+	if storm:
+		if absf(physics.offset-storm_lane())>3.48:
+			missed+=1
+			physics.velocity*=.61
+		delta=elapsed-target_splits[stage]
+	elif store.times.has(name) and store.times[name].size()>stage:delta=elapsed-store.times[name][stage]
 	checkpoint=goal();clock_at_gate=elapsed
 	stage+=1
 	if stage<job.gates.size():return "GATE"
+	if storm:
+		if elapsed>=par:return fail("ECHO_WON")
+		solved=true
+		stars=1+int(missed==0)+int(physics.hits==0)
+		cash=100+stars*35
+		store.coins+=cash
+		return "WIN"
 	if index==3 and role==0:
 		leg=tape
 		return "ROLE"

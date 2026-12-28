@@ -120,6 +120,31 @@ msgstr "Patrol caught you"
 msgid "FLOODED"
 msgstr "Tide cut off the road"
 
+
+msgid "STORM_RACE"
+msgstr "Race your Echo"
+
+msgid "STORM_LEFT"
+msgstr "Take the left gate"
+
+msgid "STORM_RIGHT"
+msgstr "Take the right gate"
+
+msgid "STORM_TIP"
+msgstr "Beat your last drive. Avoid the flooded lanes."
+
+msgid "STORM_SLOW"
+msgstr "Deep water slowed you down"
+
+msgid "ECHO_WON"
+msgstr "Your Echo won"
+
+msgid "STORM_WIN"
+msgstr "You beat your Echo"
+
+msgid "STORM_TIME"
+msgstr "You %.2f s     Echo %.2f s"
+
 msgid "SHIFT"
 msgstr "First Shift"
 

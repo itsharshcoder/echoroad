@@ -1,5 +1,11 @@
 # Engineering decisions
 
+## First Shift and Android frame pacing
+
+- On a fresh profile start on the road in First Shift. Offer a storm race against that exact drive. Keep its replay and checkpoint times separate from the saved best. The rematch changes the open lane at each gate and water reduces momentum.
+- Aim for Android 8.0 and later on supported ARM hardware. The standard export template controls minimum SDK, so verify the packaged manifest in the manual workflow. No export until approval.
+- Match the active refresh rate up to 120 FPS, with a 60 FPS default. Keep physics at 60 Hz with interpolation. Auto reduces detail after two slow three-second windows and recovers resolution gradually. Confirm frame times and thermal limits on phones.
+
 ## Android weather and exposure
 
 - Share the reflection viewport. Mirror the local road plane in wet conditions and use the rear-facing paint capture when dry. Include elevated scenery and traffic in layer 4. Keep the receiving asphalt out of the mirror.

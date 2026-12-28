@@ -42,6 +42,7 @@ func verify()->void:
 	check(game.driver.wheels.size()==4,"four animated wheels")
 	check(game.driver.wheels[0].mesh!=null,"wheel mesh built")
 	check(game.road.water!=null and game.road.water.shader!=null,"water shader")
+	check(game.display_limit(-1.)==60 and game.display_limit(59.94)==60 and game.display_limit(90.)==90 and game.display_limit(144.)==120,"refresh caps")
 	check(game.post_mat.shader!=null,"post process shader")
 	var shutter_model=preload("res://vehicle/car.gd")
 	check(shutter_model.shutter(59./3.6)==0. and is_zero_approx(shutter_model.shutter(60./3.6)),"clear through 60 km/h")
@@ -148,6 +149,31 @@ func verify()->void:
 			print("Mission ",idx," leg ",leg," ",run.reason," time ",run.elapsed," hits ",m.hits," distance ",run.distance)
 		check(run.solved,"mission "+str(idx))
 		if run.solved:
+			if idx==0:
+				var dry=run.tape
+				var record=data.best[run.name]
+				game.command("storm")
+				check(run.storm and run.rival==dry and run.storm_lane()<0 and run.par>0,"race the latest drive")
+				var target:float=run.par
+				m.velocity=Vector3(0,0,-20)
+				m.offset=4.
+				m.distance_delta=129.
+				check(run.tick(8.,m,data)=="GATE" and run.missed==1 and m.velocity.length()<13.,"deep water slows car")
+				game.weather()
+				check(game.rain>.99 and run.storm_lane()>0,"storm builds and shifts gate")
+				game.command("restart")
+				check(run.rival==dry and run.missed==0 and run.elapsed==0.,"retry keeps reference")
+				for k in 3:
+					m.offset=run.storm_lane()
+					m.distance_delta=run.goal()-run.distance+.1
+					run.tick(target*.32,m,data)
+				check(run.solved and run.missed==0 and run.cash>0 and data.best.shift_pass2==record,"storm win preserves dry record")
+				game.command("restart")
+				for k in 3:
+					m.offset=run.storm_lane()
+					m.distance_delta=run.goal()-run.distance+.1
+					run.tick(target*.35,m,data)
+				check(not run.solved and run.reason=="ECHO_WON" and run.cash==0,"storm loss")
 			game.start(idx)
 			check(run.rival.count_frames()>80,"tape read")
 			run.rival.playback(1.1,game.fleet.rival)

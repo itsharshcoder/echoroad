@@ -39,6 +39,10 @@ var colors:=["df0622","0b6499","ff9e19","043a32","312b43","ebddc7"]
 var benchmark:bool
 var report:Array[String]=[]
 var timings:Array[float]=[]
+var frame_count:=0
+var sample_seconds:=0.
+var slow_windows:=0
+var fast_windows:=0
 var selected:int
 var start_d:float
 var notice:String
@@ -139,7 +143,7 @@ func _ready()->void:
 	make_marks()
 	for i in 8:ripples.append(Vector4(0,0,0,0))
 	road.water.set_shader_parameter("ripples",ripples)
-	start(-1)
+	start(0 if profile.data.first and not review else -1)
 	if profile.data.first and not review:notify("TAP",6)
 	if review and DisplayServer.get_name()!="headless":shots.call_deferred()
 
@@ -251,10 +255,39 @@ func make_marks()->void:
 		add_child(mark)
 		road_marks.append(mark)
 
-func apply_quality()->void:
+static func display_limit(hz:float)->int:
+	return clampi(roundi(hz),60,120)
+
+# Auto lowers rendering cost only after sustained missed frames. Leave the
+# controls, the 60 Hz vehicle simulation and explicit quality choices alone.
+func tune_android(dt:float)->void:
+	if not OS.has_feature("android") or profile.data.quality>=0 or not race_started or benchmark:return
+	if dt>.25:return
+	sample_seconds+=dt
+	frame_count+=1
+	if sample_seconds<3.:return
+	var rate:=frame_count/sample_seconds
+	sample_seconds=0.
+	frame_count=0
+	slow_windows=slow_windows+1 if rate<55. else 0
+	fast_windows=fast_windows+1 if rate>58. else 0
+	var viewport:=get_viewport()
+	if slow_windows>=2:
+		slow_windows=0
+		if quality>0:
+			apply_quality(0)
+		elif viewport.scaling_3d_scale>.62:
+			viewport.scaling_3d_scale=maxf(.62,viewport.scaling_3d_scale-.085)
+	elif fast_windows>=4 and quality==0:
+		fast_windows=0
+		viewport.scaling_3d_scale=minf(.79,viewport.scaling_3d_scale+.04)
+
+func apply_quality(override_tier:int=-1)->void:
 	quality=int(profile.data.quality)
 	if quality<0:quality=0 if OS.has_feature("android") and OS.get_processor_count()<8 else 1
 	if review and profile.data.quality<0:quality=2
+	if override_tier>=0:quality=override_tier
+	slow_windows=0;fast_windows=0;frame_count=0;sample_seconds=0.
 	driver.set_detail(quality)
 	get_viewport().mesh_lod_threshold=[4.,2.1,1.25][quality]
 	get_viewport().scaling_3d_scale=[.79,.9,1.0][quality]
@@ -280,7 +313,7 @@ func apply_quality()->void:
 		if mat:mat.set_shader_parameter("volume",quality==2)
 	if smoke_l:smoke_l.amount=[12,18,26][quality]
 	if smoke_r:smoke_r.amount=[12,18,26][quality]
-	Engine.max_fps=30 if quality==0 else 60
+	Engine.max_fps=display_limit(DisplayServer.screen_get_refresh_rate()) if OS.has_feature("android") else 60
 
 func notify(key:String,sec:float=2.4)->void:
 	notice=tr(key)
@@ -292,12 +325,13 @@ func change(to:String)->void:
 	hud.queue_redraw()
 	if is_instance_valid(motor_audio):motor_audio.stream_paused=mode!="drive"
 
-func start(idx:int,second:bool=false)->void:
+func start(idx:int,second:bool=false,storm:bool=false)->void:
 	fleet.visible=true
 	voice.stop_all()
 	hud.subtitle_time=0
 	hud.popup_time=0
-	run.begin(idx,profile.data,second)
+	if storm:run.start_storm(profile.data)
+	else:run.begin(idx,profile.data,second)
 	start_d=run.job.start*road.length
 	motor.place(start_d)
 	motor.hits=0;motor.jumps=0;motor.drift_time=0;motor.boost_time=0
@@ -312,16 +346,19 @@ func start(idx:int,second:bool=false)->void:
 	change("drive")
 	weather()
 	fleet.traffic(motor,0,run,start_d,benchmark)
+	if storm:notify("STORM_TIP",4.)
 	if second:notify("ROLE",4)
 	follow(1,true)
 	if not review:
-		if idx>=0 and idx<5:voice.say("intro_"+str(run.job.id))
+		if storm:voice.say("echo_ready")
+		elif idx>=0 and idx<5:voice.say("intro_"+str(run.job.id))
 		elif not radio_greeted:radio_greeted=true;voice.say("radio_hello")
 
 
 func weather()->void:
 	var phase:=fposmod(world_time,720.0)
 	if run.index>=0:phase=run.job.weather*180.0+20
+	if run.storm:phase=352.+smoothstep(0.,8.,run.elapsed)*68.
 	if benchmark:phase=30
 	golden=smoothstep(115,191,phase)*(1.0-smoothstep(315,370,phase))
 	night=smoothstep(490,565,phase)*(1.0-smoothstep(670,720,phase))
@@ -455,9 +492,12 @@ func command(k:String)->void:
 			change(k);return
 		"launch":
 			benchmark=false;start(selected);return
+		"storm":
+			if run.can_rematch():start(0,false,true)
+			return
 		"restart":
 			if benchmark:timings.clear()
-			start(run.index);return
+			start(run.index,false,run.storm);return
 		"coast","bazaar":
 			benchmark=false
 			start(-1)
@@ -518,7 +558,7 @@ func replace_car()->void:
 	load_car()
 	motor.place(d,lane)
 	if run.index>=0:
-		start(run.index)
+		start(run.index,false,run.storm)
 		change("garage")
 	driver.light.visible=rain>.3 or night>.3
 
@@ -533,6 +573,7 @@ func preference(k:String)->String:
 	return tr("ON" if n else "OFF")
 
 func objective()->String:
+	if run.storm:return tr("STORM_LEFT" if run.storm_lane()<0. else "STORM_RIGHT")
 	match run.index:
 		0:return tr("DELIVER")+" "+str(run.stage+1)+"/3"
 		1:return tr("HOT")
@@ -550,6 +591,7 @@ func goal_copy(key:String)->String:
 	return text.replace(str(int(ref))+" seconds","%.1f s"%(ref*[1.32,1.0,.9][int(profile.data.difficulty)]))
 
 func status_text()->String:
+	if run.storm:return tr("STORM_TIME")%[run.elapsed,run.par]
 	var s:="%.1f s   /   %.1f s"%[run.elapsed,run.par]
 	if run.index==1:s=tr("SPILL")+" %d%%    %.1f s"%[run.spilled*100,run.time_left()]
 	if run.index==2:s="%.1f s"%run.time_left()+"   ·   "+tr("TIDE")
@@ -635,13 +677,15 @@ func step_game(dt:float)->void:
 				profile.data.secrets=int(profile.data.secrets)|(1<<i)
 				profile.data.coins+=100;notify("HIDDEN")
 				voice.say("hidden")
-		if not review:profile.save()
+				if not review:profile.save()
+	var missed:=run.missed
 	var event:=run.tick(dt,motor,profile.data)
 	if event=="GATE":
 		rewind.clear()
 		sfx.play("chime",-4.0)
 		voice.say("checkpoint")
-		notify("DRIFT_HELP" if run.index==0 and run.stage==1 else ("NITRO_HELP" if run.index==0 else "GATE"))
+		if run.storm:notify("STORM_SLOW" if missed<run.missed else "GATE",1.3)
+		else:notify("DRIFT_HELP" if run.index==0 and run.stage==1 else ("NITRO_HELP" if run.index==0 else "GATE"))
 	if event=="ROLE":
 		sfx.play("chime",-4.0)
 		voice.say("echo_ready",true)
@@ -652,6 +696,7 @@ func step_game(dt:float)->void:
 			voice.say("win",true)
 			if run.personal_best:voice.say("new_best")
 			memory(6,int(motor.drift_time),0,1 if run.index in [0,1,2] else 0)
+		elif run.storm:sfx.play("click",-4.)
 		else:
 			var fk:="fail_spill"
 			if run.reason=="COLD":fk="fail_cold"
@@ -659,6 +704,8 @@ func step_game(dt:float)->void:
 			elif run.reason=="CAUGHT":fk="fail_caught"
 			voice.say(fk,true)
 		result_note=tr("PRIZE")+"   "+str(mini(int(profile.data.help),3))+" / 3    ·    "+tr("COINS")+"   "+str(int(profile.data.coins))
+		if run.storm:result_note=tr("STORM_TIME")%[run.elapsed,run.par]
+		elif run.can_rematch():result_note=tr("STORM_TIP")
 		finished=true
 		if not review:profile.save()
 		change("result")
@@ -803,6 +850,7 @@ func _process(dt:float)->void:
 	if mode=="drive":
 		fleet.visible=true
 		follow(dt)
+		tune_android(dt)
 		if benchmark:timings.append(dt)
 		if profile.data.audio:
 			motor_audio.volume_db=-6.0
@@ -1058,6 +1106,22 @@ func shots()->void:
 	await take("settings")
 	command("layout")
 	await take("controls")
+	# Record a real dry lap with the same steering controls as the player.
+	profile.data.auto=false
+	start(0)
+	for i in 3000:
+		if mode!="drive":break
+		preview_steer(-1.6,18.)
+	if not run.can_rematch():
+		push_error("Failed to record the First Shift race")
+	else:
+		await take("rematch")
+		command("storm")
+		for i in 600:
+			preview_steer(-3.55,21.)
+			if run.distance>82.:break
+		await take("storm")
+	profile.data.auto=true
 	profile.data.quality=0
 	apply_quality()
 	start(1)
@@ -1077,6 +1141,14 @@ func shots()->void:
 	await get_tree().process_frame
 	OS.delay_msec(400)
 	get_tree().quit()
+
+func preview_steer(lane:float,target_speed:float)->void:
+	var d:=motor.along+clampf(motor.speed*.64,6.,15.)
+	var path:=road.pos(d,lane)-driver.position
+	var angle:=(-driver.basis.z).signed_angle_to(path,Vector3.UP)
+	hud.pointers[1]="gas" if motor.speed<minf(12.+run.elapsed,target_speed) else ""
+	hud.pointers[2]=("left" if angle>0. else "right") if absf(angle)>.045 else ""
+	step_game(1./60.)
 
 func take(id:String)->void:
 	road.swing_at_anchor(.033)
