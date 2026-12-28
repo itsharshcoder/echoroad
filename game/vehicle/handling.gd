@@ -312,7 +312,7 @@ func suspension(dt:float,y:float,ramp_h:float)->void:
 		# Bump stops keep the outer tyre shoulder below the lip, even at full steering lock.
 		for i in 4:
 			var wheel:Node3D=car.wheels[i]
-			var top:=wheel_y()+car.shell.position.y+.022
+			var top:float=wheel_y()+car.shell.position.y+.022
 			if wheel.position.y>top:
 				wheel.position.y=top
 				spring[i]=minf(0.,spring[i])
