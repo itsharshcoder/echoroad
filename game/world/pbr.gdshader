@@ -171,7 +171,7 @@ void fragment() {
 			vec2 warp = (wn.xz-gn.xz)*.047 + drips*.003;
 			vec3 scene = texture(mirror_tex,uv+warp).rgb;
 			float fresnel = pow(1.-clamp(dot(gn,vdir),0.,1.),3.);
-			float strength = (.033+.41*pool)*(.47+.53*fresnel)*wet*fade;
+			float strength = (.057+.54*pool)*(.51+.49*fresnel)*wet*fade;
 			col *= 1.-strength*.61;
 			EMISSION = scene*strength;
 		}

@@ -61,7 +61,7 @@ func update(road:Node3D,along:float,rain:float,dusk:float,night:float,clock:floa
 		shower.set_shader_parameter("speed",speed)
 		shower.set_shader_parameter("rain",rain)
 	for beam in beams:beam.visible=false
-	var strength:=night*.135+rain*.068+dusk*.036
+	var strength:=night*.168+rain*.11+dusk*.047
 	if strength<.001:return
 	var n:=0
 	for lamp in road.lamps:

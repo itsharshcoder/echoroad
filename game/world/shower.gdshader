@@ -16,7 +16,7 @@ void vertex(){
 	vec2 slope = delta.xy+pos.xy*delta.z/max(.6,-pos.z);
 	vec2 normal = normalize(vec2(-slope.y,slope.x)+.00001);
 	pos.xy += slope * VERTEX.y * .01 + normal * VERTEX.x * (.009+.0013*dist);
-	opacity = rain*.33*smoothstep(.85,3.8,dist)*(1.-smoothstep(10.,16.,dist));
+	opacity = rain*.33*smoothstep(.85,3.8,-pos.z)*(1.-smoothstep(10.,16.,dist));
 	POSITION = PROJECTION_MATRIX*vec4(pos,1.);
 }
 void fragment(){

@@ -53,6 +53,7 @@ func verify()->void:
 	check(not game.air.drops.visible and not game.air.beams[0].visible,"Low skips volumes and 3D rain")
 	game.air.quality(game.quality)
 	check(game.refl_viewport.size.x>0,"planar reflection viewport")
+	check((road.town_chunks[0].layers & 4) != 0 and (road.get_node("Coastal Highway").layers & 4) == 0,"reflections exclude asphalt")
 	check(game.smoke_l!=null and game.smoke_r!=null,"smoke emitters")
 	check(ResourceLoader.exists("res://audio/voice/intro_shift.ogg") and ResourceLoader.exists("res://audio/voice/tide_warn.ogg"),"voice lines")
 	check(ResourceLoader.exists("res://audio/sfx/horn.ogg") and ResourceLoader.exists("res://audio/sfx/rain.ogg") and ResourceLoader.exists("res://audio/sfx/waves.ogg"),"sound effects")

@@ -158,7 +158,7 @@ func setup_post()->void:
 func setup_reflection()->void:
 	# Mirror only geometry above the road. Omit terrain and water under it.
 	for node in road.get_children():
-		if node is GeometryInstance3D and (node in road.town_chunks or node in road.foliage or node is Label3D or node.name in ["Street furniture","Marina terraces and kiosks","Clock and skyline","Sign frames"]):
+		if node is GeometryInstance3D and ((node is MeshInstance3D and node in road.town_chunks) or node in road.foliage or node is Label3D or node.name in ["Street furniture","Marina terraces and kiosks","Clock and skyline","Sign frames"]):
 			node.layers|=4
 	for node in fleet.find_children("*","MeshInstance3D",true,false):
 		node.layers|=4
@@ -345,7 +345,7 @@ func weather()->void:
 	road.market_gate.visible=not road.shop
 	road.obstacles.visible=road.gate
 	sun.light_color=Color("fff0db").lerp(Color("ffb673"),golden).lerp(Color("8fb2ff"),night)
-	sun.light_energy=lerpf(.92-.51*rain-.18*golden,.12,night)
+	sun.light_energy=lerpf(.92-.63*rain-.18*golden,.12,night)
 	var canyon:=smoothstep(.021,.08,road.frac(motor.along))*(1.-smoothstep(.381,.432,road.frac(motor.along)))
 	var solar:=sin(phase*TAU/720.)
 	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-14+golden*3,canyon)-solar*3.,-67+126*golden+night*14+canyon*(-118-126*golden)+solar*8.,0)
@@ -353,6 +353,7 @@ func weather()->void:
 	moon.light_energy=lerpf(.29-.14*rain,.76,night)
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=true
+	sun.light_angular_distance=.68+rain*1.42
 	sun.shadow_opacity=.74-.14*golden-.29*rain
 	sun.shadow_blur=1.16+.42*golden+.64*rain
 	env.background_energy_multiplier=lerpf(1.34-.88*rain-.8*golden,.046,night)
@@ -375,7 +376,7 @@ func weather()->void:
 	# Fade into each exposure over the approaching weather interval.
 	var sky_b:String=HDR_NIGHT if night>0. else HDR_SUNSET
 	var weight:=night if night>0. else golden
-	if sky_key!=want or atmosphere.get_shader_parameter("alternate")==null or sky_b!=sky_alt:
+	if sky_b!=sky_alt:
 		sky_alt=sky_b
 		atmosphere.set_shader_parameter("alternate",load(sky_b))
 	atmosphere.set_shader_parameter("blend",smoothstep(.1,.95,weight))
