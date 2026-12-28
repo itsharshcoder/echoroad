@@ -116,7 +116,7 @@ func garden(start:float)->void:
 				var w:=b.z*.107
 				var h:=UP*.196
 				g.quad("flower",a-w,a+w,a+w+h,a-w+h,Color("ed725b") if i%2 else Color("ffdd91"))
-		if i%6==0 and absf(d-25.)>4. and absf(d-44.)>4. and absf(d-94.)>4. and absf(d-113.)>4. and absf(d-36.)>4. and absf(d-79.)>4.:
+		if i%6==0 and absf(d-62.)>10. and absf(d-25.)>4. and absf(d-44.)>4. and absf(d-94.)>4. and absf(d-113.)>4. and absf(d-36.)>4. and absf(d-79.)>4.:
 			rosette(road.land(d,-13.35),rng.randf_range(.51,1.07))
 	# Set stone joints, pier caps and curb drainage.
 	for i in 7:
@@ -166,7 +166,7 @@ func fan_palm(root:Vector3,height:float,angle:float)->void:
 
 func kerb_details(start:float)->void:
 	for item in [[8.,12.7,2.9],[10.3,13.4,1.76],[15.,-13.7,2.1],[30.,13.,3.8],[32.,12.8,2.1],
-			[49.,-13.8,2.54],[51.,-14.,1.38],[60.,13.1,2.06],[69.,-13.8,3.23],[84.,12.8,3.51],
+			[49.,-13.8,2.54],[51.,-14.,1.38],[60.,13.1,2.06],[73.,-13.8,3.23],[84.,12.8,3.51],
 			[82.,13.46,1.69],[99.,-13.4,2.3],[110.,13.2,3.4],[123.,-14.,2.72]]:
 		var d:float=item[0]
 		if d>=start and d<start+43.:

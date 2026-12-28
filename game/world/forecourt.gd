@@ -56,15 +56,33 @@ func build(scene:RefCounted)->void:
 
 func pump(z:float)->void:
 	slab("tar",0.,.276,z,.79,.19,1.29,INK)
-	slab("rust",0.,.8,z,.69,.92,1.15,Color("f7b998"))
+	slab("white",0.,.8,z,.69,.92,1.15,TEAL)
+	slab("white",.35,.82,z,.024,.72,1.02,Color("124648"))
+	slab("rust",.37,1.12,z,.018,.066,1.02,Color("eaa77e"))
+	for k in 6:slab("tar",.367,.524+k*.037,z,.018,.012,.73,INK)
+	for side in [-1.,1.]:
+		var rim:Vector3=p+b*Vector3(.33,.35,z+side*.552)
+		g.rod("metal",rim,rim+UP*.89,.034,.034,IVORY,12)
 	slab("white",0.,1.67,z,.72,.87,1.18,IVORY)
 	slab("tar",.366,1.72,z,.038,.61,.94,INK)
 	slab("white",.39,1.86,z,.018,.19,.71,Color("9cbdab"))
+	# Recessed card reader, keypad and unpowered LCD segment outlines.
 	slab("metal",.395,1.58,z+.16,.04,.204,.32,IVORY)
+	for i in 5:
+		var centre:=z+(i-2)*.114
+		for row in [-1.,1.]:
+			slab("tar",.402,1.86+.059*row,centre,.006,.011,.067,INK)
+			slab("tar",.402,1.86,centre+.035*row,.006,.119,.011,INK)
+	slab("tar",.402,1.8,z-.17,.006,.015,.014,INK)
+	for i in 3:
+		for j in 3:slab("white",.396,1.528+i*.047,z-.264+j*.059,.024,.031,.041,Color("a49f8f"))
+	for side in [-1.,1.]:
+		var socket:Vector3=p+b*Vector3(.39,1.39,z+side*.299)
+		g.rod("white",socket,socket+b.x*.033,.049,.048,RED if side>0 else TEAL,14)
 	for i in 3:slab("tar",.418,1.52+i*.058,z+.16,.016,.028,.24,INK)
 	slab("white",0.,2.16,z,.8,.13,1.29,TEAL)
 	for side in [-1.,1.]:
-		var tip:=p+b*Vector3(.22,1.46,z+side*.61)
+		var tip:=p+b*Vector3(.22,1.46,z+side*.65)
 		var start:=p+b*Vector3(-.19,1.97,z+side*.58)
 		var prev:=start
 		for j in 24:
@@ -73,4 +91,5 @@ func pump(z:float)->void:
 			g.rod("tar",prev,at,.025,.025,INK,8)
 			prev=at
 		g.rod("metal",tip,tip+UP*.212,.042,.032,IVORY,10)
+		g.rod("metal",tip+UP*.212,tip+UP*.244-b.z*.098*side,.029,.022,IVORY,10)
 		g.rod("white",tip-UP*.17,tip+UP*.066,.067,.056,TEAL if side>0 else RED,10)

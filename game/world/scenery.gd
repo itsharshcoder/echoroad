@@ -179,6 +179,7 @@ func foliage_meshes()->void:
 		var size:=verge.randf_range(.41,1.07)
 		var axes:=Basis(Vector3.UP,verge.randf()*TAU).scaled(Vector3(size*1.15,size*1.18,size))
 		# Keep a clear footprint around the picnic benches and shop counters.
+		if x<0. and absf(d-62.)<10.5:continue
 		if x<0. and (absf(d-road.length*.012)<3.25 or absf(d-road.length*.026)<3.25):continue
 		if x<0. and (absf(d-25.)<3. or absf(d-44.)<3. or absf(d-94.)<3. or absf(d-113.)<3.):continue
 		bushy.append(Transform3D(axes,p-Vector3.UP*.16))
@@ -1094,8 +1095,7 @@ func promenade()->void:
 			var a:=p+Vector3.UP*(5.-j*.195)+b.z*sin(j*.72)*.078
 			var c:=p+Vector3.UP*(5.-(j+1)*.195)+b.z*sin((j+1)*.72)*.078
 			var w:Vector3=b.x*side*.86
-			g.quad("fabric",a,a+w,c+w,c,col.darkened(.27))
-			g.quad("fabric",a+w,c+w,c+w*.94,a+w*.94,white)
+			g.quad_uv("fabric",a,a+w,c+w,c,Vector2(0,j*.1),Vector2(1,j*.1),Vector2(1,(j+1)*.1),Vector2(0,(j+1)*.1),col.darkened(.27))
 		g.rod("white",p+Vector3.UP*5.03,p+Vector3.UP*5.03+b.x*side*.91,.027)
 	for i in 6:
 		var d:=16.+i*19.8
@@ -1202,15 +1202,15 @@ func promenade()->void:
 		g.box("white",counter-b.x*.81+Vector3.UP*.66,Vector3(.31,.062,3.93),white,b)
 		# A glazed back bar with inset shelving and brass catches.
 		for k in 9:
-			var bottle:=counter-b.x*.81+Vector3.UP*.695+b.z*(k-4)*.344
+			var bottle:=counter-b.x*.843+Vector3.UP*.695+b.z*(k-4)*.344
 			var neck:=bottle+Vector3.UP*(.235+.053*sin(2.*k))
 			g.rod("glass",bottle,neck,.064,.062,white,16)
 			g.rod("glass",neck,neck+Vector3.UP*.058,.062,.026,white,16)
 			g.rod("glass",neck+Vector3.UP*.058,neck+Vector3.UP*.144,.026,.024,white,14)
 			g.rod("metal",neck+Vector3.UP*.136,neck+Vector3.UP*.164,.027,.027,trim,14)
-			g.rod("fabric",bottle+Vector3.UP*.049,bottle+Vector3.UP*.164,.065,.065,Color("cba670") if k%2 else white,16)
+			g.rod("plaster",bottle+Vector3.UP*.049,bottle+Vector3.UP*.164,.065,.065,Color("cba670") if k%2 else white,16)
 		for k in 3:
-			var at:=counter-b.x*.671+Vector3.UP*.986+b.z*(k-1)*1.24
+			var at:=counter-b.x*.641+Vector3.UP*.986+b.z*(k-1)*1.24
 			g.box("window",at,Vector3(.036,.61,1.22),Color("e6bd85a0"),b)
 			for edge in [-.61,.61]:
 				g.box("wood",at+b.z*edge,Vector3(.071,.66,.038),trim,b)
@@ -1289,7 +1289,7 @@ func marina()->void:
 					corner+=Vector3(bulge+.44*uv.x,0,uv.x*sheet)*(1.-uv.y*.982)
 					corners.append(corner)
 				var color:=trim if (j==0 and i==8) else (Color("e8693e") if j==0 and i==9 else hull)
-				g.quad("fabric",corners[0],corners[1],corners[2],corners[3],color.darkened(.13 if k%2 else .04))
+				g.quad_uv("fabric",corners[0],corners[1],corners[2],corners[3],Vector2(k*.2,a),Vector2((k+1)*.2,a),Vector2((k+1)*.2,b),Vector2(k*.2,b),color.darkened(.13 if k%2 else .04))
 				if k==4:g.rod("wood",corners[1],corners[2],.027,.024,trim,6)
 				if i%3==0:g.rod("fabric",corners[0],corners[1],.024,.024,trim,5)
 	var source:MeshInstance3D=g.finish(road,"Cutter")

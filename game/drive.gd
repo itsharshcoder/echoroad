@@ -361,7 +361,7 @@ func weather()->void:
 	if run.index>=0:phase=run.job.weather*180.0+20
 	if run.storm:phase=352.+smoothstep(0.,8.,run.elapsed)*68.
 	if benchmark:phase=30
-	golden=maxf(.68,smoothstep(115,191,phase))*(1.0-smoothstep(315,370,phase))*(1.-smoothstep(590.,675.,phase))
+	golden=maxf(.52,smoothstep(115,191,phase))*(1.0-smoothstep(315,370,phase))*(1.-smoothstep(590.,675.,phase))
 	night=smoothstep(490,565,phase)*(1.0-smoothstep(670,720,phase))
 	rain=smoothstep(345,394,phase)*(1.0-smoothstep(484,542,phase))
 	dawn=1.-smoothstep(22.,83.,minf(phase,720.-phase))
@@ -1133,9 +1133,9 @@ func shots()->void:
 	camera.look_at(road.pos(20.13,9.59,.55))
 	camera.fov=42.
 	await take("utilities")
-	camera.position=road.pos(57.,-7.95,1.52)
-	camera.look_at(road.pos(62.,-17.,2.11))
-	camera.fov=41.
+	camera.position=road.pos(55.,-5.74,1.75)
+	camera.look_at(road.pos(62.,-17.,2.64))
+	camera.fov=38.
 	await take("fuel")
 	camera.position=road.pos(58.,-13.6,1.42)
 	camera.look_at(road.pos(59.2,-17.3,1.22))
