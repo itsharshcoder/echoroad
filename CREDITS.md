@@ -74,3 +74,14 @@ Sky panoramas (2k HDR, same licence):
 ## Engine
 
 Godot is distributed under the [MIT licence](https://godotengine.org/license/). See [engine notices](https://github.com/godotengine/godot/blob/4.8-stable/COPYRIGHT.txt). Include applicable notices in the in-game credits before distribution.
+
+## Seafront furnishings
+
+The following 2K glTF models use the [Poly Haven CC0 licence](https://polyhaven.com/license).
+
+- [Fire Hydrant](https://polyhaven.com/a/fire_hydrant) by Gonçalo Felício
+- [Lifebuoy](https://polyhaven.com/a/lifebuoy) by Hank Kaamura
+- [Outdoor Table Chair Set 01](https://polyhaven.com/a/outdoor_table_chair_set_01) by James Ray Cock
+- [Utility Box 01](https://polyhaven.com/a/utility_box_01) by James Ray Cock
+- [Planter Box 02](https://polyhaven.com/a/planter_box_02) by James Ray Cock
+- [Shrub 02](https://polyhaven.com/a/shrub_02) by Rico Cilliers

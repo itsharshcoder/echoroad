@@ -90,3 +90,7 @@
 Use the supplied OBJ exterior with separate movable wheels and the shared cockpit. Keep the studio rig, modelling cutters and oversized fastener mesh out of the game. Low detail and echoes use the lighter body. Suspension follows each car’s wheel radius. The Mustang appears as an additional garage choice so saved vehicles remain unchanged. Clear the source rights before release.
 
 Keep the planting pass within the starting promenade. Group short fan palms beneath feather palms, with bins by kiosks and leaves moving along the gutters. Garden batches remain on Medium and High. Six terrace silhouettes use different pitches, parapets and roof structures.
+
+## Mustang surface and kerb fit
+
+Smooth shared normals within crease limits on both body meshes. Keep hard panel edges. Resize and recenter the wheels, limit upward travel and use projected body width for rail contact when sliding. The existing paint camera favours the visible flank in three-quarter views. The six Poly Haven assets use the same local model loader as the other harbour props. Keep independent hydrants and shrub specimens separate on Medium and High.

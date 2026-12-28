@@ -10,8 +10,14 @@ var random:=RandomNumberGenerator.new()
 var model_props:Dictionary={}
 var stall_count:=0
 # Real scanned CC0 models (Poly Haven) instanced with one MultiMesh per part.
-const MODEL_FILES:={"lamp":"street_lamp_02_2k.gltf","bench":"painted_wooden_bench_2k.gltf","diya":"brass_diya_lantern_2k.gltf","pot":"brass_pot_02_2k.gltf","ceramic":"ceramic_pot_2k.gltf","planter":"planter_pot_clay_2k.gltf","crate":"wooden_crate_02_2k.gltf","bucket":"wooden_bucket_01_2k.gltf","basket":"wicker_basket_02_2k.gltf","table":"wooden_picnic_table_2k.gltf","rock":"rock_09_2k.gltf","buoy":"ocean_buoy_2k.gltf","potted":"potted_plant_04_2k.gltf"}
-const MODEL_REACH:={"lamp":130.0,"bench":80.0,"diya":58.0,"pot":46.0,"ceramic":50.0,"planter":46.0,"crate":58.0,"bucket":48.0,"basket":50.0,"table":100.0,"rock":128.0,"buoy":200.0,"potted":46.0}
+const MODEL_FILES:={"lamp":"street_lamp_02_2k.gltf","bench":"painted_wooden_bench_2k.gltf","diya":"brass_diya_lantern_2k.gltf","pot":"brass_pot_02_2k.gltf","ceramic":"ceramic_pot_2k.gltf","planter":"planter_pot_clay_2k.gltf","crate":"wooden_crate_02_2k.gltf","bucket":"wooden_bucket_01_2k.gltf","basket":"wicker_basket_02_2k.gltf","table":"wooden_picnic_table_2k.gltf","rock":"rock_09_2k.gltf","buoy":"ocean_buoy_2k.gltf","potted":"potted_plant_04_2k.gltf",
+	"hydrant":"fire_hydrant_2k.gltf","old_hydrant":"fire_hydrant_2k.gltf","rescue":"lifebuoy_2k.gltf",
+	"service":"utility_box_01_2k.gltf","trough":"planter_box_02_2k.gltf","bistro":"outdoor_table_chair_set_01_2k.gltf",
+	"shrub":"shrub_02_2k.gltf","myrtle":"shrub_02_2k.gltf"}
+# These packs contain several independent specimens sharing the same textures.
+const SPECIMENS:={"hydrant":"fire_hydrant","old_hydrant":"fire_hydrant_aged","shrub":"shrub_02_a","myrtle":"shrub_02_b"}
+const MODEL_REACH:={"lamp":130.0,"bench":80.0,"diya":58.0,"pot":46.0,"ceramic":50.0,"planter":46.0,"crate":58.0,"bucket":48.0,"basket":50.0,"table":100.0,"rock":128.0,"buoy":200.0,"potted":46.0,
+	"hydrant":38.,"old_hydrant":38.,"shrub":40.,"myrtle":40.,"bistro":58.,"trough":56.,"rescue":65.,"service":47.}
 
 const SHOPS:=["CHAI CORNER","SARI BAZAAR","SPICE MARKET","TAILOR","FRUIT STALL","TEA HOUSE","MOBILES","SWEETS","FLOWERS","BOOKS","MASALA","CAFE","BANGLE HOUSE","POTTERS","KIRANA","JUICE BAR"]
 const PAINT:=[Color(1.42,.64,.42),Color(1.45,1.12,.48),Color(.48,1.02,1.05),Color(.62,1.18,.72),Color(1.4,1.3,1.12),Color(1.38,.72,.82),Color(.72,.78,1.32),Color(1.45,.88,.36),Color(.94,.68,1.12),Color(1.3,1.24,1.05)]
@@ -32,6 +38,7 @@ func populate(road_node:Node3D,builder:RefCounted)->void:
 	valley_props()
 	landmarks()
 	promenade()
+	promenade_props()
 	preload("res://world/boulevard.gd").new().build(road,g)
 	marina()
 	mountains()
@@ -122,7 +129,7 @@ func foliage_meshes()->void:
 			if x<-20.0:continue
 			var p:Vector3=road.land(d,x)
 			if s<0. and absf(d-44.)<4.:p=road.land(49.2,x)
-			if s>0:p=road.land(d,10.5+1.2*sin(i))
+			if s>0:p=road.land(d,11.78+.32*sin(i))
 			var size:=1.08+.31*sin(i*2.5+s)
 			var radial:=.94+.14*cos(i*1.67+s)
 			var pose:=Basis(Vector3.UP,i*2.41+s).scaled(Vector3(radial,size,radial))
@@ -651,7 +658,14 @@ func flush_models()->void:
 		if list.is_empty():continue
 		var root:=scene.instantiate()
 		var parts:Array=[]
-		collect_parts(root,Transform3D.IDENTITY,parts)
+		if SPECIMENS.has(name):
+			for child in root.get_children():
+				var id:=String(child.name)
+				var wanted:String=SPECIMENS[name]
+				if id==wanted or (wanted.begins_with("fire_") and id.begins_with(wanted+"_") and id.contains("_aged")==wanted.ends_with("_aged")):
+					collect_parts(child,child.transform,parts)
+		else:
+			collect_parts(root,Transform3D.IDENTITY,parts)
 		if parts.is_empty():
 			root.free();continue
 		var box:=AABB()
@@ -684,7 +698,7 @@ func flush_models()->void:
 				node.visibility_range_end=reach
 				node.visibility_range_end_margin=8.0
 				road.add_child(node)
-				if name in ["lamp","bench","basket","planter","potted","bucket","buoy","pot","diya","ceramic","crate","table"]:road.small_props.append(node)
+				if name in ["lamp","bench","basket","planter","potted","bucket","buoy","pot","diya","ceramic","crate","table","hydrant","old_hydrant","service","trough","shrub","myrtle","rescue","bistro"]:road.small_props.append(node)
 				if not road.props.has(name):road.props[name]=node
 		root.free()
 
@@ -985,6 +999,39 @@ func kiosk_joinery(face:Vector3,b:Basis,trim:Color,white:Color)->void:
 		g.box("white",face+b.x*.032+b.z*(k-12.5)*.147+up*.436,Vector3(.058,1.12,.022),white,b)
 	g.box("white",face+b.x*.044+up*.894,Vector3(.1,.083,3.85),white,b)
 	g.rod("white",face+b.x*.428+up*1.08-b.z*2.08,face+b.x*.428+up*1.08+b.z*2.08,.064,.064,trim,10)
+
+func promenade_props()->void:
+	# The paved shelf is 5 cm below the centreline. Leave the centre of the
+	# path clear and space the two-chair sets around each serving window.
+	for d in [25.,94.]:
+		var b:Basis=road.orient(d)
+		var yaw:=b.get_euler().y
+		for side in [-1.,1.]:
+			var at:float=d+side*1.59
+			model_add("bistro",road.pos(at,-11.73,-.05),yaw+.19*side,.896)
+		for at in [d-2.98,d+2.98]:
+			model_add("trough",road.pos(at,-11.84,-.05),yaw+PI*.5,.52)
+			for j in 2:
+				var stem:Vector3=road.pos(at,-11.84,.34)+b.z*(j-.5)*.61
+				model_add("myrtle" if j else "shrub",stem,yaw+j*1.17,.67+.19*j)
+	for d in [29.7,88.]:
+		var b:Basis=road.orient(d)
+		var p:Vector3=road.pos(d,-12.12,-.05)
+		var post:=p+Vector3.UP*.86
+		g.box("wood",post,Vector3(.124,1.86,.124),Color("b59873"),b)
+		g.box("metal",p+Vector3.UP*.089,Vector3(.245,.178,.245),Color("716c65"),b)
+		g.box("white",p+Vector3.UP*1.82,Vector3(.164,.061,.164),Color("f4e7cd"),b)
+		g.box("metal",p+Vector3.UP*1.374+b.x*.118,Vector3(.25,.032,.066),Color("605343"),b)
+		model_add("rescue",p+Vector3.UP*.688+b.x*.164,b.get_euler().y+PI*.5,.91)
+	for d in [19.4,70.7]:
+		var b:Basis=road.orient(d)
+		model_add("hydrant" if d<30. else "old_hydrant",road.pos(d,8.98,-.049),b.get_euler().y-1.37,.92)
+		model_add("service",road.pos(d+1.64,10.025,-.05),b.get_euler().y-PI*.5,1.24)
+		model_add("myrtle",road.land(d+1.2,11.91),.41,1.68)
+	# Keep structural pieces on the same quality tier as the scanned rings.
+	var mounts:MeshInstance3D=g.finish(road,"Rescue posts")
+	mounts.visibility_range_end=65.
+	road.small_props.append(mounts)
 
 func promenade()->void:
 	# Keep the active route and its shoulders free. The upper terraces step up

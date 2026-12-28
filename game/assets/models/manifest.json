@@ -76,5 +76,41 @@
   "authors": "James Ray Cock",
   "name": "Potted Plant 04",
   "tris": 6097
+ },
+ "fire_hydrant": {
+  "file": "fire_hydrant_2k.gltf",
+  "authors": "Gon\u00e7alo Fel\u00edcio",
+  "name": "Fire Hydrant",
+  "tris": 86316
+ },
+ "lifebuoy": {
+  "file": "lifebuoy_2k.gltf",
+  "authors": "Hank Kaamura",
+  "name": "Lifebuoy",
+  "tris": 10728
+ },
+ "outdoor_table_chair_set_01": {
+  "file": "outdoor_table_chair_set_01_2k.gltf",
+  "authors": "James Ray Cock",
+  "name": "Outdoor Table Chair Set 01",
+  "tris": 9828
+ },
+ "utility_box_01": {
+  "file": "utility_box_01_2k.gltf",
+  "authors": "James Ray Cock",
+  "name": "Utility Box 01",
+  "tris": 4404
+ },
+ "planter_box_02": {
+  "file": "planter_box_02_2k.gltf",
+  "authors": "James Ray Cock",
+  "name": "Planter Box 02",
+  "tris": 10944
+ },
+ "shrub_02": {
+  "file": "shrub_02_2k.gltf",
+  "authors": "Rico Cilliers",
+  "name": "Shrub 02",
+  "tris": 52317
  }
 }

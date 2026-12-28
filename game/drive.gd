@@ -837,8 +837,15 @@ func update_reflection()->void:
 		refl_cam.fov=camera.fov
 	else:
 		refl_cam.cull_mask=1
-		refl_cam.global_transform=Transform3D(Basis.looking_at(-fwd,up),origin)
-		refl_cam.fov=94.
+		var aim:=-fwd
+		if driver.body=="mustang":
+			# At three-quarter angles the side panel reflects across the street.
+			# Turn the existing capture towards that side without adding a render pass.
+			var lateral:=driver.global_basis.x
+			var side:=aim.dot(lateral)
+			aim=(aim+lateral*side*3.1).normalized()
+		refl_cam.global_transform=Transform3D(Basis.looking_at(aim,up),origin)
+		refl_cam.fov=103. if driver.body=="mustang" else 94.
 	var rp:Projection=refl_cam.get_camera_projection()*Projection(refl_cam.global_transform.affine_inverse())
 	var tex:=refl_viewport.get_texture()
 	road.route_road.set_shader_parameter("mirror_active",wet)
@@ -1093,7 +1100,7 @@ func shots()->void:
 	camera.look_at(driver.position+Vector3.UP*.64)
 	camera.fov=33.
 	await take("fastback")
-	driver.repaint("e66209")
+	driver.repaint("9b271a")
 	world_time=120
 	motor.place(54.,1.5)
 	driver.animate(0,0,false,0)
@@ -1107,11 +1114,25 @@ func shots()->void:
 	await take("palm_row")
 	world_time=183.
 	motor.place(83.,-2.)
-	driver.repaint("951324")
+	driver.repaint("48252a")
 	camera.position=driver.position+driver.basis*Vector3(-3.41,1.89,-5.32)
 	camera.look_at(driver.position+Vector3.UP*.66)
 	camera.fov=35.
 	await take("mustang_dusk")
+	driver.visible=false
+	world_time=139.
+	camera.position=road.pos(26.8,-8.74,1.37)
+	camera.look_at(road.pos(24.9,-12.45,.97))
+	camera.fov=41.
+	await take("terrace")
+	camera.position=road.pos(27.86,-10.02,1.28)
+	camera.look_at(road.pos(29.52,-12.03,1.01))
+	camera.fov=42.
+	await take("rescue")
+	camera.position=road.pos(18.37,6.99,1.25)
+	camera.look_at(road.pos(20.13,9.59,.55))
+	camera.fov=39.
+	await take("utilities")
 	world_time=140
 	motor.place(road.length*.018)
 	for id in ["hatch","rally","sport"]:

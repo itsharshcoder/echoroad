@@ -109,8 +109,12 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	if body=="mustang":
 		brake.albedo_color=Color("810510")
 		brake.emission=Color("ec0016")
-		track=.839
-		wheel_y=.345
+		track=.807
+		wheel_y=.336
+		g.mats.rubber.albedo_color=Color("17181b")
+		g.mats.chrome.roughness=.21
+		g.mats.silver.emission_enabled=false
+		head_mat.emission_energy_multiplier=1.13
 		var lens:=g.mat("lens","a5c2d6",.07,.24)
 		lens.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 		lens.albedo_color.a=.19
@@ -149,22 +153,19 @@ func fastback_trim()->void:
 		g.ball("carbon",handle,.08,Color.WHITE,24,9,Vector3(.096,.39,1.16))
 		g.ball("steel",handle+flank*.012+Vector3.UP*.006,.078,Color.WHITE,24,8,Vector3(.177,.155,1.04))
 		g.box("carbon",flank*.944+Vector3(0,.217,-.012),Vector3(.072,.048,2.08))
-		g.box("steel",flank*.979+Vector3(0,.216,-.016),Vector3(.004,.007,1.95))
+		g.box("carbon",flank*.979+Vector3(0,.216,-.016),Vector3(.004,.007,1.95))
 		for offset in [.45,.528]:
 			var end:Vector3=flank*offset+Vector3(0,.307,2.37)
 			g.rod("chrome",end-Vector3.BACK*.078,end,.038,.039,Color.WHITE,28)
 			g.rod("black",end,end+Vector3.BACK*.002,.035,.034,Color.WHITE,28)
-		var marker:=flank*.692+Vector3(0,.494,2.426)
-		var rot:=Basis(Vector3.UP,.194*side)
-		g.box("carbon",marker,Vector3(.254,.053,.049),Color.WHITE,rot)
-		g.box("red",marker+rot.z*.026,Vector3(.211,.015,.004),Color("982c27"),rot)
+		# Rear reflectors are flush with the curved bumper in the paint shader.
 	# A thin, flared air dam with a shadow gap.
 	for j in 28:
 		var a:=float(j)/14.-1.
 		var b:=a+1./14.
-		var left:=Vector3(.912*a,.2,-2.334+.224*pow(a,4))
-		var right:=Vector3(.912*b,.2,-2.334+.224*pow(b,4))
-		var rise:=Vector3.UP*.035
+		var left:=Vector3(.899*a,.203,-2.326+.224*pow(a,4))
+		var right:=Vector3(.899*b,.203,-2.326+.224*pow(b,4))
+		var rise:=Vector3.UP*.033
 		var inset:=Vector3.BACK*.212
 		g.quad("carbon",left,right,right+rise,left+rise)
 		g.quad("carbon",left+rise,right+rise,right+rise+inset,left+rise+inset)
@@ -195,8 +196,8 @@ func build_interior()->void:
 	if body=="sport":
 		cabin.scale=Vector3(.925,.984,.96)
 	elif body=="mustang":
-		cabin.scale=Vector3(.897,1.068,.905)
-		cabin.position=Vector3(0,.048,.216)
+		cabin.scale=Vector3(.833,.987,.855)
+		cabin.position=Vector3(0,.053,.23)
 	else:
 		cabin.scale=Vector3(.807,1.17 if body=="rally" else 1.23,.658)
 		cabin.position=Vector3(0,.078,.13)
@@ -212,6 +213,7 @@ func build_interior()->void:
 	forged=main_wheel if body=="mustang" else import_body(preload("res://assets/forged.glb"))
 	var machined:=StandardMaterial3D.new()
 	machined.albedo_color=Color("484f58" if body!="hatch" else "686562")
+	if body=="mustang":machined.albedo_color=Color("34383e")
 	machined.metallic=.78
 	machined.roughness=.3
 	for i in forged.get_surface_count():
@@ -225,6 +227,7 @@ func build_interior()->void:
 		var cover:=MeshInstance3D.new()
 		cover.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cover.mesh=blur_mesh
+		if body=="mustang":cover.scale=Vector3(.853,.86,.86)
 		wheel.add_child(cover)
 		wheel_overlays.append(cover)
 
@@ -235,7 +238,9 @@ func set_detail(q:int)->void:
 			simple_wheel=build_wheels(true,true)
 			g.simplified=false
 		# Keep the lightweight wheels on lower tiers.
-		for node in wheels:node.mesh=simple_wheel if q==0 else (forged if q==2 else main_wheel)
+		for node in wheels:
+			node.mesh=simple_wheel if q==0 else (forged if q==2 else main_wheel)
+			node.scale=Vector3.ONE*.908 if body=="mustang" and q==0 else Vector3.ONE
 	if not cabin:return
 	cabin.visible=q>0
 	if trim_mesh:trim_mesh.visible=q>0
@@ -519,19 +524,20 @@ func finish_car(detail:bool)->void:
 		light.visible=false
 		add_child(light)
 	# Wheels (one shared mesh, symmetric, with rim, spokes, disc, caliper, blur disc).
-	var wheel_mesh:=import_body(preload("res://assets/mustang_wheel.glb")) if body=="mustang" else build_wheels(detail)
+	var wheel_mesh:=import_body(preload("res://assets/mustang_wheel.glb")) if body=="mustang" and detail else build_wheels(detail)
 	if detail:main_wheel=wheel_mesh
 	for z in [-axle,axle]:
 		for x in [-track,track]:
 			var disc:=MeshInstance3D.new()
 			disc.mesh=wheel_mesh
+			if not detail and body=="mustang":simple_wheel=wheel_mesh
 			disc.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(disc)
 			disc.position=Vector3(x,wheel_y,z)
 			wheels.append(disc)
 			if detail and body=="mustang":
 				# Each upright follows suspension and steering without spinning with the rotor.
-				var mount:=Vector3(.038,0,.153)
+				var mount:=Vector3(.027,0,.15)
 				g.box("caliper",mount,Vector3(.054,.151,.063))
 				for h in [-.072,.072]:
 					var cap:Vector3=mount+Vector3.UP*h
@@ -589,10 +595,12 @@ func animate(speed:float,steer:float,stopping:bool,dt:float)->void:
 	spin=fmod(spin-speed*dt/wheel_y,TAU)
 	for i in wheels.size():
 		wheels[i].basis=Basis(Vector3.UP,steer if i<2 else 0.0)*Basis(Vector3.RIGHT,spin)*Basis(Vector3.UP,PI if i%2==0 else 0.)
+		if body=="mustang" and simple_wheel and wheels[i].mesh==simple_wheel:
+			wheels[i].scale=Vector3.ONE*.908
 		if i<calipers.size():
 			calipers[i].position=wheels[i].position
 			calipers[i].basis=Basis(Vector3.UP,steer if i<2 else 0.)*Basis.from_scale(Vector3(-1 if i%2==0 else 1,1,1))
-	if body=="mustang":brake.emission_energy_multiplier=1.24 if stopping else .47
+	if body=="mustang":brake.emission_energy_multiplier=.91 if stopping else .32
 	elif brake:brake.emission_energy_multiplier=4.2 if stopping else 1.15
 	if blur_mat:
 		var b:=shutter(speed)

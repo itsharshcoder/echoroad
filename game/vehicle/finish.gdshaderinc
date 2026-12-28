@@ -52,13 +52,13 @@ void fragment() {
 
 	if (use_planar) {
 		vec3 rwf = reflect(-wv, mix(wn, fwn, 0.35));
-		vec3 hit = wp + rwf * 3.5;
+		vec3 hit = wp + rwf * (fastback ? 9. : 3.5);
 		vec4 clip = reflection_matrix * vec4(hit, 1.0);
 		if (clip.w > 0.0) {
 			vec2 puv = clip.xy / clip.w * 0.5 + 0.5;
 			if (puv.x > 0.01 && puv.x < 0.99 && puv.y > 0.01 && puv.y < 0.99) {
 				vec2 edge=min(puv,1.-puv);
-				refl = mix(refl, textureLod(reflection_tex,vec2(puv.x,1.-puv.y),0.).rgb * daylight,smoothstep(.01,.16,min(edge.x,edge.y))*.76);
+				refl = mix(refl, textureLod(reflection_tex,vec2(puv.x,1.-puv.y),0.).rgb * daylight,smoothstep(.01,.16,min(edge.x,edge.y))*(fastback ? .98 : .76));
 			}
 		}
 	}
@@ -66,6 +66,11 @@ void fragment() {
 	float ndv = clamp(dot(n, v), 0.0, 1.0);
 	float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
 	float gloss = tinted ? 1.04 : .88;
+	if (fastback) {
+		// Preserve dark silhouettes in the sky reflection rather than adding a white wash.
+		gloss = tinted ? 1.11 : 1.0;
+		refl = pow(max(refl,vec3(0.)),vec3(1.42));
+	}
 	// A low reflection catches the road and a cool band picks up the horizon.
 	vec3 ground = vec3(.076,.085,.098) * env;
 	refl = mix(ground, refl, smoothstep(-.42,.03,r.y));
@@ -79,6 +84,12 @@ void fragment() {
 	// the rear haunches, with a subtle shift at grazing angles.
 	float coat = .48+.25*smoothstep(-.37,.78,wn.y)+.16*pow(1.-ndv,2.);
 	vec3 base = lacquer * (tinted ? .39 : coat);
+	if (fastback && !tinted) {
+		float shoulder = smoothstep(-.48,.54,wn.y);
+		vec3 metallic = mix(lacquer,vec3(dot(lacquer,vec3(.25,.65,.1))),.13);
+		base = metallic * (.24+.39*shoulder+.09*pow(1.-ndv,3.));
+		fres += (.082+.105*pow(1.-ndv,2.))*smoothstep(-.55,.21,r.y);
+	}
 	if (clubsport && abs(local_pos.x)>.82) {
 		// The side graphic follows both door stampings into the rear fender.
 		float slope = local_pos.y - .29 - .25*smoothstep(-.55,1.58,local_pos.z);
@@ -111,8 +122,14 @@ void fragment() {
 			float upper = smoothstep(.803,.906,p.y)*(1.-smoothstep(2.08,2.19,p.z));
 			float stripe = smoothstep(.014,.021,x)*(1.-smoothstep(.183,.188,x));
 			float line = 1.-smoothstep(.003,.007,abs(x-.204));
-			base = mix(base,vec3(.013,.019,.029),upper*(stripe+.89*line)*.94);
+			base = mix(base,vec3(.013,.019,.029),upper*(stripe+.89*line)*.64);
 		}
+	}
+	if (fastback && !tinted && local_pos.z>2.3) {
+		vec2 led = abs(vec2(abs(local_pos.x)-.67,local_pos.y-.496));
+		float housing = 1.-smoothstep(.002,.008,length(max(led-vec2(.099,.014),vec2(0.))));
+		float lens = 1.-smoothstep(.001,.005,length(max(led-vec2(.093,.008),vec2(0.))));
+		base = mix(base,mix(vec3(.009),vec3(.44,.012,.009),lens),housing);
 	}
 	float dn = hash13(floor(local_pos * 1.7) + 3.1);
 	float low = 1.0 - smoothstep(0.15, 1.15, local_pos.y);
@@ -128,6 +145,12 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS = 0.13;
 
 	float horizon = exp(-abs(r.y)*8.);
+	if (fastback) {
+		horizon *= .18;
+		ROUGHNESS = tinted ? .105 : mix(.176,.35,dirt_mask);
+		METALLIC = tinted ? .44 : .54;
+		CLEARCOAT_ROUGHNESS = .086;
+	}
 	vec3 bounce = base*(.04+.067*max(0.,wn.y))*(.3+.7*daylight);
 	// Darker lower panels pick up occlusion from the sill and road.
 	float sill = smoothstep(.11,.62,local_pos.y);

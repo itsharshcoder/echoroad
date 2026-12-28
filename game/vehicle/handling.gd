@@ -83,7 +83,9 @@ func place(at:float,lane:float=-1.8)->void:
 	body_roll=0; shift_cut=0; squeal=0; slip_rear=0; slip_front=0; lateral_g=0; nitro_flame=0
 	tire_slip=0; accel=0; wheel_spin_rate=0; distance_delta=0
 	velocity=Vector3.ZERO
-	car.position=road.pos(along,lane,.04+road.ground_offset(along,lane))
+	car.position=road.pos(along,lane,.006+road.ground_offset(along,lane))
+	car.shell.position.y=0.
+	for wheel in car.wheels:wheel.position.y=wheel_y()
 	car.basis=road.orient(along)
 	heading=car.rotation.y
 	spring.fill(0.0)
@@ -226,7 +228,11 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	right=road.crossroad(along)
 	offset=(p-road.at(along)).dot(right)
 	path=road.bypass(along)
-	var boundary:=7.05
+	# Clearance is measured to the outer corner, including the nose during a slide.
+	var reach:=2.51 if spec.body=="mustang" else (2.28 if spec.body=="sport" else 2.12)
+	var half_width:=1.025 if spec.body in ["mustang","sport"] else .976
+	var span:=absf(forward.dot(right))*reach+absf(lateral.dot(right))*half_width
+	var boundary:=7.49-span
 	var low:=minf(-boundary,path-3.67)
 	var high:=maxf(boundary,path+3.67)
 	# In the countryside valley the right side is open: the car may roll off the
@@ -302,3 +308,11 @@ func suspension(dt:float,y:float,ramp_h:float)->void:
 	compression=lerpf(compression,sum*.25,dt*11)
 	wheel_load=lerpf(wheel_load,clampf(.99+compression*.55-maxi(0,3-contact)*.055,.76,1.09),dt*10)
 	car.shell.position.y=compression+.02
+	if spec.body=="mustang":
+		# Bump stops keep the outer tyre shoulder below the lip, even at full steering lock.
+		for i in 4:
+			var wheel:Node3D=car.wheels[i]
+			var top:=wheel_y()+car.shell.position.y+.022
+			if wheel.position.y>top:
+				wheel.position.y=top
+				spring[i]=minf(0.,spring[i])
