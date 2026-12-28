@@ -152,8 +152,17 @@ func surface_name(d:float,x:float)->String:
 		return "grass"
 	return "asphalt"
 
+# Wide ribbons projected along the road normal can intersect on tight
+# bends. Continue past the far bank along the broad sweep of the range.
+func range_axis(d:float)->Vector3:
+	var phase:=frac(d)
+	var turn:=smoothstep(.159,.24,phase)+smoothstep(.356,.438,phase)
+	return Vector3.RIGHT.rotated(Vector3.UP,-turn*PI*.5)
+
 func land(d:float,x:float)->Vector3:
 	var p:=pos(d,x)
+	if x< -38. and valley(d)>0.:
+		p=pos(d,-38.)+range_axis(d)*(x+38.)
 	var a:=absf(x)-8.3
 	var hill:=terrain.get_noise_2d(p.x*.69,p.z*.69)
 	var coast:=frac(d)<.407 or frac(d)>.706
@@ -405,8 +414,8 @@ func valley_banks(step:float)->void:
 		var a1:=land(e,-131.7)
 		for j in 5:
 			var factor:=float(j+1)/5.
-			var b0:=land(d,-131.7)-crossroad(d)*112.*factor
-			var b1:=land(e,-131.7)-crossroad(e)*112.*factor
+			var b0:=land(d,-131.7)-range_axis(d)*112.*factor
+			var b1:=land(e,-131.7)-range_axis(e)*112.*factor
 			b0.y=lerpf(b0.y,-12.,pow(factor,1.35))
 			b1.y=lerpf(b1.y,-12.,pow(factor,1.35))
 			g.quad("rock",b0,a0,a1,b1)
@@ -622,7 +631,9 @@ func apply_quality(q:int)->void:
 	for m in g.weather_mats:
 		m.set_shader_parameter("pom_steps",steps)
 	for obj in small_props:
-		if obj is Label3D:obj.visibility_range_end=30. if q==0 else 58.
+		if obj is Label3D:
+			obj.visible=q>0 or not obj.has_meta("promenade")
+			obj.visibility_range_end=30. if q==0 else 58.
 		else:obj.visible=q>0
 	for obj in foliage:
 		obj.visible=q>0 or foliage[obj]>65.

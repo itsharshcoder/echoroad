@@ -84,7 +84,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	brake=g.mats.red
 	g.mat("grid","22252c",.5,.5)
 	g.mat("disc","484951",.48,.55,.022)
-	g.mat("caliper","ffc233",.35,.4,0.4)
+	g.mat("caliper","ef8531",.35,.4,0.12)
 	g.mat("leather","2a1c18",.72,.05)
 	g.mat("screen","0e2733",.1,.5,0.5)
 	if detail:
@@ -275,7 +275,7 @@ func build_panels(detail:bool)->void:
 		g.rod("chrome",Vector3(.563*s,.248,tail+.038),Vector3(.563*s,.248,tail+.124),.071,.063,Color.WHITE,10)
 		g.rod("black",Vector3(.563*s,.248,tail+.125),Vector3(.563*s,.248,tail+.13),.052,.052,Color.WHITE,10)
 		g.rod("carbon",Vector3(.872*x,belt+.07,-.63),Vector3(x*1.047,belt+.164,-.56),.029)
-		g.ball("paint",Vector3(1.07*x,belt+.162,-.56),.111,Color.WHITE,8,4,Vector3(1.08,.55,.64))
+		g.ball("paint",Vector3(1.07*x,belt+.162,-.56),.111,Color.WHITE,14 if detail else 8,7 if detail else 4,Vector3(1.08,.55,.64))
 		g.box("glass",Vector3(1.07*x,belt+.17,-.496),Vector3(.151,.064,.012))
 		g.rod("black",Vector3(.916*x,belt+.019,.24),Vector3(.714*x,height+.021,.205),.037,.044)
 		g.box("carbon",Vector3(.982*x,.204,0),Vector3(.06,.102,1.62))
@@ -352,6 +352,11 @@ func finish_car(detail:bool)->void:
 			add_child(disc)
 			disc.position=Vector3(x,wheel_y,z)
 			wheels.append(disc)
+			if detail:
+				# Brake calipers mount on the upright, independent of rim rotation.
+				var at:=disc.position+Vector3(signf(x)*.103,.042,.181)
+				g.box("caliper",at,Vector3(.036,.132,.068),Color.WHITE,Basis(Vector3.RIGHT,.21))
+	if detail:g.finish(self,"Brake calipers")
 
 func build_wheels(detail:bool,compact:bool=false)->Mesh:
 	# Sweep an open annulus. Capped cylinders hide the brake disc and spokes.

@@ -533,6 +533,7 @@ func storefront(o:Vector3,b:Basis,side:float,width:float,id:int,accent:Color,lig
 func shop_label(at:Vector3,b:Basis,side:float,text:String,col:Color)->void:
 	var label:=Label3D.new()
 	label.text=text
+	if text in ["GELATO","SURF HIRE","LIME BAR","MARINA"]:label.set_meta("promenade",true)
 	label.font_size=64
 	label.pixel_size=.009 if text.length()>7 else .0072
 	label.outline_size=3
