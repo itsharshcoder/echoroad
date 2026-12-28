@@ -41,7 +41,7 @@ void fragment() {
 	float h1 = hash13(cell);
 	float h2 = hash13(cell + 1.7);
 	vec3 frnd = vec3(h1, h2, hash13(cell + 5.3)) - 0.5;
-	float flake_amt = tinted ? 0.0 : flake_strength*(1.-smoothstep(5.,14.,length(VERTEX)));
+	float flake_amt = tinted ? 0.0 : flake_strength*(fastback ? .36 : 1.)*(1.-smoothstep(5.,14.,length(VERTEX)));
 	vec3 fwn = normalize(wn + frnd * flake_amt);
 
 	vec3 r = reflect(-wv, wn);
@@ -51,7 +51,8 @@ void fragment() {
 	vec3 refl = min(sky,vec3(1.6)) * env;
 
 	if (use_planar) {
-		vec3 rwf = reflect(-wv, mix(wn, fwn, 0.35));
+		// The metallic grains belong under the clear coat. They only affect the glints.
+		vec3 rwf = r;
 		vec3 hit = wp + rwf * (fastback ? 9. : 3.5);
 		vec4 clip = reflection_matrix * vec4(hit, 1.0);
 		if (clip.w > 0.0) {
@@ -69,7 +70,7 @@ void fragment() {
 	if (fastback) {
 		// Preserve dark silhouettes in the sky reflection rather than adding a white wash.
 		gloss = tinted ? 1.11 : 1.0;
-		refl = pow(max(refl,vec3(0.)),vec3(1.42));
+		refl = pow(clamp(refl,vec3(0.),vec3(1.16)),vec3(1.18));
 	}
 	// A low reflection catches the road and a cool band picks up the horizon.
 	vec3 ground = vec3(.076,.085,.098) * env;
@@ -147,7 +148,7 @@ void fragment() {
 	float horizon = exp(-abs(r.y)*8.);
 	if (fastback) {
 		horizon *= .18;
-		ROUGHNESS = tinted ? .105 : mix(.176,.35,dirt_mask);
+		ROUGHNESS = tinted ? .105 : mix(.194,.37,dirt_mask);
 		METALLIC = tinted ? .44 : .54;
 		CLEARCOAT_ROUGHNESS = .086;
 	}

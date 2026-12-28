@@ -1121,17 +1121,17 @@ func shots()->void:
 	await take("mustang_dusk")
 	driver.visible=false
 	world_time=139.
-	camera.position=road.pos(26.8,-8.74,1.37)
-	camera.look_at(road.pos(24.9,-12.45,.97))
-	camera.fov=41.
+	camera.position=road.pos(26.45,-8.03,1.51)
+	camera.look_at(road.pos(25.,-12.37,.92))
+	camera.fov=47.
 	await take("terrace")
 	camera.position=road.pos(27.86,-10.02,1.28)
 	camera.look_at(road.pos(29.52,-12.03,1.01))
 	camera.fov=42.
 	await take("rescue")
-	camera.position=road.pos(18.37,6.99,1.25)
+	camera.position=road.pos(17.8,7.89,1.23)
 	camera.look_at(road.pos(20.13,9.59,.55))
-	camera.fov=39.
+	camera.fov=42.
 	await take("utilities")
 	world_time=140
 	motor.place(road.length*.018)

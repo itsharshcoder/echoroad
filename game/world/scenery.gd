@@ -1021,17 +1021,47 @@ func promenade_props()->void:
 		g.box("wood",post,Vector3(.124,1.86,.124),Color("b59873"),b)
 		g.box("metal",p+Vector3.UP*.089,Vector3(.245,.178,.245),Color("716c65"),b)
 		g.box("white",p+Vector3.UP*1.82,Vector3(.164,.061,.164),Color("f4e7cd"),b)
-		g.box("metal",p+Vector3.UP*1.374+b.x*.118,Vector3(.25,.032,.066),Color("605343"),b)
+		var hook:=p+Vector3.UP*1.425+b.x*.25
+		g.rod("metal",hook-b.x*.24,hook,.019,.019,Color("605343"),12)
+		g.rod("metal",hook,hook+Vector3.UP*.059,.019,.019,Color("605343"),12)
 		model_add("rescue",p+Vector3.UP*.688+b.x*.164,b.get_euler().y+PI*.5,.91)
 	for d in [19.4,70.7]:
 		var b:Basis=road.orient(d)
 		model_add("hydrant" if d<30. else "old_hydrant",road.pos(d,8.98,-.049),b.get_euler().y-1.37,.92)
-		model_add("service",road.pos(d+1.64,10.025,-.05),b.get_euler().y-PI*.5,1.24)
+		var foot:Vector3=road.pos(d+1.64,9.84,-.046)
+		g.box("kerb",foot,Vector3(.7,.11,.81),Color("9c978c"),b)
+		model_add("service",foot+Vector3.UP*.055,b.get_euler().y-PI*.5,1.24)
 		model_add("myrtle",road.land(d+1.2,11.91),.41,1.68)
 	# Keep structural pieces on the same quality tier as the scanned rings.
 	var mounts:MeshInstance3D=g.finish(road,"Rescue posts")
 	mounts.visibility_range_end=65.
 	road.small_props.append(mounts)
+	# One soft ground-contact batch for the paved promenade, including
+	# individual chair feet groups. The taller parts still cast sun shadows.
+	var shade:=ShaderMaterial.new()
+	shade.shader=preload("res://world/footprint.gdshader")
+	g.mats["footprint"]=shade
+	for key in ["hydrant","old_hydrant","service","bistro","trough","rescue"]:
+		for pose:Transform3D in model_props[key]:
+			var p:=pose.origin
+			var b:=pose.basis.orthonormalized()
+			match key:
+				"bistro":
+					for j in [-1.,0.,1.]:
+						contact_patch(p+Vector3.UP*.014+b.z*(.611*j),b,.46,.452)
+				"trough":contact_patch(p+Vector3.UP*.014,b,1.19,.47)
+				"service":contact_patch(p-Vector3.UP*.042,b,.64,.53)
+				"rescue":contact_patch(p-Vector3.UP*.674-b.z*.164,b,.252,.252)
+				_:contact_patch(p+Vector3.UP*.013,b,.332,.332)
+	var shadows:MeshInstance3D=g.finish(road,"Promenade contact shadows")
+	shadows.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadows.visibility_range_end=38.
+	road.small_props.append(shadows)
+
+func contact_patch(p:Vector3,b:Basis,width:float,depth:float)->void:
+	var x:=b.x*width
+	var z:=b.z*depth
+	g.quad("footprint",p-x-z,p+x-z,p+x+z,p-x+z)
 
 func promenade()->void:
 	# Keep the active route and its shoulders free. The upper terraces step up

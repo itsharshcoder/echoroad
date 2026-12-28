@@ -109,11 +109,13 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	if body=="mustang":
 		brake.albedo_color=Color("810510")
 		brake.emission=Color("ec0016")
-		track=.807
+		track=.816
 		wheel_y=.336
 		g.mats.rubber.albedo_color=Color("17181b")
 		g.mats.chrome.roughness=.21
 		g.mats.silver.emission_enabled=false
+		g.mats.silver.albedo_color=Color("858b90")
+		g.mats.silver.roughness=.36
 		head_mat.emission_energy_multiplier=1.13
 		var lens:=g.mat("lens","a5c2d6",.07,.24)
 		lens.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -158,7 +160,6 @@ func fastback_trim()->void:
 			var end:Vector3=flank*offset+Vector3(0,.307,2.37)
 			g.rod("chrome",end-Vector3.BACK*.078,end,.038,.039,Color.WHITE,28)
 			g.rod("black",end,end+Vector3.BACK*.002,.035,.034,Color.WHITE,28)
-		# Rear reflectors are flush with the curved bumper in the paint shader.
 	# A thin, flared air dam with a shadow gap.
 	for j in 28:
 		var a:=float(j)/14.-1.
