@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 // point on the moving car in the previous camera's projection.
 uniform sampler2D frame : hint_screen_texture, filter_linear;
 uniform mat4 previous;
+uniform float strength=0.;
 varying vec4 last_clip;
 varying vec4 now_clip;
 void vertex(){
@@ -20,5 +21,5 @@ void fragment(){
 		sum+=textureLod(frame,SCREEN_UV-tap*float(i),0.).rgb;
 	}
 	ALBEDO=sum*.2;
-	ALPHA=.85*smoothstep(1.25,5.,pixels)*(1.-smoothstep(65.,120.,pixels));
+	ALPHA=.85*strength*smoothstep(1.25,5.,pixels)*(1.-smoothstep(65.,120.,pixels));
 }

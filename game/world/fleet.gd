@@ -16,11 +16,11 @@ var pass_by:=Vector2.ZERO
 var projected:Dictionary={}
 var streaks:Dictionary={}
 
-func exposure(cam:Camera3D,enabled:bool)->void:
+func exposure(cam:Camera3D,strength:float)->void:
 	var view:=cam.get_camera_projection()*Projection(cam.global_transform.affine_inverse())
 	for car in cars:
 		var mesh:MeshInstance3D=car.body_mesh
-		if not enabled or not car.visible or cam.global_position.distance_squared_to(car.global_position)>1600. or cam.is_position_behind(car.global_position):
+		if strength<=.001 or not car.visible or cam.global_position.distance_squared_to(car.global_position)>1600. or cam.is_position_behind(car.global_position):
 			mesh.material_overlay=null
 			projected.erase(car)
 			continue
@@ -30,6 +30,7 @@ func exposure(cam:Camera3D,enabled:bool)->void:
 			streaks[car]=mat
 		if projected.has(car):
 			streaks[car].set_shader_parameter("previous",projected[car])
+			streaks[car].set_shader_parameter("strength",strength)
 			mesh.material_overlay=streaks[car]
 		projected[car]=view*Projection(mesh.global_transform)
 

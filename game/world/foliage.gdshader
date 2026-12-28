@@ -57,7 +57,10 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = roughness;
 	SPECULAR = .016;
-	BACKLIGHT = col * translucency * (leaf_shape>3.5 ? .06 : .21);
+	// Thin edges transmit more warm light than thick veins and shaded roots.
+	float tissue = smoothstep(.05,.88,dot(detail,vec3(.24,.65,.11)))*ao_v;
+	BACKLIGHT = col * vec3(1.32,1.11,.68) * translucency *
+		(leaf_shape>3.5 ? .12 : mix(.13,.54,tissue));
 	AO = ao_v * COLOR.a;
 	vec3 n = vec3(sin(UV.x * 8.0 + TIME * 3.1 + UV.y * 3.0), 0.4, cos(UV.y * 6.0 + TIME * 2.4)) * flutter;
 	vec3 up = (VIEW_MATRIX * vec4(0.,1.,0.,0.)).xyz;

@@ -479,13 +479,17 @@ func build_wheels(detail:bool,compact:bool=false)->Mesh:
 	g.batches.clear()
 	return mesh
 
+static func shutter(speed_mps:float)->float:
+	# Smooth onset just past 60 km/h, reaching full exposure at 165.
+	return smoothstep(60.,165.,absf(speed_mps)*3.6)
+
 func animate(speed:float,steer:float,stopping:bool,dt:float)->void:
 	spin=fmod(spin-speed*dt/wheel_y,TAU)
 	for i in wheels.size():
 		wheels[i].basis=Basis(Vector3.UP,steer if i<2 else 0.0)*Basis(Vector3.RIGHT,spin)*Basis(Vector3.UP,PI if i%2==0 else 0.)
 	if brake:brake.emission_energy_multiplier=4.2 if stopping else 1.15
 	if blur_mat:
-		var b:=clampf((absf(speed)-3.0)/20.0,0.0,1.0)
+		var b:=shutter(speed)
 		blur_mat.set_shader_parameter("blur",b)
 
 func sub_rows(rows:Array,sub:int)->Array:

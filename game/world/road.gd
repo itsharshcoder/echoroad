@@ -306,6 +306,7 @@ func build()->void:
 func materials()->void:
 	g.pbr("asphalt","asphalt_02",Color(.84,.85,.88),{"tile":.34,"pom":true,"pom_depth":.02,"pom_steps":8,"normal_strength":.24,"roughness_mul":1.13,"specular":.21,"weathering":.16,"dirt_base":.4})
 	route_road=g.mats.asphalt
+	route_road.set_shader_parameter("roadway",true)
 	g.pbr("cobble","cobblestone_floor_08",Color(.96,.92,.88),{"tile":.52,"pom":true,"pom_depth":.055,"pom_steps":8,"normal_strength":1.0,"weathering":.3,"dirt_base":.55})
 	g.pbr("kerb","clay_plaster",Color(.82,.8,.77),{"tile":.9,"normal_strength":.5,"weathering":.5,"dirt_base":.5})
 	g.pbr("plaster","clay_plaster",Color.WHITE,{"tile":.42,"pom":true,"pom_depth":.03,"pom_steps":6,"normal_strength":.85,"weathering":.42,"dirt_base":1.0})

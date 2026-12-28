@@ -167,7 +167,7 @@ func hud()->void:
 	var kmh:=roundi(absf(state.speed)*3.6)
 	speed_shown=lerpf(speed_shown,float(kmh),.25)
 	var scale_pad:float=game.profile.data.size
-	if game.rain>.35:
+	if game.quality==0 and game.rain>.35:
 		var time:float=game.world_time
 		for i in 120:
 			var q:=Vector2(fposmod(i*487-time*160,W),fposmod(i*101+time*857,H))

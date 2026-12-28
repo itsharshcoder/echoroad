@@ -14,6 +14,7 @@ uniform float saturation = 1.0;
 uniform float contrast = 1.0;
 uniform float warmth = 0.0;
 uniform float night = 0.0;
+uniform float rain = 0.;
 
 uniform float flash = 0.0;
 
@@ -26,15 +27,16 @@ void fragment() {
 	}
 	uv = clamp(uv, vec2(0.001), vec2(0.999));
 
-	// Radial speed blur (per-object motion blur approximation).
+	// Chase camera exposure. Guard the car and central sightline.
 	vec2 centre = vec2(0.5, 0.52);
 	vec2 dir = uv - centre;
-	float amt = speed_blur * smoothstep(0.26, 0.62, length(dir));
+	float mask = smoothstep(.13,.47,abs(dir.x))+.68*smoothstep(.26,.52,abs(dir.y));
+	float amt = speed_blur * min(1.,mask);
 	vec3 col = textureLod(screen_tex, uv, 0.0).rgb;
 	if (amt > 0.001) {
 		vec3 acc = col;
 		for (int i = 1; i <= 5; i++) {
-			vec2 p = clamp(uv - dir * (float(i) / 5.0) * amt * 0.026, vec2(0.001), vec2(0.999));
+			vec2 p = clamp(uv - dir * (float(i) / 5.0) * amt * 0.046, vec2(0.001), vec2(0.999));
 			acc += textureLod(screen_tex, p, 0.0).rgb;
 		}
 		col = acc / 6.0;
@@ -73,6 +75,10 @@ void fragment() {
 	float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
 	col = mix(vec3(luma), col, saturation);
 	col = (col - 0.5) * contrast + 0.5;
+	// Add colour separation in midtones, leaving sky whites neutral.
+	float mid = smoothstep(.06,.39,luma)*(1.-smoothstep(.63,.97,luma));
+	col += mid * mix(vec3(.012,.006,-.006),vec3(-.012,.009,.021),rain);
+	col *= 1.-.042*smoothstep(.82,1.,luma);
 	col += warmth * (vec3(0.06, 0.028, -0.035) * smoothstep(0.42, 1.0, luma) + vec3(0.018, 0.023, 0.03) * (1.0 - smoothstep(0.0, 0.42, luma)));
 	col += night * vec3(.006, .012, .024) * (1.0 - luma);
 	// Preserve detail on the shaded side of buildings and in dark paint.

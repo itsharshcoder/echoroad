@@ -798,11 +798,13 @@ func lamp(d:float,side:float)->void:
 	var town:bool=road.is_town(d)
 	var x:float=side*(8.45 if not town else 11.25)
 	var base:Vector3=road.pos(d,x,.1 if town else -.05)
+	var inward:Vector3=-road.crossroad(d)*side
+	road.lamps.append({"d":d,"p":base+Vector3.UP*8.31+inward*2.,"color":Color("ffc17b") if town else Color("cee0ff")})
 	g.rod("metal",base,base+Vector3.UP*7.8,.11,.07,Color.WHITE,6)
-	g.rod("metal",base+Vector3.UP*7.8,base+Vector3.UP*8.45-Vector3(side,0,0)*1.9,.07,.05,Color.WHITE,6)
+	g.rod("metal",base+Vector3.UP*7.8,base+Vector3.UP*8.45+inward*1.9,.07,.05,Color.WHITE,6)
 	var b:=Basis.looking_at(road.tangent(d),Vector3.UP)
-	g.box("steel",base+Vector3.UP*8.42-Vector3(side,0,0)*2.0,Vector3(.95,.16,.42),Color.WHITE,b)
-	g.box("bulb" if town else "bulb_cool",base+Vector3.UP*8.31-Vector3(side,0,0)*2.0,Vector3(.8,.08,.32),Color.WHITE,b)
+	g.box("steel",base+Vector3.UP*8.42+inward*2.0,Vector3(.95,.16,.42),Color.WHITE,b)
+	g.box("bulb" if town else "bulb_cool",base+Vector3.UP*8.31+inward*2.0,Vector3(.8,.08,.32),Color.WHITE,b)
 	if town:
 		# Twin decorative lanterns and flower basket.
 		for sg in [-1.0,1.0]:

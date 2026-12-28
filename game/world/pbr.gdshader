@@ -29,6 +29,31 @@ uniform float sway = 0.0;
 uniform float translucency = 0.0;
 uniform float specular = 0.5;
 
+uniform bool mirror_active = false;
+uniform sampler2D mirror_tex : source_color, filter_linear, repeat_disable;
+uniform mat4 mirror_matrix;
+uniform bool roadway = false;
+
+float grain(vec2 p) {
+	vec3 h = fract(p.xyx * vec3(.1031,.103,.0973));
+	h += dot(h,h.yzx+33.33);
+	return fract((h.x+h.y)*h.z);
+}
+float value_noise(vec2 p) {
+	vec2 i=floor(p), f=fract(p);
+	f=f*f*(3.-2.*f);
+	return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),
+		mix(grain(i+vec2(0.,1.)),grain(i+vec2(1.)),f.x),f.y);
+}
+vec2 raindrop(vec2 p,float seconds){
+	float offset=grain(floor(p));
+	vec2 q=fract(p)-.5;
+	float age=fract(seconds*1.46+offset);
+	float r=length(q);
+	return q/max(.001,r)*sin((r-age*.42)*59.)*(1.-smoothstep(.0,.13,abs(r-age*.42)))
+		*(1.-age)*(1.-smoothstep(.32,.49,r));
+}
+
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -128,17 +153,38 @@ void fragment() {
 	col = mix(col, dirt_color * (0.55 + col * 1.2), dm * 0.7);
 	r = mix(r, 0.94, dm * 0.6);
 
-	// Rain: darken and gloss the surface; low spots collect glossy puddles.
-	float wet = clamp(wetness, 0.0, 1.0);
-	float puddle = smoothstep(0.52, 0.72, sin(wpos.x * 0.33 + sin(wpos.z * 0.27)) * 0.5 + 0.5 + (noise - 0.5) * 0.5);
-	col *= mix(1.0, 0.58, wet);
-	r = mix(r, 0.05, wet * (0.5 + 0.5 * puddle));
+	// Wet pores preserve the roughness map. Only connected pools become mirrors.
+	float wet = clamp(wetness, 0., 1.);
+	float pool = 0.;
+	if (wet>.001) {
+		float relief = value_noise(wpos.xz*.47)*.57+value_noise(wpos.xz*1.58)*.27+noise*.16;
+		pool = smoothstep(.43,.73,relief) * smoothstep(.72,.98,gn.y);
+		col *= mix(1.,.7-.17*pool,wet);
+		r = mix(r,.27-.173*pool,wet*(.52+.48*pool));
+		if (mirror_active) {
+			vec4 clip = mirror_matrix*vec4(wpos,1.);
+			vec2 uv = clip.xy/max(.001,clip.w)*vec2(.5,-.5)+.5;
+			vec2 rim = min(uv,1.-uv);
+			float fade = smoothstep(.005,.065,min(rim.x,rim.y))*(1.-far_mix);
+			vec2 drips = raindrop(wpos.xz*1.81,TIME)+raindrop(wpos.zx*2.39+.37,TIME*1.2);
+			wn = normalize(wn+vec3(drips.x,0.,drips.y)*.049*pool*fade);
+			vec2 warp = (wn.xz-gn.xz)*.047 + drips*.003;
+			vec3 scene = texture(mirror_tex,uv+warp).rgb;
+			float fresnel = pow(1.-clamp(dot(gn,vdir),0.,1.),3.);
+			float strength = (.033+.41*pool)*(.47+.53*fresnel)*wet*fade;
+			col *= 1.-strength*.61;
+			EMISSION = scene*strength;
+		}
+	}
+	if (roadway) {
+		col *= .955+.09*value_noise(wpos.xz*.116);
+	}
 
 	ALBEDO = col;
 	ROUGHNESS = r;
 	METALLIC = metalness;
 	SPECULAR = specular;
-	AO = clamp(ao * COLOR.a, 0.0, 1.0);
+	AO = clamp(mix(ao,ao*ao,.36) * COLOR.a, .15, 1.0);
 	AO_LIGHT_AFFECT = 0.3;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	if (emission_energy > 0.0) {

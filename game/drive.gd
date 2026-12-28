@@ -82,6 +82,8 @@ var ripple_next:int=0
 var post_layer:=CanvasLayer.new()
 var post_rect:=ColorRect.new()
 var post_mat:=ShaderMaterial.new()
+var sky_alt:=""
+var air:=preload("res://world/weather_fx.gd").new()
 # Planar reflection for the hero car paint
 var refl_viewport:=SubViewport.new()
 var refl_cam:=Camera3D.new()
@@ -121,6 +123,7 @@ func _ready()->void:
 	setup_post()
 	setup_reflection()
 	setup_smoke()
+	add_child(air)
 	var layer:=CanvasLayer.new()
 	layer.layer=5
 	add_child(layer)
@@ -153,6 +156,12 @@ func setup_post()->void:
 	post_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func setup_reflection()->void:
+	# Mirror only geometry above the road. Omit terrain and water under it.
+	for node in road.get_children():
+		if node is GeometryInstance3D and (node in road.town_chunks or node in road.foliage or node is Label3D or node.name in ["Street furniture","Marina terraces and kiosks","Clock and skyline","Sign frames"]):
+			node.layers|=4
+	for node in fleet.find_children("*","MeshInstance3D",true,false):
+		node.layers|=4
 	refl_viewport.size=Vector2i(320,180)
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	refl_viewport.msaa_3d=Viewport.MSAA_DISABLED
@@ -258,6 +267,9 @@ func apply_quality()->void:
 		env.glow_enabled=quality>=1
 	if post_rect:
 		post_rect.visible=quality>=1
+	air.quality(quality)
+	road.route_road.set_shader_parameter("mirror_active",false)
+	road.route_road.set_shader_parameter("mirror_tex",null)
 	refl_on=quality>=1
 	refl_viewport.size=Vector2i(320,180) if quality==2 else Vector2i(192,108)
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -335,12 +347,14 @@ func weather()->void:
 	sun.light_color=Color("fff0db").lerp(Color("ffb673"),golden).lerp(Color("8fb2ff"),night)
 	sun.light_energy=lerpf(.92-.51*rain-.18*golden,.12,night)
 	var canyon:=smoothstep(.021,.08,road.frac(motor.along))*(1.-smoothstep(.381,.432,road.frac(motor.along)))
-	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-14+golden*3,canyon),-67+126*golden+night*14+canyon*(-118-126*golden),0)
+	var solar:=sin(phase*TAU/720.)
+	sun.rotation_degrees=Vector3(lerpf(-39+golden*19,-14+golden*3,canyon)-solar*3.,-67+126*golden+night*14+canyon*(-118-126*golden)+solar*8.,0)
 	# Cool moon fill so the city stays readable at night.
 	moon.light_energy=lerpf(.29-.14*rain,.76,night)
 	moon.rotation_degrees=Vector3(-56,sun.rotation_degrees.y+150.0,0)
 	moon.visible=true
-	sun.shadow_opacity=.78-.13*golden
+	sun.shadow_opacity=.74-.14*golden-.29*rain
+	sun.shadow_blur=1.16+.42*golden+.64*rain
 	env.background_energy_multiplier=lerpf(1.34-.88*rain-.8*golden,.046,night)
 	env.ambient_light_color=Color("afc9e3").lerp(Color("dfcadd"),golden).lerp(Color("6d88bc"),night)
 	env.ambient_light_sky_contribution=.56-.21*night-.12*golden
@@ -358,10 +372,16 @@ func weather()->void:
 	var want:String=HDR
 	if night>.55:want=HDR_NIGHT
 	elif golden>.55:want=HDR_SUNSET
+	# Fade into each exposure over the approaching weather interval.
+	var sky_b:String=HDR_NIGHT if night>0. else HDR_SUNSET
+	var weight:=night if night>0. else golden
+	if sky_key!=want or atmosphere.get_shader_parameter("alternate")==null or sky_b!=sky_alt:
+		sky_alt=sky_b
+		atmosphere.set_shader_parameter("alternate",load(sky_b))
+	atmosphere.set_shader_parameter("blend",smoothstep(.1,.95,weight))
 	if pano_ref!=null and sky_key!=want:
 		sky_key=want
 		pano_ref=load(want)
-		atmosphere.set_shader_parameter("panorama",pano_ref)
 	var sun_dir:=sun.global_transform.basis.z.normalized()
 	atmosphere.set_shader_parameter("sun_dir",sun_dir)
 	atmosphere.set_shader_parameter("dark",night)
@@ -713,7 +733,12 @@ func follow(dt:float,snap:bool=false)->void:
 		camera.look_at(p-rear*6)
 	if snap:camera.reset_physics_interpolation()
 
+func exposure_strength()->float:
+	if mode!="drive" or quality==0 or profile.data.camera==2:return 0.
+	return Car.shutter(motor.speed)
+
 func update_post()->void:
+	air.update(road,motor.along,rain,golden,night,world_time,motor.speed)
 	if not post_mat:return
 	var inv:=camera.global_transform.affine_inverse()
 	var sun_dir:=sun.global_transform.basis.z.normalized()
@@ -732,29 +757,45 @@ func update_post()->void:
 		post_mat.set_shader_parameter("sun_amount",0.0)
 		post_mat.set_shader_parameter("haze",0.0)
 	post_mat.set_shader_parameter("rays",.14)
-	post_mat.set_shader_parameter("speed_blur",clampf((absf(motor.speed)-17.0)/36.0,0.0,0.85)*(1.0 if mode=="drive" else 0.0))
+	post_mat.set_shader_parameter("speed_blur",exposure_strength())
 	post_mat.set_shader_parameter("dof",.07 if mode=="garage" or mode=="photo" else 0.0)
 	post_mat.set_shader_parameter("night",night)
+	post_mat.set_shader_parameter("rain",rain)
 	post_mat.set_shader_parameter("warmth",golden)
 	post_mat.set_shader_parameter("flash",flash)
 	post_mat.set_shader_parameter("vignette",.14)
 
 func update_reflection()->void:
 	if not refl_on or not is_instance_valid(driver):return
-	if not review and (mode not in ["garage","drive","home"] or Engine.get_process_frames()%2!=0):return
-	refl_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+	if not review and (mode not in ["garage","drive","home","photo"] or Engine.get_process_frames()%2!=0):return
+	# Reuse the paint camera for puddles during rain. Never bind the
+	# viewport texture to a surface visible to its own camera.
+	var wet:=rain>.18 and mode in ["drive","photo"]
 	var xf:=camera.global_transform
 	var fwd:=-xf.basis.z
 	var up:=xf.basis.y
 	var origin:=driver.position+Vector3.UP*1.54
-	refl_cam.global_transform=Transform3D(Basis.looking_at(-fwd,up),origin)
-	refl_cam.fov=94.0
+	if wet:
+		var normal:=road.crossroad(motor.along).cross(road.tangent(motor.along)).normalized()
+		var base:=road.pos(motor.along)
+		origin=xf.origin-normal*2.*normal.dot(xf.origin-base)
+		refl_cam.global_transform=Transform3D(Basis.looking_at(fwd.bounce(normal),up.bounce(normal)),origin)
+		refl_cam.cull_mask=4
+		refl_cam.fov=camera.fov
+	else:
+		refl_cam.cull_mask=1
+		refl_cam.global_transform=Transform3D(Basis.looking_at(-fwd,up),origin)
+		refl_cam.fov=94.
 	var rp:Projection=refl_cam.get_camera_projection()*Projection(refl_cam.global_transform.affine_inverse())
 	var tex:=refl_viewport.get_texture()
+	road.route_road.set_shader_parameter("mirror_active",wet)
+	road.route_road.set_shader_parameter("mirror_tex",tex if wet else null)
+	if wet:road.route_road.set_shader_parameter("mirror_matrix",rp)
 	for m in driver.coatings:
-		m.set_shader_parameter("use_planar",true)
-		m.set_shader_parameter("reflection_tex",tex)
+		m.set_shader_parameter("use_planar",not wet)
+		m.set_shader_parameter("reflection_tex",null if wet else tex)
 		m.set_shader_parameter("reflection_matrix",rp)
+	refl_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _process(dt:float)->void:
 	if review:return
@@ -786,7 +827,7 @@ func _process(dt:float)->void:
 	for t in road.turbines:t.rotation.z+=dt*.9
 	if birds:birds.update(dt)
 	road.follow_sea(camera.position)
-	fleet.exposure(camera,quality==2 and mode=="drive")
+	fleet.exposure(camera,exposure_strength() if quality==2 else 0.)
 	sea_pulse+=dt
 	update_post()
 	update_reflection()
@@ -912,6 +953,10 @@ func shots()->void:
 	await take("highway")
 	for i in 12:step_game(1./60)
 	await take("pass_by")
+	motor.velocity=-driver.basis.z*40.
+	for i in 3:step_game(1./60.)
+	await take("speed")
+	if exposure_strength()<=0.:push_error("Speed exposure missing")
 	start(1)
 	for i in 185:step_game(1.0/60)
 	await take("market")
@@ -945,6 +990,11 @@ func shots()->void:
 	await take("night")
 	world_time=53
 	await take("shops")
+	world_time=448.
+	await take("monsoon")
+	if not air.drops.visible or refl_cam.cull_mask!=4 or not road.route_road.get_shader_parameter("mirror_active"):
+		push_error("Rain field or road reflection missing")
+	world_time=53.
 	change("photo")
 	camera.position=road.pos(motor.along,-3.,1.88)
 	camera.look_at(road.pos(motor.along+13.,-13.,3.43))
@@ -1030,7 +1080,7 @@ func shots()->void:
 func take(id:String)->void:
 	road.swing_at_anchor(.033)
 	if mode=="drive":follow(1,true)
-	fleet.exposure(camera,quality==2 and mode=="drive")
+	fleet.exposure(camera,exposure_strength() if quality==2 else 0.)
 	if birds:birds.update(.04)
 	weather()
 	update_post()

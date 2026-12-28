@@ -1,5 +1,11 @@
 # Engineering decisions
 
+## Android weather and exposure
+
+- Share the reflection viewport. Mirror the local road plane in wet conditions and use the rear-facing paint capture when dry. Include elevated scenery and traffic in layer 4. Keep the receiving asphalt out of the mirror.
+- Reuse normal, AO, height and roughness maps. Break up wetness with world-space noise. Use bounded, depth-clipped light volumes and GPU-instanced rain on Medium and High. Low retains the existing rain overlay.
+- Ease edge blur, wheel streaks and traffic exposure from 60 to 165 km/h. Exclude menus and the overhead camera from camera blur. Verify thresholds in smoke tests and add speed and monsoon captures to preview.
+
 ## Market architecture
 
 - Keep the original seeded layout and shop identities. Generate arches, oriels, tiled hoods, turned posts, counter trim and steps in separate 84 m detail batches. Low skips these batches and the room intersection shader. All tiers retain the primary silhouettes, curved awnings and sign lettering.
