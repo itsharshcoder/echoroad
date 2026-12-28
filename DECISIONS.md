@@ -1,5 +1,10 @@
 # Engineering decisions
 
+## Market architecture
+
+- Keep the original seeded layout and shop identities. Generate arches, oriels, tiled hoods, turned posts, counter trim and steps in separate 84 m detail batches. Low skips these batches and the room intersection shader. All tiers retain the primary silhouettes, curved awnings and sign lettering.
+- Model room depth in the pane UV frame to work on both sides of the street and angled bay windows. Tint sign emission from painted finishes at dusk. Reuse the licensed road materials. Compare shops, arcade, night and Low captures to f928b2e.
+
 - The second brief defines Release 1. The owner requested a single development pass with a screenshot review before Android builds. The preview workflow runs on main. Android requires a manual dispatch after approval.
 - The playable world uses a closed road with four bypasses. Godot renders the generated meshes, streams engine audio and runs the vehicle simulation at 60 Hz. Test drives use scripted pedal and steering input and the same simulation as the player.
 - See [RELEASE.md](RELEASE.md) for review scope, known gaps and phone checks.

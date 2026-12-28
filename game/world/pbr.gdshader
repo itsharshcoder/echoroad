@@ -142,7 +142,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.3;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	if (emission_energy > 0.0) {
-		EMISSION = emission_color * emission_energy;
+		EMISSION = emission_color * COLOR.rgb * emission_energy;
 	}
 	if (translucency > 0.0) {
 		BACKLIGHT = col * translucency;

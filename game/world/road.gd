@@ -321,7 +321,7 @@ func materials()->void:
 	var rooms:=ShaderMaterial.new()
 	rooms.shader=preload("res://world/rooms.gdshader")
 	g.mats["window"]=rooms
-	g.pbr("sign","clay_plaster",Color(.83,.81,.78),{"tile":.4,"normal_strength":.2,"weathering":.1})
+	g.pbr("sign","clay_plaster",Color(.83,.81,.78),{"tile":.4,"normal_strength":.2,"weathering":.1,"emission_color":Color.WHITE})
 	for i in 5:
 		var lamp:=OmniLight3D.new()
 		lamp.omni_range=6.6
@@ -640,6 +640,7 @@ func shop_lights(d:float,evening:float)->void:
 
 func apply_quality(q:int)->void:
 	tier=q
+	g.mats.window.set_shader_parameter("interior",q>0)
 	simple_rim.visible=q==0
 	var steps:float=float([4.0,6.0,9.0][clampi(q,0,2)])
 	for m in g.weather_mats:
@@ -668,6 +669,7 @@ func set_weather(rain:float,night:float,golden:float)->void:
 		river_mat.set_shader_parameter("brightness",1.0-night*.78-rain*.32)
 		river_mat.set_shader_parameter("sun_dir",(water.get_shader_parameter("sun_dir") as Vector3))
 		river_mat.set_shader_parameter("sun_color",water.get_shader_parameter("sun_color"))
+	g.mats.sign.set_shader_parameter("emission_energy",night*.52+golden*.085)
 	g.mats.window.set_shader_parameter("evening",night*.88+golden*.33+rain*.14+.066)
 	for m in g.glow_mats:
 		var base:=float(m.get_meta("day_energy",0.0))

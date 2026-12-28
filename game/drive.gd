@@ -945,6 +945,11 @@ func shots()->void:
 	await take("night")
 	world_time=53
 	await take("shops")
+	change("photo")
+	camera.position=road.pos(motor.along,-3.,1.88)
+	camera.look_at(road.pos(motor.along+13.,-13.,3.43))
+	camera.fov=58.
+	await take("arcade")
 	world_time=140
 	start(-1)
 	motor.place(road.length*.018)

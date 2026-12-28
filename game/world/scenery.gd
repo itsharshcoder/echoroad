@@ -5,6 +5,7 @@ extends RefCounted
 # clock tower, wind turbines, pier).
 var road:Node3D
 var g:RefCounted
+var details:=preload("res://world/facades.gd").new()
 var random:=RandomNumberGenerator.new()
 var model_props:Dictionary={}
 var stall_count:=0
@@ -20,6 +21,7 @@ func populate(road_node:Node3D,builder:RefCounted)->void:
 	random.seed=6248
 	road=road_node
 	g=builder
+	details.mesh.mats=g.mats
 	materials()
 	foliage_meshes()
 	bazaar()
@@ -369,6 +371,7 @@ func bazaar()->void:
 		d+=step
 		if d-chunk_start>95. or d>=n*.708:
 			if not g.batches.is_empty():road.town_chunks.append(g.finish(road,"Bazaar blocks"))
+			details.flush(road)
 			chunk_start=d
 
 func building(side:float,d:float,width:float,slot:int)->void:
@@ -379,8 +382,8 @@ func building(side:float,d:float,width:float,slot:int)->void:
 	var storey:=3.2
 	var hgt:=floors*storey+1.25
 	var tint:Color=PAINT[(slot*7+random.randi())%PAINT.size()]
-	tint=tint.darkened(random.randf_range(0.0,.12))
-	var lean:=random.randf_range(-.02,.02)
+	tint=tint.darkened(random.randf_range(0.0,.12)).lerp(Color("ffe5c4"),.23)
+	random.randf_range(-.02,.02) # Keep the original seeded shop layout.
 	var lat_c:=face+side*depth*.5
 	var base_y:=0.1
 	# Plinth and plaster body.
@@ -423,7 +426,7 @@ func building(side:float,d:float,width:float,slot:int)->void:
 	var warm:=room_tint(slot,0,0)
 	warm.a=.76
 	var front:=bp(d,b,face,base_y,shop_z)
-	storefront(front,b,side,width,shop_id,accent,warm,slot)
+	var lights:Array[Color]=[]
 	road.shop_fronts.append({"d":d,"p":front-b.x*side*1.72+Vector3.UP*2.17,"color":Color(warm,1.),"energy":3.1+float(slot%4)*.67})
 	# Upper floor windows with frames, sills and shutters.
 	for f in range(1,floors):
@@ -432,7 +435,8 @@ func building(side:float,d:float,width:float,slot:int)->void:
 		for c in cols:
 			var wz:=lerpf(-width*.3,width*.3,float(c)/maxf(1.0,float(cols-1)))
 			g.box("wood",bp(d,b,f_lat,wy,wz),Vector3(.1,1.72,1.28),Color(.62,.5,.38),b)
-			g.box("window",bp(d,b,f_lat-side*.065,wy,wz),Vector3(.08,1.46,1.04),room_tint(slot,f,c),b)
+			lights.append(room_tint(slot,f,c))
+			g.box("window",bp(d,b,f_lat-side*.065,wy,wz),Vector3(.08,1.46,1.04),lights.back(),b)
 			g.box("kerb",bp(d,b,f_lat-side*.1,wy-.9,wz),Vector3(.22,.14,1.5),tint.lightened(.5),b)
 			if (slot+c+f)%2==0:
 				for sg in [-1.0,1.0]:
@@ -453,6 +457,8 @@ func building(side:float,d:float,width:float,slot:int)->void:
 					var p:=bp(d,b,bx-side*.99,base_y+storey+1.05,bz0+.48+j*1.22)
 					var low:=p-Vector3.UP*(.67+.19*(j%2))
 					g.quad("fabric",p,p+b.z,low+b.z,low,CLOTH[(slot+j*2)%7].lightened(.19))
+	details.facade(bp(d,b,face,base_y),b,side,width,floors,slot,tint,lights)
+	storefront(front,b,side,width,shop_id,accent,warm,slot)
 	# Side wall windows and drain pipe.
 	if floors>1:
 		for sg in [-1.0,1.0]:
@@ -472,6 +478,21 @@ func room_tint(slot:int,floor_id:int,col:int)->Color:
 	hue.a=smoothstep(.18,.92,power)*.98
 	return hue
 
+# Stitched canvas follows a bowed rib, with a rounded drop per stripe.
+func awning(root:Vector3,tip:Vector3,span:Vector3,color:Color)->void:
+	var last:=root
+	for j in 3:
+		var t:float=(j+1)/3.
+		var end:=root.lerp(tip,t)+Vector3.UP*.102*sin(t*PI)
+		g.quad("fabric",last,last+span,end+span,end,color)
+		last=end
+	for j in 4:
+		var a:=tip+span*j*.25
+		var z:=a+span*.25
+		var drop_a:=Vector3.UP*(.098+.106*sin(j*PI*.25))
+		var drop_b:=Vector3.UP*(.098+.106*sin((j+1)*PI*.25))
+		g.quad("fabric",a,z,z-drop_b,a-drop_a,color)
+
 func storefront(o:Vector3,b:Basis,side:float,width:float,id:int,accent:Color,light:Color,slot:int)->void:
 	var out:Vector3=-b.x*side
 	var up:=Vector3.UP
@@ -482,7 +503,7 @@ func storefront(o:Vector3,b:Basis,side:float,width:float,id:int,accent:Color,lig
 	var glazed:=id in [6,9,14]
 	var deep:=1.23 if glazed else (2.46 if cafe else 1.84)
 	var edge:=o+out*deep+up*(2.91 if glazed else 2.64)
-	var board:=accent.darkened(.54)
+	var board:Color=[Color("194b49"),Color("943a2d"),Color("284058"),Color("672437"),Color("396052")][slot%5]
 	# Separate the glazing, joinery and goods so the street sees real depth.
 	g.box("wood",o+out*.13+up*1.37,Vector3(.26,2.68,half*2.+.42),Color(.6,.53,.44),b)
 	var sill:=o+out*.29+up*.19
@@ -516,20 +537,21 @@ func storefront(o:Vector3,b:Basis,side:float,width:float,id:int,accent:Color,lig
 					var center:=p+up*(.28+.068*(k%2))+b.z*(k-1)*.17
 					g.ball(produce,center,.135,Color(.91,.79,.65),4,2)
 	if cafe or textile:
-		var stripes:=9 if cafe else 1
+		var stripes:=11 if cafe else 7
 		for i in stripes:
 			var a:=bay*(2.*i/stripes-1.)
 			var end:=a+bay*2./stripes
-			var hue:=Color("fff1d1") if i%2 else accent
-			g.quad("fabric",o+up*3.16+a,o+up*3.16+end,edge+end,edge+a,hue)
-			g.quad("fabric",edge+a,edge+end,edge+end-up*.22,edge+a-up*.22,hue)
+			var hue:=Color("fff1d1") if cafe and i%2 else accent.lerp(board,.24)
+			awning(o+up*3.16+a,edge+a,end-a,hue)
 	else:
 		g.box("iron" if glazed else "roof",edge-out*deep*.5,Vector3(deep,.17,2.*half+.42),Color.WHITE,b)
 	for s in [-1.,1.]:
 		var p:Vector3=edge+bay*s
 		if not glazed:g.rod("wood",p,p-up*2.64,.066,.084,Color.WHITE,5)
 		g.rod("bulb" if light.b<.8 else "bulb_cool",p-out*.33-bay*s*.34-up*.14,p-out*.33-bay*s*.34-up*.24,.054,.084,Color.WHITE,6)
-	var sign_at:=edge+up*.37 if not textile else o+out*.64+up*3.53
+	var sign_at:=edge+up*.37 if cafe else o+out*.64+up*3.68
+	if not textile and not cafe:sign_at=o+out*(deep+.08)+up*3.036
+	details.shop(o,half,deep,2.64,sign_at,board,glazed)
 	g.box("sign",sign_at,Vector3(.23,.72,half*1.62),board,b)
 	shop_label(sign_at+out*.14,b,side,SHOPS[id],Color("fff2ce"))
 	if slot%3==1 and SHOPS[id].contains(" "):
@@ -1020,8 +1042,7 @@ func promenade()->void:
 			var aw:=face+Vector3.UP*2.77+b.z*(k-4.5)*.48
 			var end:=aw+b.x*1.34-Vector3.UP*.43
 			var canvas:=trim if k%2 else white
-			g.quad("fabric",aw,aw+b.z*.48,end+b.z*.48,end,canvas)
-			g.quad("fabric",end,end+b.z*.48,end+b.z*.48-Vector3.UP*.115,end-Vector3.UP*.115,canvas)
+			awning(aw,end,b.z*.48,canvas)
 	var block:MeshInstance3D=g.finish(road,"Marina terraces and kiosks")
 	block.visibility_range_end=218.
 	road.small_props.append(block)
