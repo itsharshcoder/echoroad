@@ -118,7 +118,7 @@ func foliage_meshes()->void:
 			if x<-20.0:continue
 			var p:Vector3=road.land(d,x)
 			if s>0:p=road.land(d,10.5+1.2*sin(i))
-			var size:=.96+.26*sin(i*2.5+s)
+			var size:=1.04+.28*sin(i*2.5+s)
 			palms.append(Transform3D(Basis(Vector3.UP,i*.71).scaled(Vector3.ONE*size),p-Vector3.UP*.25))
 	# Grass and flowers crowd the verges.
 	for i in 2600:
@@ -158,7 +158,7 @@ func foliage_meshes()->void:
 		var d:=verge.randf_range(3.,148.)
 		var x:=verge.randf_range(11.2,14.3) if i%3 else -verge.randf_range(12.8,14.5)
 		var p:Vector3=road.land(d,x)
-		var size:=verge.randf_range(.58,1.24)
+		var size:=verge.randf_range(.41,1.07)
 		var axes:=Basis(Vector3.UP,verge.randf()*TAU).scaled(Vector3(size*1.15,size*1.18,size))
 		bushy.append(Transform3D(axes,p-Vector3.UP*.16))
 	instances(palms,palm_mesh,160.0)
@@ -238,7 +238,7 @@ func make_palm()->Mesh:
 		var normal:=side.cross(Vector3.UP)
 		var droop:=.86+.43*cos(i*1.76)
 		var length:=random.randf_range(3.22,4.38)
-		var tilt:=random.randf_range(.44,1.43)
+		var tilt:=random.randf_range(.44,1.43)+(.76 if i%5==0 else 0.)
 		var prev_l:=top+side*.1
 		var prev_r:=top+side*.1+normal*.03
 		var steps:=5
@@ -247,8 +247,8 @@ func make_palm()->Mesh:
 			var t1:=float(j+1)/steps
 			var c0:=top+side*(t0*length)+Vector3.UP*(sin(t0*PI*.65)*tilt*1.84-t0*t0*droop*2.84)
 			var c1:=top+side*(t1*length)+Vector3.UP*(sin(t1*PI*.65)*tilt*1.84-t1*t1*droop*2.84)
-			var w0:float=0.44+0.34*sin(clampf(t0,0.05,1.0)*PI)
-			var w1:float=0.44+0.34*sin(clampf(t1,0.05,1.0)*PI)
+			var w0:float=0.29+0.28*sin(clampf(t0,0.05,1.0)*PI)
+			var w1:float=0.29+0.28*sin(clampf(t1,0.05,1.0)*PI)
 			var l0:=c0-normal*w0
 			var r0:=c0+normal*w0
 			var l1:=c1-normal*w1
@@ -913,7 +913,7 @@ func promenade()->void:
 	for i in 6:
 		var d:=16.+i*19.8
 		var b:Basis=Basis.looking_at(road.tangent(d),Vector3.UP)
-		var p:Vector3=road.pos(d,20.+rng.randf_range(0.,3.),2.3)
+		var p:Vector3=road.pos(d,21.+rng.randf_range(0.,2.),2.36)
 		var floors:=2+(i%3)
 		var tone:Color=[Color("f1deb0"),Color("efece1"),Color("e5a47b"),Color("ede9db")][i%4]
 		var trim:Color=blue if i%2 else Color("955637")
@@ -961,6 +961,18 @@ func promenade()->void:
 		g.box("wood",face+Vector3.UP*1.09,Vector3(.86,.136,4.16),trim,b)
 		g.box("sign",face+Vector3.UP*3.05,Vector3(.32,.62,4.25),trim,b)
 		shop_label(face+b.x*.2+Vector3.UP*3.06,b,-1.,["GELATO","SURF HIRE","LIME BAR","MARINA"][j],white)
+		# Surfboards lean against the side wall facing approaching drivers.
+		if j==1 or j==3:
+			for k in 3:
+				var center:=p+b.z*2.42+b.x*(k*.52-.54)+Vector3.UP*1.14
+				var ink:Color=[Color("5ebfbf"),Color("f7cf66"),Color("ec6a55")][k]
+				for strip in 10:
+					var t:=PI*strip/10.
+					var u:=PI*(strip+1)/10.
+					var a:=center+Vector3.UP*1.11*cos(t)-b.z*.16*cos(t)
+					var c:=center+Vector3.UP*1.11*cos(u)-b.z*.16*cos(u)
+					g.quad("white",a-b.x*.23*sin(t),a+b.x*.23*sin(t),c+b.x*.23*sin(u),c-b.x*.23*sin(u),white if strip==3 or strip==7 else ink)
+			g.box("wood",p+b.z*2.56+Vector3.UP*.51,Vector3(1.98,.08,.11),trim,b)
 		for k in 9:
 			var aw:=face+Vector3.UP*2.77+b.z*(k-4.5)*.48
 			var end:=aw+b.x*1.34-Vector3.UP*.43
@@ -1015,6 +1027,7 @@ func landmarks()->void:
 
 func ferris_wheel(center:Vector3)->void:
 	var frame:=Node3D.new()
+	frame.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	frame.name="Seafront observation wheel"
 	frame.position=center
 	frame.rotation.y=-.61

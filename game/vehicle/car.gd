@@ -172,6 +172,14 @@ func sport_trim()->void:
 	shell.add_child(plate)
 	g.finish(shell,"Suri trim")
 
+# Segment long parts before bending. A single chord cuts through the
+# middle of the curved body panel and hides the grille or lamp strip.
+func fascia(key:String,at:Vector3,size:Vector3)->void:
+	var slices:=maxi(1,ceili(size.x/.13))
+	var w:=size.x/slices
+	for i in slices:
+		g.box(key,at+Vector3.RIGHT*(w*(i+.5)-size.x*.5),Vector3(w,size.y,size.z))
+
 func build_panels(detail:bool)->void:
 	# Wheelbase fixes the axle openings. Length, belt line and roof are independent.
 	var coupe:=body=="sport"
@@ -197,7 +205,7 @@ func build_panels(detail:bool)->void:
 		var r:=smoothstep(tail-.43,tail,z)
 		var flare:=1.-smoothstep(.22,.81,gap)
 		var x:=width*(.977+.034*flare-.097*f-.081*r)
-		var y:=maxf(arch+.042,belt-.179*f-.067*r+.032*flare+.028*z)
+		var y:=maxf(arch+.042,belt-.166*f-.067*r+.021*flare+.024*z)
 		rows.append([Vector3(x-.076,arch,z),Vector3(x-.008,arch+.015,z),
 			Vector3(x,lerpf(arch,y,.63),z),Vector3(x+.006,y-.046,z),
 			Vector3(x-.022,y,z),Vector3(x-.09,y+.035,z),
@@ -229,17 +237,25 @@ func build_panels(detail:bool)->void:
 				var c:=Vector3(0,.18,z)
 				if end*side>0:g.tri("paint",a,b,c)
 				else:g.tri("paint",b,a,c)
-		g.box("carbon",Vector3(0,.181,z),Vector3(width*1.65,.081,.126))
-	g.box("black",Vector3(0,.39,-nose-.016),Vector3(.987,.284,.046))
-	g.box("carbon",Vector3(0,.717,tail+.009),Vector3(width*1.55,.167,.046))
-	g.box("red",Vector3(0,.761,tail+.038),Vector3(width*1.4,.016,.014))
+		fascia("carbon",Vector3(0,.181,z),Vector3(width*1.65,.081,.126))
+	fascia("black",Vector3(0,.39,-nose-.016),Vector3(.987,.284,.046))
+	fascia("carbon",Vector3(0,.717,tail+.009),Vector3(width*1.55,.167,.046))
+	fascia("red",Vector3(0,.761,tail+.038),Vector3(width*1.4,.016,.014))
 	g.box("chrome",Vector3(0,.695,tail+.049),Vector3(.072,.072,.016),Color.WHITE,Basis(Vector3.BACK,.785))
 	for j in (5 if detail else 2):
-		g.box("grid",Vector3(0,.303+j*.044,-nose-.046),Vector3(.97,.014,.019))
+		fascia("grid",Vector3(0,.303+j*.044,-nose-.046),Vector3(.97,.014,.019))
 	g.box("chrome",Vector3(0,.47,-nose-.055),Vector3(.083,.079,.024),Color.WHITE,Basis(Vector3.BACK,.785))
 	g.box("black",Vector3(0,.54,tail+.012),Vector3(.57,.185,.034))
-	g.box("silver",Vector3(0,.537,tail+.034),Vector3(.455,.119,.014))
-	g.box("carbon",Vector3(0,.273,tail+.01),Vector3(width*1.45,.144,.086))
+	g.box("steel",Vector3(0,.537,tail+.034),Vector3(.455,.119,.014))
+	if detail:
+		var tag:=Label3D.new()
+		tag.text="ER • 04" if rally else "ER • 15"
+		tag.modulate=Color("101e2a")
+		tag.outline_size=0
+		tag.position=Vector3(0,.537,tail+.049)
+		tag.pixel_size=.0022
+		shell.add_child(tag)
+	fascia("carbon",Vector3(0,.273,tail+.01),Vector3(width*1.45,.144,.086))
 	for side in [-1.,1.]:
 		var s:float=side
 		var x:=width*s
@@ -249,12 +265,13 @@ func build_panels(detail:bool)->void:
 		g.box("lamp",Vector3(x*.637,head+.026,-nose-.048),Vector3(.301,.028,.018))
 		g.box("lamp",Vector3(x*.778,head-.005,-nose-.048),Vector3(.025,.071,.018))
 		g.box("grid",Vector3(x*.667,.314,-nose-.023),Vector3(.24,.134,.04))
-		g.box("black",Vector3(x*.62,back,tail+.015),Vector3(.446,.154,.04))
-		g.box("red",Vector3(x*.62,back+.023,tail+.044),Vector3(.426,.036,.017))
-		g.box("red",Vector3(x*.71,back-.03,tail+.044),Vector3(.236,.023,.017))
+		fascia("black",Vector3(x*.62,back,tail+.03),Vector3(.446,.154,.04))
+		g.box("red",Vector3(x*.62,back+.023,tail+.061),Vector3(.426,.036,.017))
+		g.box("red",Vector3(x*.71,back-.03,tail+.061),Vector3(.236,.023,.017))
 		g.rod("black",Vector3(x*.814,head,-nose),Vector3(x*.99,head+.161,-nose+.376),.055,.036,Color.WHITE,6)
 		g.rod("lamp",Vector3(x*.813,head+.027,-nose-.055),Vector3(x*1.013,head+.17,-nose+.342),.016,.008,Color.WHITE,6)
-		g.rod("red",Vector3(x*.829,back+.024,tail+.04),Vector3(x*1.007,back+.092,tail-.43),.026,.018,Color.WHITE,5)
+		g.rod("red",Vector3(x*.829,back+.024,tail+.062),Vector3(x*.973,back+.045,tail-.13),.019,.017,Color.WHITE,5)
+		g.rod("red",Vector3(x*.973,back+.045,tail-.13),Vector3(x*1.017,back+.092,tail-.43),.017,.013,Color.WHITE,5)
 		g.rod("chrome",Vector3(.563*s,.248,tail+.038),Vector3(.563*s,.248,tail+.124),.071,.063,Color.WHITE,10)
 		g.rod("black",Vector3(.563*s,.248,tail+.125),Vector3(.563*s,.248,tail+.13),.052,.052,Color.WHITE,10)
 		g.rod("carbon",Vector3(.872*x,belt+.07,-.63),Vector3(x*1.047,belt+.164,-.56),.029)
@@ -295,7 +312,7 @@ func build_panels(detail:bool)->void:
 			var edge:=nose if end<0 else tail
 			var weight:=smoothstep(edge-.42,edge,absf(p.z))
 			if weight<=0.:continue
-			var bend:=(.196 if end<0 else .142)*weight
+			var bend:=(.123 if end<0 else .092)*weight
 			p.z-=end*(bend*p.x*p.x+.077*weight*absf(p.y-.46))
 			p.x*=1.-.064*weight*pow(absf(p.y-.47)*2.4,2.)
 			var n:=normals[i]

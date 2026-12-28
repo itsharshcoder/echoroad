@@ -85,7 +85,7 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS = 0.13;
 
 	float horizon = exp(-abs(r.y)*8.);
-	vec3 bounce = base*(.12+.12*max(0.,wn.y))*(.3+.7*daylight);
+	vec3 bounce = base*(.082+.096*max(0.,wn.y))*(.3+.7*daylight);
 	EMISSION = bounce + refl * (fres+.045+.095*horizon) * gloss * reflection_strength
 		+ sun_color * (spec * 0.22 + glint * flake_amt * 0.7) * clamp(daylight, 0.0, 1.2) * (tinted ? 0.9 : 1.0);
 }

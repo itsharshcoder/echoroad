@@ -248,7 +248,7 @@ func apply_quality()->void:
 	if review and profile.data.quality<0:quality=2
 	driver.set_detail(quality)
 	get_viewport().mesh_lod_threshold=[4.,2.1,1.25][quality]
-	get_viewport().scaling_3d_scale=[.68,.86,1.0][quality]
+	get_viewport().scaling_3d_scale=[.79,.9,1.0][quality]
 	get_viewport().msaa_3d=Viewport.MSAA_2X if quality==2 else Viewport.MSAA_DISABLED
 	sun.shadow_enabled=quality>0
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if quality==2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -891,9 +891,9 @@ func shots()->void:
 	start(0)
 	for i in 161:step_game(1.0/60)
 	await take("coast")
-	var before:Transform3D=road.cabins.get_instance_transform(0)
+	var before:Transform3D=road.cabin_pose
 	road.turn_wheel(.5)
-	var after:Transform3D=road.cabins.get_instance_transform(0)
+	var after:Transform3D=road.cabin_pose
 	if before.origin.distance_to(after.origin)<.2 or after.basis.y.y<.998:
 		push_error("Suspended gondola motion")
 	change("photo")
@@ -901,6 +901,9 @@ func shots()->void:
 	camera.look_at(road.pos(57.,-12.,4.))
 	camera.fov=54
 	await take("promenade")
+	var rendered:Transform3D=road.cabins.get_instance_transform(0)
+	print("GONDOLA ",before.origin," -> ",after.origin," rendered ",rendered.origin)
+	if rendered.origin.distance_to(after.origin)>.01:push_error("Cabin transform after draw")
 	change("drive")
 	follow(.016,true)
 	for i in 58:step_game(1.0/60)

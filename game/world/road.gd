@@ -30,6 +30,8 @@ var ramp_node:MeshInstance3D
 var market_gate:MeshInstance3D
 var ferris:Node3D
 var cabins:MultiMesh
+var cabin_pose:=Transform3D.IDENTITY
+var wheel_angle:=0.
 var simple_rim:MeshInstance3D
 var turbines:Array[Node3D]=[]
 var sea_y:float=-1.6
@@ -166,6 +168,11 @@ func land(d:float,x:float)->Vector3:
 	var f:=smoothstep(1.0,9.0,absf(x-bypass(d))-4.0)
 	if is_town(d) and absf(x)<30.0:f*=.06
 	p.y+=-.23+h*f
+	# Cut a level bench into the coastal hill beneath the balconies.
+	if x>8.3 and d<158.:
+		var bench:=smoothstep(8.3,11.8,x)*(1.-smoothstep(28.,46.,x))
+		bench*=smoothstep(0.,7.,d)*(1.-smoothstep(125.,158.,d))
+		p.y=lerpf(p.y,at(d).y-.24+smoothstep(10.7,14.7,x)*1.62,bench)
 	var v:=valley(d)
 	if v>0.0 and absf(x)>8.3:
 		var e:=smoothstep(8.3,8.9,absf(x))
@@ -393,6 +400,18 @@ func valley_banks(step:float)->void:
 			var f:=land(e,x1)
 			var tint:=Color(.92,.95,.86) if x0>-40.0 else Color(.96,.95,.92)
 			g.quad("rock",a,b,c,f,tint,(x0-x1)/7.0,step/7.0)
+		# Fold the exposed outer edge back to sea level, keeping the skyline continuous.
+		var a0:=land(d,-131.7)
+		var a1:=land(e,-131.7)
+		for j in 5:
+			var factor:=float(j+1)/5.
+			var b0:=land(d,-131.7)-crossroad(d)*112.*factor
+			var b1:=land(e,-131.7)-crossroad(e)*112.*factor
+			b0.y=lerpf(b0.y,-12.,pow(factor,1.35))
+			b1.y=lerpf(b1.y,-12.,pow(factor,1.35))
+			g.quad("rock",b0,a0,a1,b1)
+			a0=b0
+			a1=b1
 	g.terrain(self,"Valley banks")
 
 # Collidable right-side slope so the car can leave the tarmac and roll into the valley.
@@ -572,11 +591,14 @@ func show_district(d:float)->void:
 
 func turn_wheel(dt:float)->void:
 	if not ferris or not cabins:return
-	ferris.rotation.x+=dt*.054
+	wheel_angle=fposmod(wheel_angle+dt*.054,TAU)
+	ferris.rotation.x=wheel_angle
 	for i in cabins.instance_count:
-		var a:=ferris.rotation.x+i*TAU/cabins.instance_count
+		var a:=wheel_angle+i*TAU/cabins.instance_count
 		var p:=ferris.position+Vector3.UP.rotated(Vector3.RIGHT,a)*13.6
-		cabins.set_instance_transform(i,Transform3D(Basis(Vector3.RIGHT,.019*sin(a*4.+i)),p))
+		var pose:=Transform3D(Basis(Vector3.RIGHT,.019*sin(a*4.+i)),p)
+		cabins.set_instance_transform(i,pose)
+		if i==0:cabin_pose=pose
 
 func shop_lights(d:float,evening:float)->void:
 	for lamp in lanterns:lamp.visible=false

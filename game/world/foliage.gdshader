@@ -47,6 +47,7 @@ void fragment() {
 	ALPHA = mask;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	vec3 col = COLOR.rgb * leaf_tint * variation * detail;
+	col *= vec3(.92,.79,.81);
 	if (leaf_shape > 3.5) {
 		col *= .72 + .27*UV.y;
 	} else if (leaf_shape > 1.5) {
