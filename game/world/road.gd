@@ -537,11 +537,11 @@ func update_ramp()->void:
 				g.box("tar",crossbar,Vector3(.061,y,.096),Color.WHITE,orient(a))
 			var inner:float=side+.11*signf(4.-side)
 			g.quad("line",pos(a,side,y+.012),pos(a,inner,y+.012),pos(b,inner,z+.012),pos(b,side,z+.012))
-	for i in 4:
-		var a:=d+3+i*4
+	for i in 2:
+		var a:=d+9+i*3
 		var y:=h*(a-d)/18+.055
 		for side in [2.22,6.48]:
-			g.quad("line",pos(a,side,y),pos(a+1.12,4.35,y+h*1.12/18),pos(a+1.79,4.35,y+h*1.79/18),pos(a+.67,side,y+h*.67/18),Color("c8bdaa"))
+			g.quad("line",pos(a,side,y),pos(a+1.12,4.35,y+h*1.12/18),pos(a+1.31,4.35,y+h*1.31/18),pos(a+.19,side,y+h*.19/18),Color("ab9577"))
 	g.quad("rust",pos(end,2),pos(end,2,h),pos(end,6.7,h),pos(end,6.7))
 	ramp_node=g.finish(self,"Jump")
 
@@ -582,11 +582,18 @@ func make_water()->void:
 	sea.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sea.extra_cull_margin=4.0
 	add_child(sea)
-	var far_mesh:=PlaneMesh.new()
-	far_mesh.size=Vector2(3800,3800)
+	# A ring around the animated surface prevents double shading in the bay.
+	var rim:=SurfaceTool.new()
+	rim.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in 4:
+		var rot:=Basis(Vector3.UP,j*PI*.5)
+		for v in [Vector3(-260,0,260),Vector3(260,0,260),Vector3(1900,0,1900),Vector3(-260,0,260),Vector3(1900,0,1900),Vector3(-1900,0,1900)]:
+			rim.set_normal(Vector3.UP)
+			rim.add_vertex(rot*v)
+	var far_mesh:=rim.commit()
 	sea_far=MeshInstance3D.new()
 	sea_far.mesh=far_mesh
-	sea_far.position.y=sea_y-0.02
+	sea_far.position.y=sea_y
 	sea_far.material_override=water
 	sea_far.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea_far)
@@ -594,11 +601,12 @@ func make_water()->void:
 func sea_level(y:float)->void:
 	sea_y=y
 	sea.position.y=y
-	sea_far.position.y=y-0.02
+	sea_far.position.y=y
 
 func follow_sea(p:Vector3)->void:
 	sea.position.x=snapped(p.x,8.0)
 	sea.position.z=snapped(p.z,8.0)
+	sea_far.position=sea.position
 
 func show_district(d:float)->void:
 	var f:=frac(d)

@@ -5,7 +5,7 @@ var road:Node3D
 var g:RefCounted
 var rng:=RandomNumberGenerator.new()
 const UP:=Vector3.UP
-const CAP:=Color("e6ddcb")
+const CAP:=Color("b5aa98")
 const SHADOW:=Color("423f3b")
 
 func build(route:Node3D,builder:RefCounted)->void:
@@ -69,14 +69,14 @@ func hotel(p:Vector3,floors:int,r:Vector2,yaw:float)->void:
 			var h:=base+c
 			var lip:=base+a*1.116
 			var edge:=base+c*1.116
-			g.quad("white",lip,edge,edge+UP*.25,lip+UP*.25,color)
+			g.quad("kerb",lip,edge,edge+UP*.25,lip+UP*.25,color)
 			g.quad("white",base+a*.68,base+c*.68,edge,lip,SHADOW)
 			if f<floors:
 				# Clockwise rim. Keep the outer normals facing the street.
 				g.quad_uv("loggia",h,l,l+UP*3.38,h+UP*3.38,Vector2(station+repeat,f),Vector2(station,f),Vector2(station,f+1),Vector2(station+repeat,f+1),color)
 				if floors%2==0 or i%4!=3 or i==7:
 					g.quad("white",lip+UP*.25,edge+UP*.25,edge+UP*1.13,lip+UP*1.13,Color("52666a"))
-					g.quad("white",lip+UP*1.13,edge+UP*1.13,edge+UP*1.21,lip+UP*1.21,CAP)
+					g.quad("plaster",lip+UP*1.13,edge+UP*1.13,edge+UP*1.21,lip+UP*1.21,CAP)
 			else:
 				g.tri("white",base+UP*.25,lip+UP*.25,edge+UP*.25,color)
 			station+=repeat

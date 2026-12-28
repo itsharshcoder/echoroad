@@ -94,3 +94,7 @@ Keep the planting pass within the starting promenade. Group short fan palms bene
 ## Mustang surface and kerb fit
 
 Smooth shared normals within crease limits on both body meshes. Keep hard panel edges. Resize and recenter the wheels, limit upward travel and use projected body width for rail contact when sliding. The existing paint camera favours the visible flank in three-quarter views. The six Poly Haven assets use the same local model loader as the other harbour props. Keep independent hydrants and shrub specimens separate on Medium and High.
+
+## Bay Fuel and coastal light
+
+The two pumps are scenery only, using the existing PBR material library and a single culled batch on Medium and High. Keep the existing four-ray suspension, route and storm logic. Preserve the night cycle while warming dry daytime. Use one live HDR panorama for car paint and both sets of apartment windows. Surround the animated sea with a non-overlapping distant ring. No new third-party assets.

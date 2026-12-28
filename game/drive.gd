@@ -361,7 +361,7 @@ func weather()->void:
 	if run.index>=0:phase=run.job.weather*180.0+20
 	if run.storm:phase=352.+smoothstep(0.,8.,run.elapsed)*68.
 	if benchmark:phase=30
-	golden=smoothstep(115,191,phase)*(1.0-smoothstep(315,370,phase))
+	golden=maxf(.68,smoothstep(115,191,phase))*(1.0-smoothstep(315,370,phase))*(1.-smoothstep(590.,675.,phase))
 	night=smoothstep(490,565,phase)*(1.0-smoothstep(670,720,phase))
 	rain=smoothstep(345,394,phase)*(1.0-smoothstep(484,542,phase))
 	dawn=1.-smoothstep(22.,83.,minf(phase,720.-phase))
@@ -404,7 +404,7 @@ func weather()->void:
 	env.tonemap_exposure=1.075-.14*golden-.11*rain
 	env.fog_density=.00081+rain*.00242+night*.0011+dawn*.00019
 	env.fog_light_color=Color("91adbf").lerp(Color("b9b7b5"),dawn).lerp(Color("ba896b"),golden).lerp(Color("16283e"),night)
-	env.glow_intensity=.32+night*.11
+	env.glow_intensity=.24+night*.095
 	env.adjustment_saturation=.968-golden*.042-rain*.051
 	env.adjustment_contrast=1.01-golden*.025
 	road.show_district(motor.along)
@@ -432,7 +432,7 @@ func weather()->void:
 	atmosphere.set_shader_parameter("dusk",golden+dawn*.29)
 	road.water.set_shader_parameter("sun_dir",sun_dir)
 	road.river_mat.set_shader_parameter("sun_dir",sun_dir)
-	for surface in [road.water,road.river_mat]:surface.set_shader_parameter("sky_tex",pano_ref)
+	for surface in [road.water,road.river_mat,road.g.mats.loggia,road.g.mats.window]:surface.set_shader_parameter("sky_tex",pano_ref)
 	fleet.lighting(pano_ref,1.-.8*night-.5*rain,rain,sun_dir)
 	if is_instance_valid(driver):
 		for mat in driver.coatings:
@@ -1133,6 +1133,14 @@ func shots()->void:
 	camera.look_at(road.pos(20.13,9.59,.55))
 	camera.fov=42.
 	await take("utilities")
+	camera.position=road.pos(57.,-7.95,1.52)
+	camera.look_at(road.pos(62.,-17.,2.11))
+	camera.fov=41.
+	await take("fuel")
+	camera.position=road.pos(58.,-13.6,1.42)
+	camera.look_at(road.pos(59.2,-17.3,1.22))
+	camera.fov=39.
+	await take("pump")
 	world_time=140
 	motor.place(road.length*.018)
 	for id in ["hatch","rally","sport"]:

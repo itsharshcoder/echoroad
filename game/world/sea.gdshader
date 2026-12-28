@@ -63,8 +63,10 @@ vec3 water_normal(vec2 p, float t, float dist) {
 	float h0 = wave(p, t, dist);
 	float hx = wave(p + vec2(e, 0.0), t, dist);
 	float hz = wave(p + vec2(0.0, e), t, dist);
-	float rip = 1.0 - smoothstep(24.0, 90.0, dist);
+	float rip = 1.0 - smoothstep(40.0, 164.0, dist);
 	float dx = (hx - h0) / e;
+	dx += .047*sin(dot(p,vec2(.62,.28))+t*1.72+sin(p.y*.54))*(1.-flow);
+
 	float dz = (hz - h0) / e;
 	dx += sin(p.x * 2.3 + p.y * 1.1 + t * 5.0) * 0.13 * rip;
 	dz += cos(p.x * 1.3 - p.y * 2.7 + t * 4.3) * 0.13 * rip;
@@ -110,7 +112,7 @@ void fragment() {
 	vec3 sky = textureLod(sky_tex, suv, 3.0).rgb * brightness;
 	// Retain a blue-green horizon even with the brightest sky exposure.
 	float open_water = (1.-flow)*smoothstep(12.,82.,dist);
-	sky = mix(sky, vec3(.045,.34,.52)*brightness, open_water*.79);
+	sky = mix(sky, vec3(.045,.34,.52)*brightness, open_water*.42);
 
 	float t_depth = 1.0 - exp(-thickness * 0.5);
 	vec3 body = mix(shallow_color, deep_color, t_depth) * (0.5 + 0.5 * brightness);
@@ -118,9 +120,9 @@ void fragment() {
 	float ca = sin(wpos.x * 1.7 + TIME * 1.3 + sin(wpos.z * 1.1)) * sin(wpos.z * 1.9 - TIME * 1.1 + sin(wpos.x * 0.9));
 	ca = pow(max(ca, 0.0), 3.0) * (1.0 - t_depth) * 2.2;
 
-	float shore = 1.0 - smoothstep(0.0, 0.6, thickness);
+	float shore = 1.0 - smoothstep(0.0, 1.65, thickness);
 	float crest = smoothstep(0.36, 0.56, wave_h);
-	float foam = clamp(shore * (0.6 + 0.4 * sin(wpos.x * 2.1 + wpos.z * 1.7 + TIME * 2.8)) + crest * 0.55, 0.0, 1.0);
+	float foam = clamp(shore * (0.6 + 0.4 * sin(wpos.x * 2.1 + wpos.z * 1.7 + TIME * 2.8)) + crest * 0.71, 0.0, 1.0);
 	foam *= smoothstep(0.2, 0.75, 0.5 + 0.5 * sin(wpos.x * 3.3 - wpos.z * 2.7 + TIME * 1.7));
 	if (flow > 0.001) {
 		vec2 fp = wpos.xz - flow_dir * TIME * 2.4;

@@ -46,7 +46,10 @@ void fragment() {
 
 	vec3 r = reflect(-wv, wn);
 	vec2 sphere = vec2(atan(r.x, r.z) * 0.159155 + 0.5, acos(clamp(r.y, -1.0, 1.0)) * 0.31831);
-	vec3 sky = textureLod(scenery, sphere, 2.0).rgb;
+	vec3 sky = textureLod(scenery, sphere, fastback ? 3.45 : 2.).rgb;
+	// Smoothly compress the brightest cloud reflections without clipping their hue.
+	float peak = max(sky.r,max(sky.g,sky.b));
+	sky /= 1.+max(peak-.45,0.)*.82;
 	float env = 0.16 + 0.84 * clamp(daylight, 0.0, 1.2);
 	vec3 refl = min(sky,vec3(1.6)) * env;
 
@@ -150,7 +153,9 @@ void fragment() {
 		horizon *= .18;
 		ROUGHNESS = tinted ? .105 : mix(.194,.37,dirt_mask);
 		METALLIC = tinted ? .44 : .54;
-		CLEARCOAT_ROUGHNESS = .086;
+		CLEARCOAT_ROUGHNESS = .073;
+		CLEARCOAT = tinted ? .11 : .62;
+		SPECULAR = tinted ? .41 : .34;
 	}
 	vec3 bounce = base*(.04+.067*max(0.,wn.y))*(.3+.7*daylight);
 	// Darker lower panels pick up occlusion from the sill and road.
@@ -162,5 +167,5 @@ void fragment() {
 	if (fastback) ALPHA = max(ALPHA,.79+.17*(1.-smoothstep(.014,.021,abs(local_pos.z-.694+.29*(local_pos.y-1.)))));
 #endif
 	EMISSION = bounce + refl * (fres+(tinted ? .11 : .052)+.112*horizon) * gloss * reflection_strength
-		+ sun_color * (spec * 0.22 + glint * flake_amt * 0.7) * clamp(daylight, 0.0, 1.2) * (tinted ? 0.9 : 1.0);
+		+ sun_color * (spec * 0.14 + glint * flake_amt * 0.7) * clamp(daylight, 0.0, 1.2) * (tinted ? 0.9 : 1.0);
 }

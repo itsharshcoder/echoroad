@@ -60,7 +60,7 @@ func coat(node:MeshInstance3D)->void:
 	shadow.mesh=plane
 	shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shadow)
-	shadow.position.y=.034
+	shadow.position.y=.027
 
 func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	body=spec.body
@@ -176,6 +176,19 @@ func fastback_trim()->void:
 		var corner:=Vector3(sign_x*.089,.725,-2.207)
 		g.rod("silver",corner,Vector3(0,.67,-2.211),.009,.008,Color.WHITE,8)
 		g.rod("steel",corner+Vector3.UP*.014,Vector3(0,.696,-2.211),.006,.005,Color.WHITE,8)
+	# Shallow smoked covers follow the chevron of the three rear lamps.
+	for side in [-1.,1.]:
+		for centre in [.488,.608,.728]:
+			var prev_a:=Vector3.ZERO
+			var prev_b:=Vector3.ZERO
+			for row in [Vector2(.818,2.5),Vector2(.86,2.47),Vector2(.94,2.42),Vector2(1.012,2.448)]:
+				var h:float=row.x
+				var x:float=centre+absf(h-.925)*.33
+				var a:=Vector3(side*(x-.034),h,row.y-1.41*pow(maxf(0.,x-.599),2))
+				var c:=Vector3(side*(x+.034),h,row.y-1.41*pow(maxf(0.,x-.531),2))
+				if prev_a!=Vector3.ZERO:g.quad("lens",prev_a,prev_b,c,a)
+				prev_a=a
+				prev_b=c
 	trim_mesh=g.finish(shell,"Fastback trim")
 
 func import_body(scene:PackedScene)->Mesh:

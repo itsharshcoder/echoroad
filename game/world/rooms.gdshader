@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform sampler2D sky_tex : filter_linear_mipmap, repeat_enable;
 render_mode cull_disabled;
 
 // Unit-depth rooms behind each pane. Resolve the view in the pane's UV
@@ -52,7 +53,9 @@ void fragment() {
 	float frame = smoothstep(.009,.021,rail);
 	float blinds = 1.-.35*step(.63,seed)*step(.53,fract(UV.y*9.))*step(.53,UV.y);
 	float fresnel = pow(1.-abs(dot(NORMAL,VIEW)),3.);
-	vec3 sky = vec3(.07,.13,.17)*(.15+.77*fresnel)*(1.-evening);
+	vec3 ray_sky=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+	vec2 uv_sky=vec2(atan(ray_sky.x,ray_sky.z)*.159155+.5,acos(clamp(ray_sky.y,-1.,1.))*.31831);
+	vec3 sky=(min(textureLod(sky_tex,uv_sky,3.).rgb,vec3(.92))*.41+vec3(.04,.08,.096))*(.38+.62*fresnel)*(1.-evening);
 	ALBEDO = mix(room,vec3(.36,.28,.19)*folds,drape)*frame;
 	ROUGHNESS = .2;
 	SPECULAR = .36;

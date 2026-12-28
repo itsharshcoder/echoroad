@@ -39,6 +39,7 @@ func populate(road_node:Node3D,builder:RefCounted)->void:
 	landmarks()
 	promenade()
 	promenade_props()
+	preload("res://world/forecourt.gd").new().build(self)
 	preload("res://world/boulevard.gd").new().build(road,g)
 	marina()
 	mountains()
@@ -128,6 +129,7 @@ func foliage_meshes()->void:
 			var x:float=(9.0 if s>0 else 13.5)*s
 			if x<-20.0:continue
 			var p:Vector3=road.land(d,x)
+			if s<0. and absf(d-62.)<8.:continue
 			if s<0. and absf(d-44.)<4.:p=road.land(49.2,x)
 			if s>0:p=road.land(d,11.78+.32*sin(i))
 			var size:=1.08+.31*sin(i*2.5+s)
@@ -578,7 +580,7 @@ func storefront(o:Vector3,b:Basis,side:float,width:float,id:int,accent:Color,lig
 func shop_label(at:Vector3,b:Basis,side:float,text:String,col:Color)->void:
 	var label:=Label3D.new()
 	label.text=text
-	if text in ["GELATO","SURF HIRE","LIME BAR","MARINA"]:label.set_meta("promenade",true)
+	if text in ["BAY   FUEL","GELATO","SURF HIRE","LIME BAR","MARINA"]:label.set_meta("promenade",true)
 	label.font_size=64
 	label.pixel_size=.009 if text.length()>7 else .0072
 	label.outline_size=3
@@ -876,6 +878,7 @@ func beach_and_rocks()->void:
 		var x:float=-random.randf_range(19.0,34.0)
 		var p:Vector3=road.land(d,x)
 		var s:=random.randf_range(.5,1.9)
+		if absf(d-62.)<11. and x>-28.:continue
 		rock(p-Vector3.UP*s*.25,Vector3(s*random.randf_range(.9,1.6),s*.75,s*random.randf_range(.9,1.5)),Color(.9,.86,.8))
 	# Beach umbrellas and loungers.
 	for i in 14:
@@ -884,7 +887,7 @@ func beach_and_rocks()->void:
 		if (f>.407 and f<.706) or absf(road.bypass(d))>2.0 or road.valley(d)>.02:continue
 		var x:float=-random.randf_range(15.5,22.0)
 		var p:Vector3=road.land(d,x)
-		if p.y<-0.2:continue
+		if p.y<-0.2 or absf(d-62.)<9.:continue
 		var col:Color=CLOTH[i%CLOTH.size()]
 		g.rod("steel",p,p+Vector3.UP*2.5,.035,.035,Color.WHITE,5)
 		for k in 8:
@@ -1086,11 +1089,13 @@ func promenade()->void:
 		var p:Vector3=road.pos(d,side*9.2)
 		g.rod("metal",p-Vector3.UP*.12,p+Vector3.UP*5.2,.064,.039)
 		var col:Color=[Color("f07448"),Color("208687"),Color("ecbf4b")][i%3]
-		for j in 3:
-			var a:=p+Vector3.UP*(4.98-j*.69)
-			var width:Vector3=b.x*side*.86
-			var low:=a-Vector3.UP*.69
-			g.quad("fabric",a,a+width,low+width,low,col if j!=1 else white)
+		# Curled canvas pennants with stitched hems.
+		for j in 10:
+			var a:=p+Vector3.UP*(5.-j*.195)+b.z*sin(j*.72)*.078
+			var c:=p+Vector3.UP*(5.-(j+1)*.195)+b.z*sin((j+1)*.72)*.078
+			var w:Vector3=b.x*side*.86
+			g.quad("fabric",a,a+w,c+w,c,col.darkened(.27))
+			g.quad("fabric",a+w,c+w,c+w*.94,a+w*.94,white)
 		g.rod("white",p+Vector3.UP*5.03,p+Vector3.UP*5.03+b.x*side*.91,.027)
 	for i in 6:
 		var d:=16.+i*19.8
@@ -1125,12 +1130,12 @@ func promenade()->void:
 						g.quad("white",prev,end,end+Vector3.UP*(3.23-end.y+foot.y),prev+Vector3.UP*(3.23-prev.y+foot.y),tone)
 						g.rod("white",prev,end,.069,.069,white,5)
 						prev=end
-			g.box("white",base-b.x*.72,Vector3(1.73,.19,span+.18),white,b)
+			g.box("kerb",base-b.x*.72,Vector3(1.73,.19,span+.18),Color("d3c9b9"),b)
 			for k in 11:
 				var post:=deck+b.z*span*(k*.1-.5)
-				g.box("white",post+Vector3.UP*.54,Vector3(.044,1.06,.044),white,b)
+				g.box("metal",post+Vector3.UP*.54,Vector3(.041,1.06,.041),Color("736d62"),b)
 			for h in [.29,.66,1.04]:
-				g.box("white",deck+Vector3.UP*h,Vector3(.065,.052,span),white,b)
+				g.box("wood" if h>1. else "metal",deck+Vector3.UP*h,Vector3(.067,.047,span),Color("a38973") if h>1. else Color("746f6a"),b)
 			if i%2==0 or f==floors-1:
 				var ledge:=base+Vector3.UP*2.92
 				var lip:=ledge-b.x*1.85-Vector3.UP*.46
@@ -1195,16 +1200,26 @@ func promenade()->void:
 		var counter:=face+Vector3.UP*1.08
 		g.box("wood",counter,Vector3(.88,.113,4.16),white,b)
 		g.box("white",counter-b.x*.81+Vector3.UP*.66,Vector3(.31,.062,3.93),white,b)
-		for k in 11:
-			var bottle:=counter-b.x*.82+Vector3.UP*.69+b.z*(k-5)*.271
-			var ink:Color=CLOTH[(j+k*3)%CLOTH.size()]
-			var neck:=bottle+Vector3.UP*(.215+.069*sin(2.*k))
-			g.rod("white",bottle,neck,.065,.067,ink,6)
-			g.rod("white",neck,neck+Vector3.UP*.1,.057,.028,white,6)
+		# A glazed back bar with inset shelving and brass catches.
+		for k in 9:
+			var bottle:=counter-b.x*.81+Vector3.UP*.695+b.z*(k-4)*.344
+			var neck:=bottle+Vector3.UP*(.235+.053*sin(2.*k))
+			g.rod("glass",bottle,neck,.064,.062,white,16)
+			g.rod("glass",neck,neck+Vector3.UP*.058,.062,.026,white,16)
+			g.rod("glass",neck+Vector3.UP*.058,neck+Vector3.UP*.144,.026,.024,white,14)
+			g.rod("metal",neck+Vector3.UP*.136,neck+Vector3.UP*.164,.027,.027,trim,14)
+			g.rod("fabric",bottle+Vector3.UP*.049,bottle+Vector3.UP*.164,.065,.065,Color("cba670") if k%2 else white,16)
 		for k in 3:
-			var jar:=counter+b.z*(k*.41+.33)+Vector3.UP*.061
-			g.rod("white",jar,jar+Vector3.UP*.261,.104,.13,CLOTH[(j+k)%CLOTH.size()],8)
-			g.rod("white",jar+Vector3.UP*.261,jar+Vector3.UP*.306,.143,.074,white,8)
+			var at:=counter-b.x*.671+Vector3.UP*.986+b.z*(k-1)*1.24
+			g.box("window",at,Vector3(.036,.61,1.22),Color("e6bd85a0"),b)
+			for edge in [-.61,.61]:
+				g.box("wood",at+b.z*edge,Vector3(.071,.66,.038),trim,b)
+			g.box("metal",at+b.x*.053+b.z*.49,Vector3(.063,.127,.024),white,b)
+		for side in [-1.,1.]:
+			var end:Vector3=counter+b.z*2.08*side
+			g.rod("wood",end-b.x*.44,end+b.x*.44,.057,.057,white,16)
+		g.rod("wood",counter+b.x*.434-b.z*2.08,counter+b.x*.434+b.z*2.08,.056,.056,white,16)
+		g.box("bulb",face+Vector3.UP*2.543,Vector3(.052,.024,3.64),white,b)
 		var roof:=p+Vector3.UP*3.33
 		kiosk_joinery(face,b,trim,white)
 		g.box("wood",roof-Vector3.UP*.135,Vector3(3.57,.33,4.56),trim,b)
@@ -1248,7 +1263,12 @@ func marina()->void:
 			g.quad("white",a,b,b*keel-Vector3.UP*.99,a*keel-Vector3.UP*.99,hull)
 			g.quad("white",a,b,b*Vector3(0,1,1),a*Vector3(0,1,1),hull)
 			g.rod("white",a,b,.087,.087,trim,5)
-		g.box("white",Vector3(.99*s,1.57,1.6),Vector3(.04,.35,3.92),trim)
+		for j in 4:
+			g.box("glass",Vector3(.99*s,1.57,.16+j*.94),Vector3(.04,.35,.82),trim)
+		for j in 5:
+			var foot:=Vector3(s*1.34,1.02,j*1.58-2.48)
+			g.rod("metal",foot,foot+Vector3.UP*.55,.026,.026,hull,6)
+			if j<4:g.rod("metal",foot+Vector3.UP*.55,foot+Vector3.UP*.55+Vector3.BACK*1.58,.025,.025,hull,6)
 	g.box("white",Vector3(0,1.42,1.6),Vector3(1.95,.91,4.43),hull)
 	g.box("white",Vector3(0,1.89,1.6),Vector3(2.22,.15,4.56),hull)
 	g.rod("white",Vector3(0,1.,-.97),Vector3(0,16.3,-.97),.103,.061,hull,6)
@@ -1269,7 +1289,9 @@ func marina()->void:
 					corner+=Vector3(bulge+.44*uv.x,0,uv.x*sheet)*(1.-uv.y*.982)
 					corners.append(corner)
 				var color:=trim if (j==0 and i==8) else (Color("e8693e") if j==0 and i==9 else hull)
-				g.quad("white",corners[0],corners[1],corners[2],corners[3],color)
+				g.quad("fabric",corners[0],corners[1],corners[2],corners[3],color.darkened(.13 if k%2 else .04))
+				if k==4:g.rod("wood",corners[1],corners[2],.027,.024,trim,6)
+				if i%3==0:g.rod("fabric",corners[0],corners[1],.024,.024,trim,5)
 	var source:MeshInstance3D=g.finish(road,"Cutter")
 	source.visible=false
 	var boats:=MultiMesh.new()
