@@ -29,12 +29,13 @@ func populate(road_node:Node3D,builder:RefCounted)->void:
 	valley_basin()
 	valley_props()
 	landmarks()
+	promenade()
 	mountains()
 	east_ranges()
 	flush_models()
 
 func materials()->void:
-	road.foliage_mat("palm_leaf",Color(0.34,0.56,0.19),2.0,{"translucency":0.92,"sway":0.5,"wind_time":0.95,"flutter":0.22,"roughness":0.52,"alpha_cut":0.4})
+	road.foliage_mat("palm_leaf",Color(0.34,0.56,0.19),2.0,{"canopy":canopy("frond"),"translucency":0.62,"sway":0.5,"wind_time":0.95,"flutter":0.22,"roughness":0.52,"alpha_cut":0.4})
 	road.foliage_mat("cedar",Color(.29,.44,.29),4.,{"canopy":canopy("cedar"),"sway":.19,"alpha_cut":.28})
 	var sprig:=canopy("sprig")
 	road.foliage_mat("leaf_a",Color(0.25,0.48,0.16),1.0,{"canopy":sprig,"translucency":0.76,"sway":0.12,"wind_time":1.1,"flutter":0.16,"alpha_cut":0.31})
@@ -86,7 +87,7 @@ func foliage_meshes()->void:
 			# Coast: palms lean over the beach and along the cliff side.
 			if side<0 and random.randf()<.45:continue
 		if town:x=side*random.randf_range(11.85,12.9)
-		if absf(x-road.bypass(d))<6.5:continue
+		if absf(x-road.bypass(d))<6.5 or (d<131. and x>-20. and x<29.):continue
 		var p:Vector3=road.land(d,x)
 		if p.y<-.85:continue
 		var size:=random.randf_range(.72,1.5)
@@ -109,15 +110,15 @@ func foliage_meshes()->void:
 			else:palms.append(xf)
 	# Hero palms lining the beach promenade near the start.
 	for i in 12:
-		var d:float=8.0+i*13.0
+		var d:float=7.0+i*12.8+sin(i*1.67)*3.3
 		if road.valley(d)>.02:continue
 		for s in [-1.0,1.0]:
 			if absf(road.bypass(d))>1.0:continue
 			var x:float=(9.0 if s>0 else 13.5)*s
 			if x<-20.0:continue
 			var p:Vector3=road.land(d,x)
-			if s>0:p=road.pos(d,12.4,-.2)
-			var size:=1.05+0.12*sin(i*1.7)
+			if s>0:p=road.land(d,10.5+1.2*sin(i))
+			var size:=.96+.26*sin(i*2.5+s)
 			palms.append(Transform3D(Basis(Vector3.UP,i*.71).scaled(Vector3.ONE*size),p-Vector3.UP*.25))
 	# Grass and flowers crowd the verges.
 	for i in 2600:
@@ -151,6 +152,15 @@ func foliage_meshes()->void:
 		var xf:=Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3.ONE*sc),p)
 		if i%5==0:blooms.append(xf)
 		else:tufts.append(xf)
+	var verge:=RandomNumberGenerator.new()
+	verge.seed=7204
+	for i in 118:
+		var d:=verge.randf_range(3.,148.)
+		var x:=verge.randf_range(11.2,14.3) if i%3 else -verge.randf_range(12.8,14.5)
+		var p:Vector3=road.land(d,x)
+		var size:=verge.randf_range(.58,1.24)
+		var axes:=Basis(Vector3.UP,verge.randf()*TAU).scaled(Vector3(size*1.15,size*1.18,size))
+		bushy.append(Transform3D(axes,p-Vector3.UP*.16))
 	instances(palms,palm_mesh,160.0)
 	instances(trees,tree_mesh,190.0)
 	instances(bushy,bush_mesh,90.0)
@@ -210,35 +220,35 @@ func instances(transforms:Array[Transform3D],mesh:Mesh,reach:float)->void:
 		road.add_child(obj)
 
 func make_palm()->Mesh:
-	var lean:=Vector3(.9,0,.25)
+	var lean:=Vector3(1.46,0,.36)
 	var pts:Array[Vector3]=[]
 	var seg:=9
 	for i in seg+1:
 		var t:=float(i)/seg
 		pts.append(Vector3(lean.x*t*t*1.15,9.4*t,lean.z*t*t*1.15))
 	for i in seg:
-		var r0:=lerpf(.27,.135,float(i)/seg)
-		var r1:=lerpf(.27,.135,float(i+1)/seg)
+		var r0:=lerpf(.238,.113,float(i)/seg)
+		var r1:=lerpf(.238,.113,float(i+1)/seg)
 		g.rod("bark",pts[i],pts[i+1],r0,r1,Color(.9,.84,.74),7)
 	var top:Vector3=pts[seg]
 	g.ball("bark",top-Vector3.UP*.12,.3,Color(.66,.58,.46),7,4)
-	for i in 17:
-		var ang:=TAU*i/17.0+random.randf_range(-.12,.12)
+	for i in 25:
+		var ang:=i*2.39996+random.randf_range(-.12,.12)
 		var side:=Vector3(cos(ang),0,sin(ang))
 		var normal:=side.cross(Vector3.UP)
-		var droop:=random.randf_range(.55,1.0)
-		var length:=random.randf_range(3.3,4.7)
-		var tilt:=random.randf_range(.35,.85)
+		var droop:=.86+.43*cos(i*1.76)
+		var length:=random.randf_range(3.22,4.38)
+		var tilt:=random.randf_range(.44,1.43)
 		var prev_l:=top+side*.1
 		var prev_r:=top+side*.1+normal*.03
 		var steps:=5
 		for j in steps:
 			var t0:=float(j)/steps
 			var t1:=float(j+1)/steps
-			var c0:=top+side*(t0*length)+Vector3.UP*(sin(t0*PI*.55)*tilt*1.5-t0*t0*droop*2.3)
-			var c1:=top+side*(t1*length)+Vector3.UP*(sin(t1*PI*.55)*tilt*1.5-t1*t1*droop*2.3)
-			var w0:float=0.16+0.5*sin(clampf(t0,0.05,1.0)*PI)
-			var w1:float=0.16+0.5*sin(clampf(t1,0.05,1.0)*PI)
+			var c0:=top+side*(t0*length)+Vector3.UP*(sin(t0*PI*.65)*tilt*1.84-t0*t0*droop*2.84)
+			var c1:=top+side*(t1*length)+Vector3.UP*(sin(t1*PI*.65)*tilt*1.84-t1*t1*droop*2.84)
+			var w0:float=0.44+0.34*sin(clampf(t0,0.05,1.0)*PI)
+			var w1:float=0.44+0.34*sin(clampf(t1,0.05,1.0)*PI)
 			var l0:=c0-normal*w0
 			var r0:=c0+normal*w0
 			var l1:=c1-normal*w1
@@ -635,7 +645,7 @@ func flush_models()->void:
 				node.visibility_range_end=reach
 				node.visibility_range_end_margin=8.0
 				road.add_child(node)
-				if name in ["basket","planter","potted","bucket","buoy","pot","diya","ceramic","crate","table"]:road.small_props.append(node)
+				if name in ["lamp","bench","basket","planter","potted","bucket","buoy","pot","diya","ceramic","crate","table"]:road.small_props.append(node)
 				if not road.props.has(name):road.props[name]=node
 		root.free()
 
@@ -833,6 +843,7 @@ func beach_and_rocks()->void:
 	# Fishing boats pulled onto the sand.
 	for i in 6:
 		var d:float=30.0+i*95.0
+		if d<133.:continue
 		var f:float=road.frac(d)
 		if (f>.407 and f<.706) or absf(road.bypass(d))>2.0 or road.valley(d)>.02:continue
 		var p:Vector3=road.land(d,-14.2)
@@ -870,6 +881,94 @@ func boat(p:Vector3,idx:int)->void:
 
 # ---------------------------------------------------------------- landmarks
 
+func promenade()->void:
+	# Keep the active route and its shoulders free. The upper terraces step up
+	# the bank, while the waterside path follows the gradient of the road.
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=455
+	var white:=Color("fff3dc")
+	var blue:=Color("276775")
+	for i in 44:
+		var d:=i*3.
+		for side in [-1.,1.]:
+			var inside:float=side*8.44
+			var outside:float=side*(12.6 if side<0 else 10.75)
+			g.quad("cobble",road.pos(d,inside,-.05),road.pos(d,outside,-.05),road.pos(d+3.,outside,-.05),road.pos(d+3.,inside,-.05),Color("dfd4be"))
+			if side>0:
+				g.quad("brick",road.pos(d,outside,-.52),road.pos(d,outside,1.05),road.pos(d+3.,outside,1.05),road.pos(d+3.,outside,-.52),white)
+				g.quad("kerb",road.pos(d,10.57,1.06),road.pos(d,11.13,1.06),road.pos(d+3.,11.13,1.06),road.pos(d+3.,10.57,1.06),white)
+	for i in 7:
+		var d:=14.+i*17.8
+		var side:=1. if i%2 else -1.
+		var b:Basis=road.orient(d)
+		var p:Vector3=road.pos(d,side*9.2)
+		g.rod("metal",p-Vector3.UP*.12,p+Vector3.UP*5.2,.064,.039)
+		var col:Color=[Color("f07448"),Color("208687"),Color("ecbf4b")][i%3]
+		for j in 3:
+			var a:=p+Vector3.UP*(4.98-j*.69)
+			var width:Vector3=b.x*side*.86
+			var low:=a-Vector3.UP*.69
+			g.quad("fabric",a,a+width,low+width,low,col if j!=1 else white)
+		g.rod("white",p+Vector3.UP*5.03,p+Vector3.UP*5.03+b.x*side*.91,.027)
+	for i in 6:
+		var d:=16.+i*19.8
+		var b:Basis=Basis.looking_at(road.tangent(d),Vector3.UP)
+		var p:Vector3=road.pos(d,20.+rng.randf_range(0.,3.),2.3)
+		var floors:=2+(i%3)
+		var tone:Color=[Color("f1deb0"),Color("efece1"),Color("e5a47b"),Color("ede9db")][i%4]
+		var trim:Color=blue if i%2 else Color("955637")
+		var span:=rng.randf_range(10.,15.4)
+		g.box("brick",p-Vector3.UP*1.96,Vector3(9.6,4.,span+.43),white,b)
+		g.box("plaster",p+Vector3.UP*floors*1.65,Vector3(9.,floors*3.3,span),tone,b)
+		for f in floors:
+			var base:=p-b.x*4.56+Vector3.UP*(f*3.3)
+			var step:=span/4.
+			for k in 4:
+				var door:=base+b.z*step*(k-1.5)+Vector3.UP*1.32
+				g.box("window",door,Vector3(.14,2.42,step*.58),room_tint(i+142,f,k),b)
+				for edge in [-1.,1.]:
+					g.box("wood",door+b.z*edge*step*.361,Vector3(.17,2.44,.37),trim,b)
+			var deck:=base-b.x*1.39
+			g.box("white",base-b.x*.72,Vector3(1.73,.19,span+.18),white,b)
+			for k in 11:
+				var post:=deck+b.z*span*(k*.1-.5)
+				g.box("white",post+Vector3.UP*.54,Vector3(.044,1.06,.044),white,b)
+			for h in [.29,.66,1.04]:
+				g.box("white",deck+Vector3.UP*h,Vector3(.065,.052,span),white,b)
+			if i%2==0 or f==0:
+				var ledge:=base+Vector3.UP*2.92
+				var lip:=ledge-b.x*1.85-Vector3.UP*.46
+				var end:Vector3=b.z*span*.5
+				g.quad("fabric",ledge-end,ledge+end,lip+end,lip-end,trim)
+				g.quad("fabric",lip-end,lip+end,lip+end-Vector3.UP*.18,lip-end-Vector3.UP*.18,white)
+		var peak:=p+Vector3.UP*floors*3.3
+		var roof:=b.z*(span*.5+.37)
+		for side in [-1.,1.]:
+			var edge:=peak+b.x*side*5.06
+			var ridge:=peak+Vector3.UP*1.66
+			g.quad("roof",edge-roof,edge+roof,ridge+roof,ridge-roof,Color("d99879"))
+			var gable:Vector3=peak+roof*side
+			g.tri("plaster",gable-b.x*5.,gable+b.x*5.,gable+Vector3.UP*1.66,tone)
+	for j in 4:
+		var d:float=[25.,44.,94.,113.][j]
+		var b:Basis=Basis.looking_at(road.tangent(d),Vector3.UP)
+		var p:Vector3=road.land(d,-16.5)
+		var trim:Color=blue if j%2 else Color("cf6443")
+		g.box("wood",p+Vector3.UP*1.5,Vector3(3.2,3.5,4.43),white,b)
+		g.box("roof",p+Vector3.UP*3.34,Vector3(4.28,.27,5.03),trim,b)
+		var face:=p+b.x*1.67
+		g.box("window",face+Vector3.UP*1.92,Vector3(.13,1.52,3.47),Color("ffcb8da8"),b)
+		g.box("wood",face+Vector3.UP*1.09,Vector3(.86,.136,4.16),trim,b)
+		g.box("sign",face+Vector3.UP*3.05,Vector3(.32,.62,4.25),trim,b)
+		shop_label(face+b.x*.2+Vector3.UP*3.06,b,-1.,["GELATO","SURF HIRE","LIME BAR","MARINA"][j],white)
+		for k in 9:
+			var aw:=face+Vector3.UP*2.77+b.z*(k-4.5)*.48
+			var end:=aw+b.x*1.34-Vector3.UP*.43
+			g.quad("fabric",aw,aw+b.z*.48,end+b.z*.48,end,trim if k%2 else white)
+	var block:MeshInstance3D=g.finish(road,"Marina terraces and kiosks")
+	block.visibility_range_end=218.
+	road.small_props.append(block)
+
 func landmarks()->void:
 	# Lighthouse on the headland (unchanged landmark position).
 	var base:=Vector3(-44,0,-179)
@@ -905,7 +1004,7 @@ func landmarks()->void:
 			g.ball("bulb",p+pv*1.25+Vector3.UP*(py+3.42),.17,Color.WHITE,7,5)
 	g.finish(road,"Pier").visibility_range_end=224.0
 	# Ferris wheel on the beach near the promenade.
-	ferris_wheel(Vector3(-33.0,0.0,-62.0))
+	ferris_wheel(Vector3(-28.0,7.6,-68.0))
 	# Clock tower rising over the bazaar.
 	clock_tower(road.length*.52)
 	g.finish(road,"Clock and skyline").visibility_range_end=430.
@@ -915,41 +1014,87 @@ func landmarks()->void:
 
 
 func ferris_wheel(center:Vector3)->void:
-	var radius:=15.5
-	var hub:=center+Vector3(0,radius+2.4,0)
-	# Static support frame.
-	for sz in [-1.0,1.0]:
-		for sx in [-1.0,1.0]:
-			g.rod("steel",center+Vector3(sx*2.6,0,sz*6.5),hub,0.34,0.28,Color(.86,.88,.92),7)
-	g.box("kerb",center+Vector3(0,.2,0),Vector3(9.0,.5,17.0),Color(.8,.8,.8),Basis.IDENTITY)
+	var frame:=Node3D.new()
+	frame.name="Seafront observation wheel"
+	frame.position=center
+	frame.rotation.y=-.61
+	road.add_child(frame)
+	var radius:=13.6
+	var pivot:=Vector3.UP*16.82
+	var enamel:=Color("f4efe0")
+	var blue:=Color("276f86")
+	g.box("kerb",Vector3.DOWN*3.25,Vector3(10.,6.8,22.4))
+	g.box("wood",Vector3.UP*.24,Vector3(10.16,.22,22.56))
+	for side in [-1.,1.]:
+		var axis:Vector3=Vector3.RIGHT*side
+		var joint:=pivot+axis*2.38
+		for foot in [-1.,1.]:
+			var p:Vector3=axis*3.58+Vector3.BACK*foot*7.9
+			g.rod("white",p,joint,.49,.29,enamel,10)
+			g.box("metal",p+Vector3.UP*.55,Vector3(1.31,1.23,1.29))
+		g.rod("white",joint-axis*.7,joint+axis*.5,1.26,1.06,enamel,24)
+		g.rod("white",joint+axis*.5,joint+axis*.55,.89,.87,blue,24)
+		g.rod("bulb",joint+axis*.55,joint+axis*.59,.32,.32,Color.WHITE,16)
+		for j in 10:
+			var p:Vector3=axis*4.73+Vector3.BACK*(j*2.3-10.4)
+			g.rod("steel",p,p+Vector3.UP*1.51,.044)
+		g.box("white",axis*4.73+Vector3.UP*1.51,Vector3(.08,.09,21.))
+	g.finish(frame,"Foundations and legs").visibility_range_end=285.
 	var rot:=Node3D.new()
-	g.finish(road,"Coastal wheel supports").visibility_range_end=335.
-	rot.name="FerrisWheel"
-	rot.position=hub
-	road.add_child(rot)
-	# Rotating rim, spokes and gondolas built in local space around X axis.
-	for ring in [-1.2,1.2]:
-		var prev:=Vector3(ring,radius,0)
-		for i in range(1,41):
-			var a:=TAU*i/40.0
-			var cur:=Vector3(ring,cos(a)*radius,sin(a)*radius)
-			g.rod("gold" if ring>0 else "steel",hub+prev,hub+cur,.13,.13,Color.WHITE,5)
-			prev=cur
-	for i in 20:
-		var a:=TAU*i/20.0
-		for ring in [-1.2,1.2]:
-			g.rod("steel",hub+Vector3(ring,0,0),hub+Vector3(ring,cos(a)*radius,sin(a)*radius),.07,.07,Color.WHITE,4)
-	for i in 20:
-		var a:=TAU*i/20.0
-		var c:Vector3=hub+Vector3(0,cos(a)*(radius+.9),sin(a)*(radius+.9))
-		var col:Color=[Color(.95,.28,.22),Color(1,.78,.2),Color(.2,.68,.86),Color(.3,.8,.48),Color(.9,.45,.75)][i%5]
-		g.ball("gold",c,.78,col,7,4,Vector3(1.0,.9,.9))
-		g.box("steel",hub+Vector3(0,cos(a)*(radius+.2),sin(a)*(radius+.2)),Vector3(2.7,.1,.1),Color.WHITE,Basis.IDENTITY)
-	g.rod("steel",hub+Vector3(-1.8,0,0),hub+Vector3(1.8,0,0),.75,.75,Color.WHITE,10)
-	var rot_node:MeshInstance3D=g.finish(rot,"Ferris rotor")
-	rot_node.position=-hub
-	rot_node.visibility_range_end=335.
+	frame.add_child(rot)
+	rot.position=pivot
 	road.ferris=rot
+	for i in 72:
+		var a:=Vector3.UP.rotated(Vector3.RIGHT,TAU*i/72.)
+		var b:=Vector3.UP.rotated(Vector3.RIGHT,TAU*(i+1)/72.)
+		for side in [-1.,1.]:
+			var off:Vector3=Vector3.RIGHT*side*1.48
+			for r in [radius,radius-.94]:
+				g.rod("white",off+a*r,off+b*r,.104,.104,enamel,5)
+			g.rod("white",off+a*(radius if i%2 else radius-.94),off+b*(radius-.94 if i%2 else radius),.047,.047,enamel,4)
+			if i%2==0:
+				g.rod("steel",off*.67+a*.78,off+a*(radius-.94),.04,.04,Color.WHITE,4)
+			g.rod("white",off*.7+a*3.2,off*.7+b*3.2,.084,.084,blue,5)
+			if side>0:
+				var led:=off+Vector3.RIGHT*.12
+				g.rod("bulb",led+a*radius,led+b*radius,.037,.037,Color.WHITE,4)
+		if i%4==0:
+			g.rod("steel",a*radius-Vector3.RIGHT*1.67,a*radius+Vector3.RIGHT*1.67,.11,.11)
+	g.rod("steel",Vector3.LEFT*2.4,Vector3.RIGHT*2.4,.83)
+	var truss:MeshInstance3D=g.finish(rot,"Trussed rims")
+	truss.visibility_range_end=285.
+	road.small_props.append(truss)
+	for i in 36:
+		var a:=Vector3.UP.rotated(Vector3.RIGHT,TAU*i/36.)
+		var b:=Vector3.UP.rotated(Vector3.RIGHT,TAU*(i+1)/36.)
+		g.rod("white",a*radius,b*radius,.19,.19,enamel,4)
+		if i%2==0:g.rod("white",Vector3.ZERO,a*radius,.062,.062,enamel,4)
+	road.simple_rim=g.finish(rot,"Low rim")
+	road.simple_rim.visibility_range_end=205.
+	# One upright gondola mesh with two-tone panels and panoramic glazing.
+	g.rod("steel",Vector3.ZERO,Vector3.DOWN*.46,.08)
+	g.rod("white",Vector3.DOWN*.52,Vector3.DOWN*.36,1.04,.72,enamel,12)
+	g.rod("glass",Vector3.DOWN*1.55,Vector3.DOWN*.52,.92,1.01,Color.WHITE,12)
+	g.rod("white",Vector3.DOWN*1.98,Vector3.DOWN*1.53,.68,.97,Color.WHITE,12)
+	g.rod("white",Vector3.DOWN*1.57,Vector3.DOWN*1.46,.98,.98,enamel,12)
+	for j in 6:
+		var v:=Vector3.RIGHT.rotated(Vector3.UP,j*TAU/6.)
+		g.rod("white",v*.94-Vector3.UP*1.51,v*1.02-Vector3.UP*.49,.036,.036,enamel,4)
+	var source:MeshInstance3D=g.finish(frame,"Cabin prototype")
+	source.visible=false
+	var cabins:=MultiMesh.new()
+	cabins.transform_format=MultiMesh.TRANSFORM_3D
+	cabins.use_colors=true
+	cabins.mesh=source.mesh
+	cabins.instance_count=18
+	var node:=MultiMeshInstance3D.new()
+	node.multimesh=cabins
+	node.visibility_range_end=270.
+	frame.add_child(node)
+	road.cabins=cabins
+	for i in 18:
+		cabins.set_instance_color(i,[Color("d4503e"),Color("f7f1d7"),Color("2aabb8"),Color("ffc656")][i%4])
+	road.turn_wheel(0.)
 
 func clock_tower(d:float)->void:
 	var base:Vector3=road.pos(d,18.2,0.0)

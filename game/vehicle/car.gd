@@ -73,7 +73,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	g.mat("black","040508",.62)
 	g.mat("steel","9aa0a8",.26,.8)
 	g.mat("chrome","888f96",.08,.9)
-	g.mat("silver","e6eaef",.26,.38,.09)
+	g.mat("silver","cfd3d4",.24,.55,.055)
 	g.mat("alloy","9ea8b3",.31,.44)
 	g.mat("lamp","d6f4ff",.14,.25,2.8)
 	# Shells are thin single-layer skins: render both faces so no panel can drop out.
@@ -83,7 +83,7 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	g.mat("red","dd0208",.22,.1,1.5)
 	brake=g.mats.red
 	g.mat("grid","22252c",.5,.5)
-	g.mat("disc","7b8188",.42,.43,.035)
+	g.mat("disc","484951",.48,.55,.022)
 	g.mat("caliper","ffc233",.35,.4,0.4)
 	g.mat("leather","2a1c18",.72,.05)
 	g.mat("screen","0e2733",.1,.5,0.5)
@@ -157,9 +157,9 @@ func sport_trim()->void:
 		var pipe:=Vector3(s*.612,.255,1.944)
 		g.rod("chrome",pipe-Vector3.BACK*.156,pipe,.069,.071,Color.WHITE,16)
 		g.rod("black",pipe,pipe+Vector3.BACK*.004,.057,.057,Color.WHITE,16)
-		for j in 6:
-			var a:=j*.054
-			g.box("steel",Vector3(s*(.42+a),.265,-2.207+a*.42),Vector3(.018,.091,.023),Color.WHITE,Basis(Vector3.UP,s*.4))
+		for j in 5:
+			var a:=j*.062
+			g.box("grid",Vector3(s*(.42+a),.271,-2.19+a*.35),Vector3(.015,.086,.014),Color.WHITE,Basis(Vector3.UP,s*.4))
 	g.box("steel",Vector3(0,.726,1.948),Vector3(.063,.063,.018),Color.WHITE,Basis(Vector3.BACK,.785))
 	g.box("black",Vector3(0,.333,1.972),Vector3(.478,.133,.032))
 	var plate:=Label3D.new()
@@ -179,8 +179,8 @@ func build_panels(detail:bool)->void:
 	var width:=1.01 if coupe else (.99 if rally else .93)
 	var nose:=axle+(.88 if coupe else .81)
 	var tail:=axle+(.93 if rally else .76)
-	var belt:=.81 if coupe else (.97 if rally else .99)
-	var height:=1.3 if coupe else (1.46 if rally else 1.57)
+	var belt:=.81 if coupe else (.933 if rally else .964)
+	var height:=1.3 if coupe else (1.4 if rally else 1.49)
 	var rows:Array=[]
 	var sections:Array[float]=[-nose,-nose+.06,-nose+.18]
 	var steps:=16 if detail else 8
@@ -191,17 +191,18 @@ func build_panels(detail:bool)->void:
 	sections.append_array([tail-.21,tail-.08,tail])
 	for z in sections:
 		var gap:=absf(absf(z)-axle)
-		var arch:=.18
+		var arch:=.175
 		if gap<.4459:arch=.345+sqrt(maxf(0.,.446*.446-gap*gap))
 		var f:=smoothstep(nose-.62,nose,-z)
 		var r:=smoothstep(tail-.43,tail,z)
 		var flare:=1.-smoothstep(.22,.81,gap)
-		var x:=width*(.977+.034*flare-.155*f-.117*r)
-		var y:=maxf(arch+.042,belt-.235*f-.088*r+.032*flare+.028*z)
+		var x:=width*(.977+.034*flare-.097*f-.081*r)
+		var y:=maxf(arch+.042,belt-.179*f-.067*r+.032*flare+.028*z)
 		rows.append([Vector3(x-.076,arch,z),Vector3(x-.008,arch+.015,z),
 			Vector3(x,lerpf(arch,y,.63),z),Vector3(x+.006,y-.046,z),
 			Vector3(x-.022,y,z),Vector3(x-.09,y+.035,z),
 			Vector3(x*.6,y+.021,z),Vector3(0,y+.048,z)])
+	if detail:rows=sub_rows(rows,2)
 	skin(rows,["carbon","paint","paint","paint","paint","paint","paint"])
 	var rear_post:=.68 if coupe else (1.02 if rally else 1.4)
 	var roof_end:=tail-(.41 if coupe else .18)
@@ -229,7 +230,10 @@ func build_panels(detail:bool)->void:
 				if end*side>0:g.tri("paint",a,b,c)
 				else:g.tri("paint",b,a,c)
 		g.box("carbon",Vector3(0,.181,z),Vector3(width*1.65,.081,.126))
-	g.box("black",Vector3(0,.39,-nose-.016),Vector3(1.02,.26,.046))
+	g.box("black",Vector3(0,.39,-nose-.016),Vector3(.987,.284,.046))
+	g.box("carbon",Vector3(0,.717,tail+.009),Vector3(width*1.55,.167,.046))
+	g.box("red",Vector3(0,.761,tail+.038),Vector3(width*1.4,.016,.014))
+	g.box("chrome",Vector3(0,.695,tail+.049),Vector3(.072,.072,.016),Color.WHITE,Basis(Vector3.BACK,.785))
 	for j in (5 if detail else 2):
 		g.box("grid",Vector3(0,.303+j*.044,-nose-.046),Vector3(.97,.014,.019))
 	g.box("chrome",Vector3(0,.47,-nose-.055),Vector3(.083,.079,.024),Color.WHITE,Basis(Vector3.BACK,.785))
@@ -240,7 +244,7 @@ func build_panels(detail:bool)->void:
 		var s:float=side
 		var x:=width*s
 		var head:=belt-.382
-		var back:=belt-.228
+		var back:=.716 if not coupe else .621
 		g.box("black",Vector3(x*.639,head,-nose-.015),Vector3(.332,.116,.05))
 		g.box("lamp",Vector3(x*.637,head+.026,-nose-.048),Vector3(.301,.028,.018))
 		g.box("lamp",Vector3(x*.778,head-.005,-nose-.048),Vector3(.025,.071,.018))
@@ -248,6 +252,8 @@ func build_panels(detail:bool)->void:
 		g.box("black",Vector3(x*.62,back,tail+.015),Vector3(.446,.154,.04))
 		g.box("red",Vector3(x*.62,back+.023,tail+.044),Vector3(.426,.036,.017))
 		g.box("red",Vector3(x*.71,back-.03,tail+.044),Vector3(.236,.023,.017))
+		g.rod("black",Vector3(x*.814,head,-nose),Vector3(x*.99,head+.161,-nose+.376),.055,.036,Color.WHITE,6)
+		g.rod("lamp",Vector3(x*.813,head+.027,-nose-.055),Vector3(x*1.013,head+.17,-nose+.342),.016,.008,Color.WHITE,6)
 		g.rod("red",Vector3(x*.829,back+.024,tail+.04),Vector3(x*1.007,back+.092,tail-.43),.026,.018,Color.WHITE,5)
 		g.rod("chrome",Vector3(.563*s,.248,tail+.038),Vector3(.563*s,.248,tail+.124),.071,.063,Color.WHITE,10)
 		g.rod("black",Vector3(.563*s,.248,tail+.125),Vector3(.563*s,.248,tail+.13),.052,.052,Color.WHITE,10)
@@ -275,7 +281,37 @@ func build_panels(detail:bool)->void:
 	elif not coupe:
 		g.box("carbon",Vector3(0,height+.025,rear_post+.1),Vector3(1.44,.059,.268))
 		g.box("red",Vector3(0,height+.018,rear_post+.235),Vector3(.54,.024,.012))
-	body_mesh=g.finish(shell,"Coachwork")
+	# Roll the front and rear fascias around the corners. Apply the same
+	# curvature to lamps and trim so the seams follow the paint.
+	var mesh:=ArrayMesh.new()
+	for key in g.batches:
+		var st:SurfaceTool=g.batches[key]
+		var arrays:=st.commit_to_arrays()
+		var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+		for i in vertices.size():
+			var p:=vertices[i]
+			var end:=signf(p.z)
+			var edge:=nose if end<0 else tail
+			var weight:=smoothstep(edge-.42,edge,absf(p.z))
+			if weight<=0.:continue
+			var bend:=(.196 if end<0 else .142)*weight
+			p.z-=end*(bend*p.x*p.x+.077*weight*absf(p.y-.46))
+			p.x*=1.-.064*weight*pow(absf(p.y-.47)*2.4,2.)
+			var n:=normals[i]
+			n.x+=2.*end*bend*p.x*n.z
+			n.y+=.077*end*weight*signf(p.y-.46)*n.z
+			normals[i]=n.normalized()
+			vertices[i]=p
+		arrays[Mesh.ARRAY_VERTEX]=vertices
+		arrays[Mesh.ARRAY_NORMAL]=normals
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		mesh.surface_set_material(mesh.get_surface_count()-1,g.mats[key])
+	g.batches.clear()
+	body_mesh=MeshInstance3D.new()
+	body_mesh.mesh=mesh
+	body_mesh.name="Coachwork"
+	shell.add_child(body_mesh)
 
 func finish_car(detail:bool)->void:
 	coat(body_mesh)

@@ -33,20 +33,13 @@ void fragment() {
 	float mask = 1.0;
 	vec3 detail = vec3(1.);
 	vec2 p = UV * 2.0 - 1.0;
-	if (leaf_shape > 3.5 || (leaf_shape > .5 && leaf_shape < 1.5)) {
+	if (leaf_shape > 3.5 || (leaf_shape > .5 && leaf_shape < 2.5)) {
 		vec4 branch = texture(canopy, UV);
 		mask = branch.a;
 		detail = branch.rgb;
 	} else if (leaf_shape > 2.5) {
 		float blade = (1.0 - UV.y) * 0.9 + 0.08;
 		mask = step(abs(p.x), blade);
-	} else if (leaf_shape > 1.5) {
-		float along = UV.y;
-		float across = abs(p.x);
-		float taper = 1.0 - smoothstep(0.1, 1.0, along) * 0.8;
-		float serr = fract(along*35.-across*.92+sin(along*17.)*.5);
-		mask = step(across, taper * (.13+.87*smoothstep(.05,.4,serr)));
-		mask *= smoothstep(0.0, 0.05, along);
 	} else {
 		float a = atan(p.y,p.x);
 		mask = step(length(p),.76+.2*cos(5.*a));

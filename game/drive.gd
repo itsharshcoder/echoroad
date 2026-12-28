@@ -781,7 +781,7 @@ func _process(dt:float)->void:
 		camera.fov=52
 		motor_audio.volume_db=-80
 		ambience.update(rain,0,0,night,0,0.8,profile.data.audio,road.valley(motor.along)*.6)
-	if road.ferris:road.ferris.rotation.x+=dt*.16
+	road.turn_wheel(dt)
 	for t in road.turbines:t.rotation.z+=dt*.9
 	if birds:birds.update(dt)
 	road.follow_sea(camera.position)
@@ -891,6 +891,13 @@ func shots()->void:
 	start(0)
 	for i in 161:step_game(1.0/60)
 	await take("coast")
+	change("photo")
+	camera.position=road.pos(9.,4.65,1.96)
+	camera.look_at(road.pos(57.,-12.,4.))
+	camera.fov=54
+	await take("promenade")
+	change("drive")
+	follow(.016,true)
 	for i in 58:step_game(1.0/60)
 	await take("highway")
 	for i in 12:step_game(1./60)

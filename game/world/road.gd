@@ -29,6 +29,8 @@ var water:ShaderMaterial
 var ramp_node:MeshInstance3D
 var market_gate:MeshInstance3D
 var ferris:Node3D
+var cabins:MultiMesh
+var simple_rim:MeshInstance3D
 var turbines:Array[Node3D]=[]
 var sea_y:float=-1.6
 var lamps:Array=[] 
@@ -125,7 +127,7 @@ func valley_land(d:float,x:float)->float:
 	var h2:=pow(t2,1.37)*(52.+49.*n)+t2*(flute-.4)*21.+ledge*t2*17.+sin(t2*PI)*n2*8.
 	h2+=escarpment*(12.+21.*fold*fold)
 	h2+=smoothstep(0.0,.12,t2)*2.2*(1.0-smoothstep(.1,.25,t2))
-	return y0+.25+maxf(0.0,h2)
+	return y0+.25+maxf(0.0,h2)*smoothstep(.048,.117,frac(d))*(1.-smoothstep(.35,.403,frac(d)))
 
 # Surface grip multiplier for the tyre model.
 func surface_grip(d:float,x:float)->float:
@@ -238,9 +240,13 @@ func build()->void:
 				strip("kerb",d,e,7.8*s,8.55*s,-.015,-.16)
 				# Coastal guardrail with posts and reflectors.
 				if i%2==0:
-					g.box("metal",pos(d,7.62*s,.34),Vector3(.12,.95,.13),Color.WHITE,orient(d))
-					g.box("white",pos(d,7.62*s,.84),Vector3(.15,.15,.16),Color.WHITE,orient(d))
-					g.box("rust",pos(d,7.62*s,.845),Vector3(.14,.085,.18),Color.WHITE,orient(d))
+					var post:=pos(d,7.62*s,.34)
+					var horizontal:=crossroad(d)*.062
+					var along:=tangent(d)*.066
+					var up:=Vector3.UP
+					for offset in [horizontal,along]:
+						g.quad("metal",post-offset-up*.52,post+offset-up*.52,post+offset+up*.48,post-offset+up*.48)
+						g.quad("white",post-offset+up*.48,post+offset+up*.48,post+offset+up*.605,post-offset+up*.605)
 				for h in [.5,.69]:
 					g.quad("metal",pos(d,7.56*s,h),pos(d,7.61*s,h+.15),pos(e,7.61*s,h+.15),pos(e,7.56*s,h))
 				strip("white",d,e,7.56*s,7.71*s,.8,.8)
@@ -564,6 +570,14 @@ func show_district(d:float)->void:
 	for item in district_items:
 		item.visible=f<.102 or f>.66
 
+func turn_wheel(dt:float)->void:
+	if not ferris or not cabins:return
+	ferris.rotation.x+=dt*.054
+	for i in cabins.instance_count:
+		var a:=ferris.rotation.x+i*TAU/cabins.instance_count
+		var p:=ferris.position+Vector3.UP.rotated(Vector3.RIGHT,a)*13.6
+		cabins.set_instance_transform(i,Transform3D(Basis(Vector3.RIGHT,.019*sin(a*4.+i)),p))
+
 func shop_lights(d:float,evening:float)->void:
 	for lamp in lanterns:lamp.visible=false
 	if tier==0 or evening<.04 or not is_town(d):return
@@ -581,6 +595,7 @@ func shop_lights(d:float,evening:float)->void:
 
 func apply_quality(q:int)->void:
 	tier=q
+	simple_rim.visible=q==0
 	var steps:float=float([4.0,6.0,9.0][clampi(q,0,2)])
 	for m in g.weather_mats:
 		m.set_shader_parameter("pom_steps",steps)
@@ -588,8 +603,9 @@ func apply_quality(q:int)->void:
 		if obj is Label3D:obj.visibility_range_end=30. if q==0 else 58.
 		else:obj.visible=q>0
 	for obj in foliage:
+		obj.visible=q>0 or foliage[obj]>65.
 		obj.visibility_range_end=foliage[obj]*(.63 if q==0 else 1.)
-		obj.multimesh.visible_instance_count=ceili(obj.multimesh.instance_count*.68) if q==0 else -1
+		obj.multimesh.visible_instance_count=ceili(obj.multimesh.instance_count*.54) if q==0 else -1
 	for block in town_chunks:block.visibility_range_end=[89.,151.,211.][q]
 
 func set_weather(rain:float,night:float,golden:float)->void:
