@@ -3,6 +3,7 @@
 ## First Shift and Android frame pacing
 
 - On a fresh profile start on the road in First Shift. Offer a storm race against that exact drive. Keep its replay and checkpoint times separate from the saved best. The rematch changes the open lane at each gate and water reduces momentum.
+- Merge each translucent replay silhouette into one surface. Leave out the shadow plane and hide the Echo within 3.35 m of the player. Verify a separated replay as another Low scenario.
 - Aim for Android 8.0 and later on supported ARM hardware. The standard export template controls minimum SDK, so verify the packaged manifest in the manual workflow. No export until approval.
 - Match the active refresh rate up to 120 FPS, with a 60 FPS default. Keep physics at 60 Hz with interpolation. Auto reduces detail after two slow three-second windows and recovers resolution gradually. Confirm frame times and thermal limits on phones.
 

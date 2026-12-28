@@ -1117,9 +1117,9 @@ func shots()->void:
 	else:
 		await take("rematch")
 		command("storm")
-		for i in 600:
-			preview_steer(-3.55,21.)
-			if run.distance>82.:break
+		for i in 1200:
+			preview_steer(run.storm_lane(),16.9)
+			if run.distance>226.:break
 		await take("storm")
 	profile.data.auto=true
 	profile.data.quality=0
@@ -1129,6 +1129,11 @@ func shots()->void:
 	start(0)
 	for i in 161:step_game(1./60)
 	await take("low_coast")
+	# Keep a separated replay on screen when checking the worst-case budget.
+	if run.rival.count_frames()>0:
+		run.rival.playback(4.6,fleet.rival)
+		fleet.rival.visible=true
+		await take("low_echo")
 	world_time=95
 	start(-1)
 	motor.place(road.length*.094)

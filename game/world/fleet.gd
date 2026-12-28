@@ -49,12 +49,24 @@ func build(game:Node)->void:
 		elif i==6:police=car
 		elif i==7:van=car
 		else:
-			var mat:=StandardMaterial3D.new()
-			mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.albedo_color=Color("41f6ff75") if i==8 else Color("cda4ff66")
-			mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-			for node in car.find_children("*","MeshInstance3D",true,false):
-				node.material_override=mat
+			# Replays only need one translucent silhouette. Exclude the contact
+			# shadow quad and merge wheel and body materials into one surface.
+			var shape:=SurfaceTool.new()
+			shape.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for piece in car.find_children("*","MeshInstance3D",true,false):
+				piece.visible=false
+				if piece==car.shadow:continue
+				var local:Transform3D=car.global_transform.affine_inverse()*piece.global_transform
+				for part in piece.mesh.get_surface_count():
+					shape.append_from(piece.mesh,part,local)
+			var echo_mesh:=MeshInstance3D.new()
+			echo_mesh.mesh=shape.commit()
+			var ink:=ShaderMaterial.new()
+			ink.shader=preload("res://vehicle/echo.gdshader")
+			ink.set_shader_parameter("hue",Color("41f6ff") if i==8 else Color("bf92ff"))
+			echo_mesh.material_override=ink
+			echo_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			car.add_child(echo_mesh)
 			if i==8:blue=car
 			else:rival=car
 		car.visible=false
@@ -137,10 +149,11 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 	if blue.visible:
 		run.leg.playback(run.elapsed,blue)
 		state.ghost_target=blue.position
+		if blue.position.distance_to(state.car.position)<3.35:blue.visible=false
 	rival.visible=run.rival.count_frames()>0 and run.elapsed*20<run.rival.count_frames()
 	if rival.visible:
 		run.rival.playback(run.elapsed,rival)
-		if run.storm and rival.position.distance_to(state.car.position)<2.25:rival.visible=false
+		if rival.position.distance_to(state.car.position)<3.35:rival.visible=false
 	police.visible=run.index==3
 	if police.visible:
 		var f:float=start+(run.distance-13 if run.role==0 else run.chase)
