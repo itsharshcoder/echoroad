@@ -15,7 +15,8 @@ func init(owner:Node3D)->void:
 
 func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String)->void:
 	var tone:Color=[Color("a54e36"),Color("2e6561"),Color("9c6a39"),Color("434661")][posmod(seed_id,4)]
-	g.box("stripe",p+UP*1.67,Vector3(8.7,3.44,.46),tone,b)
+	g.box("stripe",p+UP*1.67-b.z*2.,Vector3(8.7,3.44,4.46),tone,b)
+	g.box("metal",p+UP*3.46-b.z*2.,Vector3(8.91,.15,4.61),tone.darkened(.28),b)
 	for j in 3:
 		var pane:=p+b.x*(j-1)*2.72
 		g.box("window",pane+UP*1.44+b.z*.24,Vector3(2.57,2.66,.06),Color("d6b48c98"),b)
@@ -94,13 +95,13 @@ func streets(c:Vector2i,node:Node3D,p:Vector3,n:int,lot:bool)->void:
 			front.y=world.height(front.z)
 			var idx:=rng.randi_range(0,MARKET.size()-1)
 			shopfront(node,front,b,idx,SHOPS[n] if j==0 else MARKET[idx])
-			world.block(c,Vector2(front.x,front.z),Vector2(1.48,4.5))
+			world.block(c,Vector2(front.x-b.z.x*1.4,front.z),Vector2(2.91,4.5))
 	if which==0 or busy:
 		for k in 4:
 			var entry:=p+Vector3((k-1.5)*11.,0,45.)
 			entry.y=world.height(entry.z)
 			shopfront(node,entry,Basis.IDENTITY,k,MARKET[rng.randi_range(0,MARKET.size()-1)])
-			world.block(c,Vector2(entry.x,entry.z),Vector2(4.5,1.55))
+			world.block(c,Vector2(entry.x,entry.z-1.4),Vector2(4.5,2.91))
 
 func spire(p:Vector3,n:int)->void:
 	var copper:=Color("ac6942")

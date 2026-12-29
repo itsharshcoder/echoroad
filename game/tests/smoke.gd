@@ -220,6 +220,11 @@ func verify()->void:
 		game.city=i
 		game.command("travel")
 		check(atlas.chunks.size()==25 and m.car.position.distance_to(atlas.surface(atlas.centre(i)))<100.,"city "+str(i))
+	game.fleet.city_traffic(m,atlas,0.)
+	var other:Node3D=game.fleet.cars[1]
+	var before_flow:Vector3=other.position
+	game.fleet.city_traffic(m,atlas,.25)
+	check(other.visible and absf(other.position.distance_to(before_flow)-3.)<.01,"moving traffic")
 	var before_world:Vector3=m.car.position
 	for i in 180:m.tick(1./60,Vector3(0,1,0),false,false)
 	check(m.car.position.distance_to(before_world)>10.,"free travel")
@@ -247,6 +252,7 @@ func verify()->void:
 	atlas.update_job(game,.1)
 	check(atlas.task==-1 and data.coins==balance+520,"damaged delivery")
 	game.command("contract_4")
+	check(not other.visible,"ramp closed to traffic")
 	var ramp:Node3D=atlas.trial
 	ramp.elapsed=3.
 	m.car.position=ramp.position+Vector3(0,1.53,6.)

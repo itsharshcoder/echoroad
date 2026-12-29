@@ -176,6 +176,7 @@ func court(c:Vector2i,p:Vector3,parent:Node3D,n:int)->void:
 	signboard(parent,p+Vector3(-40.83,4.57,0),FUELS[n]+" Fuel",-PI*.5)
 	block(c,flat(p)+Vector2(-34.,0.),Vector2(6.,8.))
 	for side in [-1.,1.]:
+		if not low:block(c,flat(p)+Vector2(side*19.8,41.),Vector2(.94,2.26))
 		block(c,flat(p)+Vector2(0,side*44.7),Vector2(25.,.16))
 
 func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:

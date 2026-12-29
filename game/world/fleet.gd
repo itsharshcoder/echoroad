@@ -101,6 +101,60 @@ func reset(d:float)->void:
 		cars[i].visible=false
 	blue.visible=false;rival.visible=false;van.visible=false;police.visible=false
 
+# Reuse the coastal traffic pool on the two nearest through roads. Offsetting
+# east-west traffic by 75 m keeps opposing flows clear at 600 m junctions.
+var phase_m:=38.
+func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
+	gate.visible=false
+	flood_lane.visible=false
+	pass_by=Vector2.ZERO
+	visible=true
+	var driver:=Vector2(state.car.position.x,state.car.position.z)
+	var centre:Vector2=world.centre(world.nearest(driver))
+	phase_m=fposmod(phase_m+dt*12.,300.)
+	for i in cars.size():
+		var car:=cars[i]
+		var parked:=i>=4
+		var axis:=Vector2.UP if i<2 else Vector2.RIGHT
+		if i%2:axis=-axis
+		var side:=axis.orthogonal()
+		var along:=driver.dot(axis)
+		var phase:=phase_m+(75. if i>=2 else 0.)
+		var lane:=snappedf(driver.dot(side),600.)-5.75
+		var q:=axis*(phase+snappedf(along-phase,300.))+side*lane
+		if parked:
+			q=centre+Vector2(40.2 if i==4 else 79.8,101.)
+			axis=Vector2.UP
+		var diff:=driver-q
+		var dist:=diff.length()
+		var was_visible:=car.visible
+		car.visible=(parked or world.task<4) and dist<(64. if world.low else 139.) and (not world.low or i<2)
+		if not car.visible:continue
+		var v:=0. if parked else 12.
+		var direction:=Vector3(axis.x,0,axis.y)
+		car.position=world.surface(q,.008)
+		car.rotation=Vector3(atan(world.height(q.y+axis.y)-world.height(q.y)),atan2(-axis.x,-axis.y),0.)
+		if not was_visible:car.reset_physics_interpolation()
+		if dist<72.:car.animate(v,0,false,dt)
+		for wheel in car.wheels:wheel.visible=dist<72.
+		if parked or dt==0.:continue
+		var loudness:=clampf(1.-dist/36.,0,1)
+		if loudness>pass_by.x:pass_by=Vector2(loudness*loudness,signf(diff.dot(axis))*(state.velocity.dot(direction)-v)*.55)
+		if dist>5.:continue
+		# Capsules follow the heading of each chassis, including at junctions.
+		var facing:=Vector2(sin(state.heading),cos(state.heading))
+		for end in [-1.26,0.,1.26]:
+			var contact:Vector2=diff+facing*end
+			contact-=axis*clampf(contact.dot(axis),-1.26,1.26)
+			if contact.length_squared()>=3.61:continue
+			var normal:=Vector3(contact.x,0,contact.y).normalized()
+			if normal.is_zero_approx():normal=direction
+			var closing:float=(direction*v-state.velocity).dot(normal)
+			if closing>0.:
+				state.crash(normal,closing)
+				state.velocity+=normal*maxf(0.,(direction*v-state.velocity).dot(normal))
+			break
+
 func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool)->void:
 	var d:float=state.along
 	pass_by=Vector2.ZERO

@@ -328,6 +328,9 @@ func notify(key:String,sec:float=2.4)->void:
 
 func change(to:String)->void:
 	mode=to
+	if atlas and atlas.trial and atlas.trial.opponent:
+		atlas.trial.opponent.visible=to not in ["garage","home"]
+	if to=="garage":fleet.visible=false
 	hud.pointers.clear()
 	hud.queue_redraw()
 	if is_instance_valid(motor_audio):motor_audio.stream_paused=mode!="drive"
@@ -357,6 +360,8 @@ func enter_world(job:int,travel:bool=false)->void:
 		chasing=motor.heading
 	atlas.choose(city,job,motor.hits)
 	if job>=4:atlas.trial_start(self,city)
+	fleet.reset(0.)
+	fleet.city_traffic(motor,atlas,0.)
 	change("drive")
 	weather()
 	follow(1,true)
@@ -732,7 +737,8 @@ func step_game(dt:float)->void:
 	else:
 		motor.assist=.62 if profile.data.assist else 0.0
 		motor.tick(dt,Vector3(input_x,float((gas or auto_drive) and not stop),float(stop)),drift,boost)
-	if not atlas:fleet.traffic(motor,dt,run,start_d,benchmark)
+	if atlas:fleet.city_traffic(motor,atlas,dt)
+	else:fleet.traffic(motor,dt,run,start_d,benchmark)
 	frames_since_reset+=1
 	world_time+=dt
 	ripple_clock+=dt
@@ -768,7 +774,7 @@ func step_game(dt:float)->void:
 		memory(0,7,1,0)
 	if motor.drift and not drift_announced and motor.drift_time>.35:
 		drift_announced=true
-		hud.popup("DRIFT +25")
+		hud.popup("DRIFT" if atlas else "DRIFT +25")
 		profile.data.style=clampi(int(profile.data.style)+2,0,100)
 		voice.say("drift_good")
 	elif not motor.drift:drift_announced=false
@@ -971,7 +977,7 @@ func update_reflection()->void:
 func _process(dt:float)->void:
 	if review:return
 	if mode=="drive":
-		fleet.visible=atlas==null
+		fleet.visible=true
 		follow(dt)
 		tune_android(dt)
 		if benchmark:timings.append(dt)
@@ -989,7 +995,8 @@ func _process(dt:float)->void:
 	elif mode=="garage" or mode=="home":
 		garage_angle+=dt*.34
 		driver.visible=true;fleet.visible=false
-		camera.position=driver.position+Vector3(sin(garage_angle)*5.65,1.72,cos(garage_angle)*5.65)
+		var radius:=8.35 if mode=="garage" else 5.65
+		camera.position=driver.position+Vector3(sin(garage_angle)*radius,2.15,cos(garage_angle)*radius)
 		camera.look_at(driver.position+Vector3.UP*.61)
 		camera.fov=52
 		motor_audio.volume_db=-80
@@ -1357,7 +1364,8 @@ func shots()->void:
 	change("garage")
 	profile.data.coins=390
 	command("fit_1")
-	camera.position=driver.position+Vector3(4.5,1.47,4.)
+	camera.position=driver.position+Vector3(6.3,2.15,5.48)
+	camera.fov=52.
 	camera.look_at(driver.position+Vector3.UP*.7)
 	await take("tuning")
 	profile.data.quality=0
@@ -1393,7 +1401,7 @@ func take(id:String)->void:
 	print("METRIC ",id," draw calls ",int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))," primitives ",int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 	if quality==0 and (Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)>=150 or Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)>=150000):
 		push_error("Low geometry budget exceeded in "+id)
-	if quality==0 and (not hud.targets.has("gas") or (not atlas and not fleet.visible) or hud.panel.targets.is_empty()):
+	if quality==0 and (not hud.targets.has("gas") or not fleet.visible or hud.panel.targets.is_empty()):
 		push_error("Low controls or traffic missing")
 	var im:=get_viewport().get_texture().get_image()
 	im.save_png(ProjectSettings.globalize_path("res://../out/"+id+".png"))
