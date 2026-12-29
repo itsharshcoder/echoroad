@@ -1,6 +1,8 @@
 extends Node3D
 # The atlas is independent of the race spline. Tiles share materials, never collision state.
 const District=preload("res://world/districts.gd")
+const Lanes=preload("res://world/lanes.gd")
+var lanes:=Lanes.new()
 const Geo=preload("res://core/geometry.gd")
 const CELL:=120.
 const EDGE:=4200.
@@ -101,6 +103,7 @@ func setup(road:Node3D)->void:
 	add_child(crossing)
 	crossing.clear()
 	streets.init(self)
+	lanes.setup(g)
 	bazaar.setup()
 	g.mats["market"]=bazaar.mat
 	var flora:=preload("res://world/scenery.gd").new()
@@ -246,6 +249,12 @@ func build(c:Vector2i)->void:
 	var n:=nearest(q)
 	var rel:=q-centre(n)
 	var city:=maxf(absf(rel.x),absf(rel.y))<radius(n)
+	var hub:=Lanes.origin(self,n)
+	var local:=q-hub
+	if absf(local.x)<120. and local.y<0. and local.y> -240.:
+		if not low:verge.prepare()
+		lanes.build(self,node,c,hub,n,local)
+		return
 	var lot:=rel==Vector2(60,60)
 	var old_town:=n==10 and absf(rel.x)<480. and absf(rel.y)<480. and not lot
 	var rng:=RandomNumberGenerator.new()
@@ -323,6 +332,17 @@ func grass(q:Vector2)->bool:
 	var road:Vector2=(q-q.snapped(Vector2.ONE*600.)).abs()
 	return maxf(rel.x,rel.y)>radius(nearest(q)) and minf(road.x,road.y)>10.
 
+func nearby_blocks(at:Vector2)->Array:
+	var key:=tile(at)
+	var boxes:Array=obstacles[key]
+	var n:=nearest(at)
+	var rel:=at-Lanes.origin(self,n)
+	if rel.y<0. and rel.y> -240. and absf(rel.x)<43.:
+		# Both sides of a curved market can occupy the same streaming cell.
+		var other:=tile(Vector2(at.x-2.*rel.x-signf(rel.x+.00001)*.001,at.y))
+		if other!=key and obstacles.has(other):return boxes+obstacles[other]
+	return boxes
+
 func drive(m:RefCounted,p:Vector3)->Vector3:
 	var pos:=flat(p)
 	stream(pos)
@@ -341,7 +361,7 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 			var outward:=radial.normalized()
 			m.crash(point(outward),absf(flat(m.velocity).dot(outward)))
 			pos+=outward*4.6-radial
-		for box:Rect2 in obstacles[tile(at)]:
+		for box:Rect2 in nearby_blocks(at):
 			var diff:=at-at.clamp(box.position,box.end)
 			if diff.length_squared()>=1. or diff.is_zero_approx():continue
 			var n:=diff.normalized()
@@ -391,7 +411,7 @@ func choose(i:int,job:int,hits:int)->void:
 			route.append(q+Vector2(60,30))
 			route.append(q+Vector2(60,90))
 		5:
-			for j in 4:route.append(q-Vector2(0,180*(j+1)))
+			for j in 4:route.append(q-Vector2(0,240+180*(j+1)))
 		6:
 			var side:=1. if i%2 else -1.
 			for pt in [Vector2(0,-240),Vector2(240*side,-240),Vector2(240*side,120),Vector2(0,120),Vector2.ZERO]:route.append(q+pt)
@@ -418,11 +438,15 @@ func trial_start(game:Node,i:int)->void:
 		trial.reset_car(m)
 		clock=85.
 	else:
+		if task==5:q.y-=240.
 		trial.position=surface(q)
 		m.heading=0.
 		m.car.transform=Transform3D(Basis.IDENTITY,surface(q+Vector2(2.,0.),.004))
 		m.car.reset_physics_interpolation()
 		var points:Array[Vector2]=[q+Vector2(-2.,0.)]
+		if task==6 and i!=10:
+			for j in range(1,40):
+				points.append(q+Lanes.lane_point(i,j*6.,-2.))
 		for leg in route:points.append(leg-Vector2(2.,0.))
 		trial.race(game,points,([28.,34.,41.] if task==5 else [20.,25.,31.])[int(game.profile.data.difficulty)])
 	game.race_started=true

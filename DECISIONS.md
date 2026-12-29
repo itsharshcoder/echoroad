@@ -106,6 +106,10 @@ Keep the coastal missions on their spline. Open World reuses the tyre model and 
 ### Northern extension and garage
 The atlas now spans 7.2 × 9.6 km with 12 fictional towns. Northern markets, the river and the uphill approach stream with the same 25-cell window. Coast mode remains separate for its existing races. The drag and circuit use a non-contact pace rival. Reverse ramp resets the current leg on contact and awards up to 90 extra coins. No entry costs. The first 90 coins buys one permanent car-specific performance level. Existing saves start with stock parts.
 
+### Market road network
+
+Each town has a 240 m curved approach, a central junction, two T streets and two narrow parallel lanes. Doonpur keeps its historical diagonal and places the new market 600 m east. Road geometry, race path, traffic and minimap use metres from the same entrance. The drag race starts beyond the bends. Low skips the expanded vehicle pool, pedestrians and detailed street furniture.
+
 ### District architecture and street life
 
 All twelve towns share a facade shader with city-specific window spacing, finishes and roof geometry. High and Medium reuse the baked house library on level residential sites, with graded pavements and a mobile pool of walkers. Low retains simplified city silhouettes and skips extra props. Poly Haven metal_trash_can from the supplied archive (CC0, https://polyhaven.com/a/metal_trash_can) uses the clean variant, merged and simplified with 512 px albedo and packed material maps. The archive did not include the referenced JPEG normal map. Preview includes city cameras using the gameplay renderer.

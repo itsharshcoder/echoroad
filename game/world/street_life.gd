@@ -53,8 +53,13 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 	var lift:=.121
 	# Assign walkers only to active blocks. Keep their route off junctions.
 	var rel:=q-base
+	var hub:Vector2=world.Lanes.origin(world,town)
+	var curved:=absf(q.x-hub.x)<60. and q.y<hub.y and q.y>hub.y-240.
 	var active_city:=maxf(absf(rel.x),absf(rel.y))<float(world.radius(town))-22.
-	if town==10 and absf(q.x+q.y+4920.)<34. and absf(q.x+120.)<212.:
+	if curved:
+		base=hub+Vector2(0.,-60. if q.y>hub.y-120. else -180.)
+		lift=.139
+	elif town==10 and absf(q.x+q.y+4920.)<34. and absf(q.x+120.)<212.:
 		axis=Vector2(-1,1).normalized()
 		var block_id:=clampi(floori((q-world.CLOCK).dot(axis)/169.706),-2,1)
 		base=world.CLOCK+axis*(block_id+.5)*169.706
@@ -74,10 +79,17 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 		var side:=1. if i%2==0 else -1.
 		var dir:=axis if t<span*2. else -axis
 		var route:=base
-		if i<blocks.size() and dt>0. and axis==Vector2.DOWN and town<9:
+		if not curved and i<blocks.size() and dt>0. and axis==Vector2.DOWN and town<9:
 			var previous:=blocks[i]
 			if previous.x==base.x and absf(q.y-previous.y)<80.+float(i)*3.:route=previous
 		var at:=route+axis*(span-absf(t-span*2.))+axis.orthogonal()*width*side
+		if curved:
+			if side==world.Lanes.branch(town,hub.y-base.y):
+				at.y=base.y+(8. if i%4==0 or i%4==1 else -8.)+((at.y-base.y)*.38)+(17. if i%4<2 else -17.)
+			var d:=hub.y-at.y
+			at.x=hub.x+world.Lanes.bend(town,d)+side*(world.Lanes.width(town,d)+1.73)
+			var slope:float=world.Lanes.bend(town,d-.5)-world.Lanes.bend(town,d+.5)
+			dir=Vector2(slope,1.).normalized()*dir.y
 		var court:Vector2=at-world.centre(town)
 		var in_lot:=court.x>0. and court.x<120. and court.y>0. and court.y<120.
 		var active:=i<count and not in_lot and q.distance_squared_to(at)<(3600. if quality==2 else 1600.)

@@ -37,6 +37,7 @@ func exposure(cam:Camera3D,strength:float)->void:
 
 func build(game:Node)->void:
 	track=game.road
+	town_specs=game.specs
 	for i in 10:
 		var car:=Car.new()
 		add_child(car)
@@ -86,7 +87,7 @@ func build(game:Node)->void:
 	flood_lane.visible=false
 
 func lighting(sky:Texture2D,daylight:float,wet:float,sun_dir:Vector3)->void:
-	for car in cars+[police,van]:
+	for car in cars+[police,van]+extras:
 		for mat in car.coatings:
 			mat.set_shader_parameter("scenery",sky)
 			mat.set_shader_parameter("daylight",daylight)
@@ -95,6 +96,7 @@ func lighting(sky:Texture2D,daylight:float,wet:float,sun_dir:Vector3)->void:
 
 func reset(d:float)->void:
 	projected.clear()
+	for extra in extras:extra.visible=false
 	for car in cars:car.body_mesh.material_overlay=null
 	for i in cars.size():
 		distances[i]=d+[36,74,156,227,302,405][i]
@@ -103,7 +105,21 @@ func reset(d:float)->void:
 
 # Reuse the coastal traffic pool on the two nearest through roads. Offsetting
 # east-west traffic by 75 m keeps opposing flows clear at 600 m junctions.
+const Lanes=preload("res://world/lanes.gd")
 var phase_m:=38.
+var town_specs:Dictionary={}
+var extras:Array[Node3D]=[]
+
+func populate()->void:
+	if not extras.is_empty():return
+	for i in 4:
+		var car:=Car.new()
+		add_child(car)
+		car.build(town_specs[["hatch","sport","rally","hatch"][i]],["b0bbb9","365047","ac503c","d4ccc1"][i],false)
+		car.visible=false
+		extras.append(car)
+		street_pool.append(car)
+
 var street_pool:Array[Node3D]=[]
 
 func enter_district(city:int)->void:
@@ -119,19 +135,31 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 	pass_by=Vector2.ZERO
 	visible=true
 	var driver:=Vector2(state.car.position.x,state.car.position.z)
-	var centre:Vector2=world.centre(world.nearest(driver))
+	var town:int=world.nearest(driver)
+	var centre:Vector2=world.centre(town)
+	var hub:=Lanes.origin(world,town)
+	var downtown:=driver.distance_squared_to(hub-Vector2(0,120))<87000.
 	phase_m=fposmod(phase_m+dt*12.,300.)
-	if street_pool.is_empty():enter_district(world.nearest(driver))
+	if street_pool.is_empty():enter_district(town)
+	if downtown and not world.low:populate()
 	for i in street_pool.size():
 		var car:=street_pool[i]
 		var parked:=i==4 or i==5
-		var axis:=Vector2.UP if i<2 or i>=6 else Vector2.RIGHT
+		var axis:=Vector2.UP if i<2 or (i>=6 and i<10) else Vector2.RIGHT
 		if i%2:axis=-axis
 		var side:=axis.orthogonal()
 		var along:=driver.dot(axis)
 		var phase:=phase_m+((-105. if i==7 else 57.) if i>=6 else (75. if i>=2 else 0.))
 		var lane:=snappedf(driver.dot(side),600.)-(2. if i>=6 else 5.75)
+		if i>=8:
+			phase=phase_m+float([126.,-48.,34.,-22.][i-8])
+			lane=(hub if i<10 else hub-Vector2(0.,120.)).dot(side)-2.
 		var q:=axis*(phase+snappedf(along-phase,300.))+side*lane
+		var depth:=hub.y-q.y
+		var x:=q.x-hub.x
+		if not parked and axis.y!=0. and absf(x)<8. and depth>0. and depth<240.:
+			q=hub+Lanes.lane_point(town,depth,x)
+			axis=(Lanes.lane_point(town,depth-axis.y*.5,x)-Lanes.lane_point(town,depth+axis.y*.5,x)).normalized()
 		if parked:
 			q=centre+Vector2(40.2 if i==4 else 79.8,101.)
 			axis=Vector2.UP
@@ -141,7 +169,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 		var diff:=driver-q
 		var dist:=diff.length()
 		var was_visible:=car.visible
-		car.visible=(parked or world.task not in [4,5,6]) and (i<6 or driver.distance_squared_to(centre)<250000.) and dist<(64. if world.low else 139.) and (not world.low or i<2)
+		car.visible=(parked or world.task not in [4,5,6]) and (i<6 or (downtown if i>=8 else driver.distance_squared_to(centre)<250000.)) and dist<(64. if world.low else 139.) and (not world.low or i<2)
 		if not car.visible:continue
 		var v:=0. if parked else 12.
 		var direction:=Vector3(axis.x,0,axis.y)
@@ -149,7 +177,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 		car.rotation=Vector3(atan(world.height(q.y+axis.y)-world.height(q.y)),atan2(-axis.x,-axis.y),0.)
 		if not was_visible:car.reset_physics_interpolation()
 		if dist<72.:car.animate(v,0,false,dt)
-		for wheel in car.wheels:wheel.visible=dist<72.
+		for wheel in car.wheels:wheel.visible=dist<72. or i in [6,7]
 		if parked or dt==0.:continue
 		var loudness:=clampf(1.-dist/36.,0,1)
 		if loudness>pass_by.x:pass_by=Vector2(loudness*loudness,signf(diff.dot(axis))*(state.velocity.dot(direction)-v)*.55)

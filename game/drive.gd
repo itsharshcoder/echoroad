@@ -497,6 +497,7 @@ func weather()->void:
 		atlas.bazaar.mat.set_shader_parameter("evening",night+.17*golden+.21*rain)
 		atlas.asphalt.set_shader_parameter("evening",night)
 		atlas.asphalt.set_shader_parameter("wetness",rain)
+		atlas.lanes.mat.set_shader_parameter("wetness",rain)
 		warning=""
 	road.show_district(motor.along)
 	road.set_weather(rain,night,golden)
@@ -1414,25 +1415,30 @@ func shots()->void:
 	apply_quality()
 	# Each view uses normal streaming, lighting and pedestrians.
 	for scene in [
-		[0,"pinecrest",Vector3(-5.,3.2,-16.),Vector3(6.,6.,-63.),94.],
-		[1,"bellavista",Vector3(-4.,17.,-111.),Vector3(16.,13.,-45.),168.],
-		[2,"ironbridge",Vector3(-6.,7.,-28.),Vector3(21.,8.,-69.),173.],
-		[4,"aurelia",Vector3(2.,4.,-4.),Vector3(-5.,15.,-79.),566.],
-		[5,"red_mesa",Vector3(5.,3.,-93.),Vector3(-13.,5.,-51.),133.],
-		[6,"laguna",Vector3(-4.,3.,-21.),Vector3(9.,5.,-70.),58.],
-		[7,"port_azure",Vector3(-5.,8.,-104.),Vector3(11.,11.,-52.),180.],
-		[8,"kingswell",Vector3(4.,12.,-19.),Vector3(-13.,14.,-62.),159.],
-		[9,"devgarh",Vector3(-6.,4.,-31.),Vector3(11.,7.,-75.),121.]
+		[0,"pinecrest",94.],
+		[1,"bellavista",168.],
+		[2,"ironbridge",173.],
+		[3,"solana_curve",139.],
+		[4,"aurelia",566.],
+		[5,"red_mesa",133.],
+		[6,"laguna",58.],
+		[7,"port_azure",180.],
+		[8,"kingswell",159.],
+		[9,"devgarh",121.]
 	]:
 		city=scene[0]
-		world_time=scene[4]
+		world_time=scene[2]
 		enter_world(-1,true)
 		change("photo")
-		var hub:=Atlas.surface(Atlas.centre(city))
-		camera.position=hub+scene[2]
-		driver.position=hub+Vector3(3.,.004,scene[2].z+12. if scene[3].z<scene[2].z else scene[2].z-12.)
+		var root:=Atlas.Lanes.origin(atlas,city)
+		var depth:float=[17.,42.,80.,34.,23.,39.,50.,66.,18.,46.,39.,24.][city]
+		var elevation:float=[3.,15.,6.,3.,3.7,2.6,3.4,8.,14.,3.,3.,4.][city]
+		var at:=root+Vector2(Atlas.Lanes.bend(city,depth),-depth)
+		camera.position=Atlas.surface(at,elevation)
+		var ahead:=depth+(49. if elevation>8. else 27.)
+		camera.look_at(Atlas.surface(root+Vector2(Atlas.Lanes.bend(city,ahead),-ahead),elevation*.47+2.67))
+		driver.position=Atlas.surface(root+Atlas.Lanes.lane_point(city,depth-9.,2.),.004)
 		atlas.stream(Atlas.flat(driver.position))
-		camera.look_at(hub+scene[3])
 		camera.fov=64.
 		await take(scene[1])
 	world_time=140.
@@ -1528,6 +1534,10 @@ func shots()->void:
 	city=4
 	enter_world(-1,true)
 	await take("low_world")
+	driver.position=Atlas.surface(Atlas.centre(4)+Atlas.Lanes.lane_point(4,36.,2.),.004)
+	atlas.stream(Atlas.flat(driver.position))
+	motor.heading=-.5
+	await take("low_curve")
 	city=10
 	enter_world(-1,true)
 	await take("low_doon")

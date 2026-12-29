@@ -413,6 +413,16 @@ func atlas_menu(x:float,y:float)->void:
 		action("contract_"+str(j),text+"  +"+str(Region.PAY[j]),r+(j%2)*239,y+367+(j/2)*57,231,50)
 	action("garage","GARAGE",r+285,y+309,182,48,true)
 
+func street_segment(center:Vector2,start:Vector2,end:Vector2,width:float)->void:
+	var delta:=end-start
+	var dir:=delta.normalized()
+	var foot:=start-dir*start.dot(dir)
+	if foot.length_squared()>=6724.:return
+	var span:=sqrt(6724.-foot.length_squared())
+	var lo:=maxf(-span,start.dot(dir))
+	var hi:=minf(span,end.dot(dir))
+	if hi>lo:draw_line(center+foot+dir*lo,center+foot+dir*hi,Color("859da0"),width,true)
+
 func atlas_hud(center:Vector2)->void:
 	var a:Region=game.atlas
 	var p:=Region.flat(game.driver.position)
@@ -421,13 +431,33 @@ func atlas_hud(center:Vector2)->void:
 	var local:=(p-district).abs()
 	var step:=120. if maxf(local.x,local.y)<Region.radius(Region.nearest(p)) else 600.
 	var zoom:=.46 if step<200. else .106
+	var town:=Region.nearest(p)
+	var market:=Region.Lanes.origin(a,town)-p
+	var in_view:=step<200. and absf(market.x)<200. and market.y> -190. and market.y<430.
+	var orientation:=Transform2D(game.motor.heading,Vector2.ZERO).scaled(Vector2.ONE*zoom)
 	for i in range(-2,3):
 		for axis in [Vector2.RIGHT,Vector2.DOWN]:
 			var offset:float=(snappedf(p.dot(axis),step)+i*step-p.dot(axis))*zoom
 			if absf(offset)>80.:continue
 			var v:Vector2=axis.rotated(game.motor.heading)
 			var h:=v.orthogonal()*sqrt(85.*85.-offset*offset)
-			draw_line(center+offset*v-h,center+offset*v+h,Color("607980"),6,true)
+			if in_view and axis==Vector2.RIGHT and absf(offset-market.x*zoom)<.01:
+				var north:=orientation*(market-Vector2(0,240))
+				var south:=orientation*market
+				street_segment(center,north-Vector2.DOWN.rotated(game.motor.heading)*200.,north,6.)
+				street_segment(center,south,south+Vector2.DOWN.rotated(game.motor.heading)*200.,6.)
+			else:draw_line(center+offset*v-h,center+offset*v+h,Color("607980"),6,true)
+	if in_view:
+		for side in [-66.,66.]:
+			street_segment(center,orientation*(market+Vector2(side,0)),orientation*(market+Vector2(side,-240)),2.3)
+		for d in [60.,180.]:
+			street_segment(center,orientation*(market+Vector2(Region.Lanes.bend(town,d),-d)),orientation*(market+Vector2(Region.Lanes.branch(town,d)*120.,-d)),2.6)
+		var prev:=orientation*market
+		for k in 24:
+			var depth:float=(k+1)*10.
+			var end:=orientation*(market+Vector2(Region.Lanes.bend(town,depth),-depth))
+			street_segment(center,prev,end,4.)
+			prev=end
 	var hub:Vector2=(Region.CLOCK-p).rotated(game.motor.heading)*zoom
 	if hub.length()<260. and step<200.:
 		var dir:=Vector2(1.,-1.).normalized().rotated(game.motor.heading)
