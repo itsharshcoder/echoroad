@@ -101,6 +101,17 @@ func setup(road:Node3D)->void:
 	marker=g.finish(self,"Destination")
 	marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+func set_detail(reduced:bool,q:Vector2)->void:
+	if reduced==low:return
+	low=reduced
+	for node in chunks.values():
+		node.visible=false
+		node.queue_free()
+	chunks.clear()
+	obstacles.clear()
+	last=Vector2i(999,999)
+	stream(q)
+
 func stream(q:Vector2)->void:
 	var key:=tile(q)
 	if last==key:return
@@ -128,7 +139,7 @@ func signboard(parent:Node,p:Vector3,title:String,side:float=0.)->void:
 	label.pixel_size=.011
 	label.outline_size=3
 	label.modulate=Color("fff1cc")
-	label.visibility_range_end=94.
+	label.visibility_range_end=66.
 	parent.add_child(label)
 
 func line(p:Vector3,w:float,d:float,tint:Color=Color.WHITE)->void:
@@ -160,7 +171,7 @@ func court(c:Vector2i,p:Vector3,parent:Node3D,n:int)->void:
 	depot.mesh=station
 	depot.transform=Transform3D(Basis(UP,PI),p+Vector3(-37,.013,0))*station_pose.affine_inverse()
 	depot.layers|=4
-	depot.visibility_range_end=122.
+	depot.visibility_range_end=70. if low else 122.
 	parent.add_child(depot)
 	signboard(parent,p+Vector3(-40.83,4.57,0),FUELS[n]+" Fuel",-PI*.5)
 	block(c,flat(p)+Vector2(-34.,0.),Vector2(6.,8.))
@@ -216,10 +227,14 @@ func build(c:Vector2i)->void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=9881+c.x*2113+c.y
 	var river:=c.x==21 and c.y>=-44 and c.y< -36
+	if city and not river and not low:
+		streets.streets(c,node,p,n,lot)
+		var front:=g.finish(node,"Shopfronts")
+		front.layers|=4
+		front.visibility_range_end=125.
+		front.visibility_range_end_margin=10.
 	ground(q,city,lot,river)
-	if river:
-		streets.crossing(c,p)
-	elif city and not low:streets.streets(c,node,p,n,lot)
+	if river:streets.crossing(c,p)
 	if lot: court(c,p,node,n)
 	elif city and not river:
 		for x in [-1.,1.]:
@@ -258,7 +273,7 @@ func build(c:Vector2i)->void:
 	var trees:=MultiMeshInstance3D.new()
 	trees.multimesh=grove
 	trees.layers|=4
-	trees.visibility_range_end=108. if low else 176.
+	trees.visibility_range_end=82. if low else 176.
 	node.add_child(trees)
 
 func grass(q:Vector2)->bool:

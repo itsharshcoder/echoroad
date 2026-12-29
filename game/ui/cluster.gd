@@ -439,13 +439,23 @@ func menu()->void:
 		c.border_color=Color(GOLD,.5)
 		c.set_border_width_all(1)
 		draw_style_box(c,Rect2(l-26,y+128,330,300))
-		var spec:Dictionary=game.specs[data.car]
+		var spec:Dictionary=game.profile.tuned(game.specs[data.car])
 		label(Vector2(l,y+178),str(spec.name),34,GOLD,true)
 		label(Vector2(l,y+222),str(int(spec.top))+" KM/H",24,BLUE,true)
 		label(Vector2(l,y+260),"0-100  /  %.1f s"%[minf(14.0,27.78/maxf(1.0,float(spec.drive)*.72/float(spec.mass)))],19,WHITE)
 		label(Vector2(l,y+296),"GRIP  /  %d%%"%int(float(spec.grip)*100),19,WHITE)
 		label(Vector2(l,y+332),"MASS  /  %d kg"%int(spec.mass),19,WHITE)
 		label(Vector2(l,y+376),str(int(data.coins))+"  "+tr("COINS"),20,GOLD,true)
+		label(Vector2(l,y+406),"BOOST  /  %.1f s"%(float(spec.tank)/.3),18,BLUE)
+		var start:=x+202.
+		section(Rect2(start-14,y+136,314,330),Color("061624ed"))
+		for part in 3:
+			var n:int=game.profile.level(part)
+			var cost:String="MAX" if n==3 else str(game.profile.PRICES[n])+" coins"
+			var txt:String=game.profile.PARTS[part]+" "+str(n)+"/3   •   "+cost
+			action("fit_"+str(part),txt,start,y+150+part*98,286,52,n<3 and data.coins>=game.profile.PRICES[n])
+			label(Vector2(start+6,y+227+part*98),game.profile.GAINS[part],17,WHITE,false,false,273)
+		label(Vector2(start+5,y+452),game.garage_note if game.garage_note!="" else "Tap a part to buy and fit",17,GOLD,true,false,277)
 	if mode=="home":
 		label(Vector2(l,y+172),"ECHO",112,WHITE,true)
 		label(Vector2(l,y+266),"ROADS",112,GOLD,true)

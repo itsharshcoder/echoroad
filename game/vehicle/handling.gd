@@ -160,7 +160,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	throttle=move_toward(throttle,input.y,dt*5.2)
 	braking=input.z>.1 or handbrake
 	boosting=power and nitro>0 and speed>2.0 and not braking
-	nitro=clampf(nitro+dt*(-.3 if boosting else (.14 if drift else .036)),0,1)
+	nitro=clampf(nitro+dt*(-.3/float(spec.get("tank",1.)) if boosting else (.14 if drift else .036)),0,1)
 	nitro_flame=move_toward(nitro_flame,1.0 if boosting else 0.0,dt*7.0)
 	if boosting:boost_time+=dt
 	# Engine: torque curve, automatic six-speed gearbox and a short shift cut.

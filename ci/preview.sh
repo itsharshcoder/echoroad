@@ -17,10 +17,10 @@ done < <(find . -name '*.gd' -not -path './.godot/*' | sort)
 if grep -nE 'SCRIPT ERROR|Parse Error|Compile Error' ../out/parse.log; then exit 1; fi
 if grep -E 'SCRIPT ERROR|Parse Error' ../out/import.log; then exit 1; fi
 export LIBGL_ALWAYS_SOFTWARE=1
-timeout 420 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --verbose --audio-driver Dummy --fixed-fps 60 --quit-after 260 -- --review > ../out/drive.log 2>&1
+timeout 420 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --verbose --audio-driver Dummy --fixed-fps 60 --quit-after 330 -- --review > ../out/drive.log 2>&1
 tail -30 ../out/drive.log
 if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi
-for name in low_market low_coast low_echo low_valley open_world regions yard ramp_run bridge hill race mustang fastback mustang_coast palm_row mustang_dusk terrace rescue utilities fuel pump hatch rally waterfront promenade daybreak pass_by coast highway market shops arcade monsoon speed rematch storm rain beach valley river night hero rear drift garage settings map controls; do test -s "../out/$name.png"; done
+for name in low_market low_coast low_echo low_valley open_world regions yard ramp_run bridge hill race tuning low_world mustang fastback mustang_coast palm_row mustang_dusk terrace rescue utilities fuel pump hatch rally waterfront promenade daybreak pass_by coast highway market shops arcade monsoon speed rematch storm rain beach valley river night hero rear drift garage settings map controls; do test -s "../out/$name.png"; done
 timeout 240 "$g" --headless --verbose --script res://tests/smoke.gd >> ../out/drive.log 2>&1
 tail -30 ../out/drive.log
 grep -q 'RESULT PASS' ../out/drive.log

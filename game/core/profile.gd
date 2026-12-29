@@ -1,7 +1,30 @@
 extends RefCounted
 const FILE:="user://echo-data.json"
-const DEFAULTS:={"version":1,"layout":{},"coins":0,"care":60,"style":0,"help":0,"jumps":0,"stars":{},"best":{},"times":{},"car":"sport","paint":"","audio":true,"assist":true,"large":false,"shake":true,"vibrate":true,"quality":-1,"tilt":false,"auto":false,"size":1.0,"difficulty":1,"camera":0,"secrets":0,"first":true}
+const DEFAULTS:={"version":1,"tuning":{},"layout":{},"coins":0,"care":60,"style":0,"help":0,"jumps":0,"stars":{},"best":{},"times":{},"car":"sport","paint":"","audio":true,"assist":true,"large":false,"shake":true,"vibrate":true,"quality":-1,"tilt":false,"auto":false,"size":1.0,"difficulty":1,"camera":0,"secrets":0,"first":true}
 var data:Dictionary=DEFAULTS.duplicate(true)
+
+const PRICES:=[90,180,340]
+const PARTS:=["Engine","Tyres","Nitro"]
+const GAINS:=["+12% power  /  +5% top speed","+7% grip  /  bronze rims","+25% boost duration"]
+func level(part:int)->int:
+	return clampi(int(data.tuning.get(data.car+"_"+str(part),0)),0,3)
+
+func install(part:int)->bool:
+	if part<0 or part>=PARTS.size():return false
+	var n:=level(part)
+	if n>=3 or data.coins<PRICES[n]:return false
+	data.coins-=PRICES[n]
+	data.tuning[data.car+"_"+str(part)]=n+1
+	return true
+
+func tuned(base:Dictionary)->Dictionary:
+	var spec:=base.duplicate()
+	spec.drive*=1.+.12*level(0)
+	spec.top*=1.+.05*level(0)
+	spec.grip*=1.+.07*level(1)
+	spec["bronze"]=level(1)
+	spec["tank"]=1.+.25*level(2)
+	return spec
 
 func load_profile(path:String=FILE)->void:
 	for suffix in ["",".bak",".tmp"]:

@@ -102,3 +102,6 @@ The two pumps are scenery only, using the existing PBR material library and a si
 ## Open world
 
 Keep the coastal missions on their spline. Open World reuses the tyre model and integrates directly in XZ over flat streets with three body collision discs. Stream 120 m tiles around the player. Nine city centres are spaced 2.4 km apart across a 7.2 km square. All districts use shared game materials and existing fuel, plant and facade geometry. The world map provides manual navigation, optional travel and local jobs. No new external assets.
+
+### Northern extension and garage
+The atlas now spans 7.2 × 9.6 km with 12 fictional towns. Northern markets, the river and the uphill approach stream with the same 25-cell window. Coast mode remains separate for its existing races. The drag and circuit use a non-contact pace rival. Reverse ramp resets the current leg on contact and awards up to 90 extra coins. No entry costs. The first 90 coins buys one permanent car-specific performance level. Existing saves start with stock parts.

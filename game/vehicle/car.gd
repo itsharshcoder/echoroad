@@ -146,6 +146,12 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	else:
 		build_panels(detail)
 	finish_car(detail)
+	if detail and spec.get("bronze",0)>0:
+		var bronze:Color=[Color("885937"),Color("bc8142"),Color("dcac67")][int(spec.bronze)-1]
+		g.mats.alloy.albedo_color=bronze
+		for i in forged.get_surface_count():
+			var mat:=forged.surface_get_material(i) as StandardMaterial3D
+			if mat and mat.metallic>.74:mat.albedo_color=bronze
 
 func fastback_trim()->void:
 	# Recessed handles, painted rockers and a rolled edge on each exhaust.

@@ -215,36 +215,70 @@ func verify()->void:
 	game.command("explore")
 	check(game.atlas!=null and m.free_map!=null and not road.visible,"open world entry")
 	var atlas:Node3D=game.atlas
-	for i in 9:
+	for i in 12:
+		await process_frame
 		game.city=i
 		game.command("travel")
-		check(atlas.chunks.size()==25 and m.car.position.distance_to(atlas.point(atlas.centre(i)))<100.,"city "+str(i))
+		check(atlas.chunks.size()==25 and m.car.position.distance_to(atlas.surface(atlas.centre(i)))<100.,"city "+str(i))
 	var before_world:Vector3=m.car.position
 	for i in 180:m.tick(1./60,Vector3(0,1,0),false,false)
 	check(m.car.position.distance_to(before_world)>10.,"free travel")
 	game.command("contract_0")
 	var balance:int=data.coins
 	m.velocity=Vector3.ZERO
-	m.car.position=atlas.point(atlas.goal,.004)
+	m.car.position=atlas.surface(atlas.goal,.004)
 	for i in 130:atlas.update_job(game,1./60)
 	check(data.coins==balance+90,"park once")
 	game.command("contract_1")
-	m.car.position=atlas.point(atlas.goal,.004)
+	m.car.position=atlas.surface(atlas.goal,.004)
 	m.drift=true
 	m.speed=12.
 	for i in 490:atlas.update_job(game,1./60)
 	check(data.coins==balance+260,"drift zone")
 	game.command("contract_2")
 	for i in 5:
-		m.car.position=atlas.point(atlas.goal,.004)
+		m.car.position=atlas.surface(atlas.goal,.004)
 		atlas.update_job(game,.1)
 	check(data.coins==balance+520,"sprint gates")
 	game.command("contract_3")
-	m.car.position=atlas.point(atlas.goal,.004)
+	m.car.position=atlas.surface(atlas.goal,.004)
 	atlas.update_job(game,.1)
 	m.hits+=3
 	atlas.update_job(game,.1)
 	check(atlas.task==-1 and data.coins==balance+520,"damaged delivery")
+	game.command("contract_4")
+	var ramp:Node3D=atlas.trial
+	ramp.elapsed=3.
+	m.car.position=ramp.position+Vector3(0,1.53,6.)
+	atlas.update_job(game,.01)
+	check(ramp.strikes==1 and ramp.passed==0 and m.speed==0.,"gate collision")
+	for direction in [1.,-1.]:
+		for z in [6.,2.,-6.,-10.,-28.]:
+			var offset:=float(z)*float(direction)
+			ramp.elapsed=(1.57 if offset>0. else TAU+1.57-2.16)/1.49
+			m.car.position=ramp.position+Vector3(0,ramp.deck(offset)+.03,offset)
+			m.speed=4.*direction
+			atlas.update_job(game,.01)
+	check(atlas.task==-1 and data.coins==balance+880,"reverse and clean bonus")
+	game.command("contract_5")
+	atlas.update_job(game,3.1)
+	for i in 4:
+		m.car.position=atlas.surface(atlas.goal,.004)
+		atlas.update_job(game,.1)
+	check(atlas.task==-1 and data.coins==balance+1060,"drag gates")
+	game.command("contract_6")
+	for i in 180:
+		if atlas.task<0:break
+		atlas.update_job(game,1.)
+	check(atlas.task==-1 and data.coins==balance+1060,"rival can win")
+	game.change("garage")
+	data.coins=90
+	var stock:float=game.specs[data.car].drive
+	game.command("fit_0")
+	check(m.spec.drive>stock and data.coins==0 and game.profile.level(0)==1 and m.free_map==atlas,"engine fitted")
+	check(not game.profile.install(1) and game.profile.level(1)==0,"insufficient balance")
+	data.coins=520
+	check(game.profile.install(0) and game.profile.install(0) and not game.profile.install(0) and data.coins==0,"upgrade cap")
 	game.command("coast")
 	check(game.atlas==null and road.visible and m.free_map==null,"return to original route")
 	var path:="user://check.json"
@@ -254,7 +288,7 @@ func verify()->void:
 	game.profile.save(path)
 	data.coins=0
 	game.profile.load_profile(path)
-	check(game.profile.data.coins==766,"save reload")
+	check(game.profile.data.coins==766 and game.profile.level(0)==3,"save reload")
 	var file:=FileAccess.open(path,FileAccess.WRITE)
 	file.store_string("{}")
 	file.close()

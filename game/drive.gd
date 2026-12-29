@@ -234,7 +234,7 @@ func load_car()->void:
 	if is_instance_valid(driver):driver.queue_free()
 	driver=Car.new()
 	add_child(driver)
-	var spec:Dictionary=specs[profile.data.car]
+	var spec:Dictionary=profile.tuned(specs[profile.data.car])
 	driver.build(spec,profile.data.paint if profile.data.paint!="" else spec.color)
 	for node in driver.find_children("*","MeshInstance3D",true,false):
 		node.layers=2
@@ -313,6 +313,9 @@ func apply_quality(override_tier:int=-1)->void:
 	for m in driver.coatings:m.set_shader_parameter("use_planar",false)
 	fleet.reach=118.0 if quality==0 else 200.0
 	road.apply_quality(quality)
+	if atlas:
+		camera.far=141. if quality==0 else 252.
+		atlas.set_detail(quality==0,Atlas.flat(driver.position))
 	for mat in [smoke_mat_l,smoke_mat_r]:
 		if mat:mat.set_shader_parameter("volume",quality==2)
 	if smoke_l:smoke_l.amount=[12,18,26][quality]
@@ -341,9 +344,12 @@ func enter_world(job:int,travel:bool=false)->void:
 		atlas.setup(road)
 		road.visible=false
 		fleet.visible=false
-		camera.far=252.
+		camera.far=141. if quality==0 else 252.
 		motor.free_map=atlas
 		travel=true
+	if atlas.task==4 and not travel and job<4:
+		driver.position.y=Atlas.height(driver.position.z)+.004
+		driver.rotation.x=0.
 	if travel or job>=4:
 		atlas.spawn(motor,city)
 		for mark in road_marks:mark.visible=false
@@ -444,7 +450,7 @@ func weather()->void:
 	env.adjustment_saturation=.968-golden*.042-rain*.051
 	env.adjustment_contrast=1.01-golden*.025
 	if atlas:
-		env.fog_density=.0026+rain*.002
+		env.fog_density=(.0065 if quality==0 else .0026)+rain*.002
 		atlas.asphalt.set_shader_parameter("wetness",rain)
 		warning=""
 	road.show_district(motor.along)
@@ -502,7 +508,21 @@ func _notification(what:int)->void:
 		if mode=="drive" and not review:command("pause")
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:command("pause" if mode=="drive" else "back")
 
+var garage_note:=""
 func command(k:String)->void:
+	if k=="garage":garage_note=""
+	if k.begins_with("fit_") and mode=="garage":
+		var part:=k.get_slice("_",1).to_int()
+		if profile.install(part):
+			replace_car()
+			garage_note=Profile.PARTS[part]+" fitted • Level "+str(profile.level(part))
+			sfx.play("chime",-3.)
+			if not review:profile.save()
+		elif profile.level(part)<3:
+			garage_note="Earn %d more coins"%(Profile.PRICES[profile.level(part)]-profile.data.coins)
+		else:garage_note="Already fully upgraded"
+		hud.queue_redraw()
+		return
 	if k=="explore":
 		if atlas:change("atlas")
 		else:enter_world(-1,true)
@@ -562,7 +582,7 @@ func command(k:String)->void:
 		"jobs":change("map");last_menu="drive";return
 		"garage","credits","settings","map":
 			sfx.play("click",-8.0)
-			last_menu="home" if mode=="home" else "pause"
+			last_menu="atlas" if mode=="atlas" else ("home" if mode=="home" else "pause")
 			change(k);return
 		"launch":
 			benchmark=false;start(selected);return
@@ -610,6 +630,7 @@ func command(k:String)->void:
 		"difficulty":data.difficulty=(int(data.difficulty)+1)%3
 		"debug":debug=not debug
 		"sport","rally","hatch","mustang":
+			garage_note=""
 			data.car=k;data.paint=""
 			replace_car()
 		_:
@@ -1333,6 +1354,17 @@ func shots()->void:
 	city=10
 	enter_world(5,true)
 	await take("race")
+	change("garage")
+	profile.data.coins=390
+	command("fit_1")
+	camera.position=driver.position+Vector3(4.5,1.47,4.)
+	camera.look_at(driver.position+Vector3.UP*.7)
+	await take("tuning")
+	profile.data.quality=0
+	apply_quality()
+	city=4
+	enter_world(-1,true)
+	await take("low_world")
 	release_audio()
 	# Block briefly so the audio thread finishes dropping every stopped playback before teardown.
 	OS.delay_msec(700)
@@ -1361,7 +1393,7 @@ func take(id:String)->void:
 	print("METRIC ",id," draw calls ",int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))," primitives ",int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 	if quality==0 and (Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)>=150 or Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)>=150000):
 		push_error("Low geometry budget exceeded in "+id)
-	if quality==0 and (not hud.targets.has("gas") or not fleet.visible or hud.panel.targets.is_empty()):
+	if quality==0 and (not hud.targets.has("gas") or (not atlas and not fleet.visible) or hud.panel.targets.is_empty()):
 		push_error("Low controls or traffic missing")
 	var im:=get_viewport().get_texture().get_image()
 	im.save_png(ProjectSettings.globalize_path("res://../out/"+id+".png"))
