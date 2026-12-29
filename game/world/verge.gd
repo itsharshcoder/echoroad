@@ -11,7 +11,7 @@ const UP:=Vector3.UP
 func prepare()->void:
 	if not models.is_empty():return
 	var source:=preload("res://world/scenery.gd").new()
-	for id in ["lamp","bench","crate","basket","potted","hydrant","service","trough","shrub","rock","bistro","ceramic"]:
+	for id in ["bench","crate","basket","potted","hydrant","service","trough","shrub","rock","bistro","ceramic"]:
 		source.model_add(id,Vector3.ZERO,0.,1.)
 	source.flush_models(models)
 

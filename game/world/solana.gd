@@ -8,7 +8,7 @@ var assets:Dictionary={}
 
 func place(parent:Node3D,id:String,base:Vector3,yaw:float,height:float,reach:float)->Vector3:
 	if not assets.has(id):
-		var path:=LIB+id+(".gltf" if id.ends_with("_1k") else ".glb")
+		var path:=LIB+id.trim_suffix("_1k")+(".gltf" if id.ends_with("_1k") else ".glb")
 		var packed:=load(path) as PackedScene
 		var source:=packed.instantiate()
 		var parts:Array=[]
@@ -58,11 +58,11 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 	for j in 4:
 		var id:int=ids[j]
 		var front:=origin+Vector3(0,0,j*24.-36.)
-		var site:=front+Vector3.RIGHT*side*23.
+		var site:=front+Vector3.RIGHT*side*25.5
 		var size:=place(node,HOUSES[id],site-UP*.095,face.get_euler().y,HEIGHT[id],225.)
 		world.block(c,world.flat(site),Vector2(size.z*.46,size.x*.46))
 		var garden:=front+Vector3.RIGHT*side*12.
-		geo.box("cobble",garden+UP*.06,Vector3(9.,.132,4.9),Color("aea69a"))
+		geo.box("cobble",garden+UP*.056+Vector3.RIGHT*side*1.64,Vector3(10.5,.132,4.9),Color("aea69a"))
 		for sign_z in [-1.,1.]:
 			var end:Vector3=garden+Vector3.BACK*sign_z*7.2
 			var mat:="brick" if id%2 else "plaster"
@@ -79,12 +79,22 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 				var anchor:Vector3=end+Vector3(side*1.39,-.04,(k-1)*2.7)
 				place(node,"shrub_04_1k",anchor,rng.randf_range(-.4,.4),rng.randf_range(.9,1.56),59.)
 		var post:=front+Vector3(side*10.4,0,9.1)
-		place(node,"island_tree_02_1k",post-UP*.17,rng.randf()*TAU,rng.randf_range(6.6,10.3),103.)
+		place(node,"island_tree_02_1k",post-UP*.17,rng.randf()*TAU,rng.randf_range(6.1,8.7),103.)
 		world.block(c,world.flat(post),Vector2.ONE*.35)
-		world.verge.add("lamp",front+Vector3(side*8.67,.12,-8.7),face.get_euler().y,5.35)
+		if j%2==0:
+			var foot:=front+Vector3(side*9.18,.12,-7.8)
+			var cap:=foot+UP*5.37
+			var steel:=Color("39413f")
+			geo.rod("stripe",foot,cap,.097,.054,steel,12)
+			geo.rod("stripe",foot,foot+UP*.76,.16,.124,steel,12)
+			geo.rod("stripe",cap-UP*.32,cap+face.z*1.18,.056,.051,steel,8)
+			geo.box("stripe",cap+face.z*1.24,Vector3(.85,.133,.34),steel)
+			geo.box("bulb",cap+face.z*1.24-UP*.072,Vector3(.79,.057,.32))
+			world.block(c,world.flat(foot),Vector2.ONE*.14)
 		world.verge.add("potted",garden+Vector3(side*.72,.135,1.94),0.,1.04)
 		world.verge.flush(node)
 	for k in 48:
+		if absf(fposmod(k*2.+1.,24.)-12.)<2.5:continue
 		var curb:=origin+Vector3(side*8.55,.056,k*2.-47.)
 		geo.box("kerb",curb,Vector3(.34,.17,1.984),Color("ada698"))
 	geo.box("cobble",origin+Vector3(side*10.26,.061,0),Vector3(3.11,.113,96.),Color("d7cdbd"))

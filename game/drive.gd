@@ -1452,8 +1452,8 @@ func shots()->void:
 	world_time=85.
 	await take("homes")
 	atlas.crossing.start(atlas,base+Vector2(1.,329.),Vector2.RIGHT,true)
-	camera.position=Atlas.surface(base+Vector2(4.,334.),1.15)
-	camera.look_at(Atlas.surface(base+Vector2(1.,329.),.71))
+	camera.position=Atlas.surface(base+Vector2(3.4,332.8),.94)
+	camera.look_at(Atlas.surface(base+Vector2(1.,329.),.58))
 	camera.fov=44.
 	if not atlas.crossing.animator or not atlas.crossing.animator.has_animation("Trot"):push_error("Missing shepherd rig")
 	await take("crossing")
