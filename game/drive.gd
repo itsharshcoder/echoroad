@@ -285,6 +285,7 @@ func tune_android(dt:float)->void:
 	frame_count+=1
 	if sample_seconds<3.:return
 	var rate:=frame_count/sample_seconds
+	if Engine.max_fps==30:rate*=2.
 	sample_seconds=0.
 	frame_count=0
 	slow_windows=slow_windows+1 if rate<55. else 0
@@ -336,6 +337,7 @@ func apply_quality(override_tier:int=-1)->void:
 	if smoke_l:smoke_l.amount=[12,18,26][quality]
 	if smoke_r:smoke_r.amount=[12,18,26][quality]
 	Engine.max_fps=display_limit(DisplayServer.screen_get_refresh_rate()) if OS.has_feature("android") else 60
+	if not review and int(profile.data.frame_cap) in [30,60]:Engine.max_fps=int(profile.data.frame_cap)
 
 func notify(key:String,sec:float=2.4)->void:
 	notice=tr(key)
@@ -475,7 +477,7 @@ func weather()->void:
 	env.adjustment_contrast=1.01-golden*.025
 	if atlas:
 		env.fog_density=(.0056 if quality==0 else .00168)+rain*.0021+night*.0006
-		env.ambient_light_energy=.59-.33*night+.045*golden
+		env.ambient_light_energy=.59-.39*night+.045*golden
 		env.ambient_light_color=Color("aecceb").lerp(Color("849cd5"),night)
 		env.tonemap_exposure=1.03-.055*golden-.11*rain
 		env.adjustment_contrast=1.043
@@ -664,6 +666,8 @@ func command(k:String)->void:
 		"camera":
 			data.camera=(int(data.camera)+1)%3
 			if mode=="drive":follow(1,true)
+		"opacity":data.opacity=[.4,.6,.8,1.][(roundi(data.opacity*5.)-1)%4]
+		"frame_cap":data.frame_cap=(int(data.frame_cap)+30)%90;apply_quality()
 		"size":data.size=1.12 if data.size==1.0 else (.85 if data.size>1 else 1.0)
 		"difficulty":data.difficulty=(int(data.difficulty)+1)%3
 		"debug":debug=not debug
@@ -706,6 +710,8 @@ func preference(k:String)->String:
 		"debug":return tr("ON" if debug else "OFF")
 		"camera":return tr(["CHASE","HOOD","AERIAL"][n])
 		"quality":return tr(["ON","LOW","MEDIUM","HIGH"][n+1]) if n>=0 else "Auto"
+		"frame_cap":return "Auto" if int(profile.data.frame_cap)==0 else str(int(profile.data.frame_cap))
+		"opacity":return str(roundi(profile.data.opacity*100))+"%"
 		"size":return str(roundi(profile.data.size*100))+"%"
 		"difficulty":return tr(["EASY","NORMAL","HARD"][n])
 	return tr("ON" if n else "OFF")
@@ -774,6 +780,7 @@ func step_game(dt:float)->void:
 		fleet.city_traffic(motor,atlas,dt)
 		atlas.verge.tick(atlas,self,dt)
 		atlas.crossing.tick(atlas,self,dt)
+		atlas.life.tick(atlas,driver.position,night,quality,dt)
 	else:fleet.traffic(motor,dt,run,start_d,benchmark)
 	frames_since_reset+=1
 	world_time+=dt
@@ -1461,6 +1468,12 @@ func shots()->void:
 	camera.look_at(Atlas.surface(base+Vector2(6.,292.),2.51))
 	camera.fov=62.
 	await take("garden_drive")
+	apply_quality(1)
+	await take("garden_mobile")
+	apply_quality(2)
+	world_time=600.
+	await take("garden_night")
+	world_time=85.
 	enter_world(7,true)
 	await take("vip")
 	world_time=140.
@@ -1498,6 +1511,7 @@ func preview_steer(lane:float,target_speed:float)->void:
 	step_game(1./60.)
 
 func take(id:String)->void:
+	if atlas:fleet.city_traffic(motor,atlas,0.)
 	road.swing_at_anchor(.033)
 	if mode=="drive":follow(1,true)
 	fleet.exposure(camera,exposure_strength() if quality==2 else 0.)
@@ -1505,6 +1519,7 @@ func take(id:String)->void:
 		birds.roam(camera.position,atlas!=null,night)
 		birds.update(.04)
 	weather()
+	if atlas:atlas.life.tick(atlas,camera.position,night,quality,0.)
 	update_post()
 	update_reflection()
 	hud.queue_redraw()

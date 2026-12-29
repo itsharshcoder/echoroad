@@ -20,7 +20,7 @@ export LIBGL_ALWAYS_SOFTWARE=1
 timeout 560 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --verbose --audio-driver Dummy --fixed-fps 60 --quit-after 330 -- --review > ../out/drive.log 2>&1
 tail -30 ../out/drive.log
 if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi
-for name in low_market low_coast low_echo low_valley open_world regions yard ramp_run bridge river_lights hill homes crossing garden_drive vip race tuning low_world doon ghanta bazaar_night rajpur low_doon mustang fastback mustang_coast palm_row mustang_dusk terrace rescue utilities fuel pump hatch rally waterfront promenade daybreak pass_by coast highway market shops arcade monsoon speed rematch storm rain beach valley river night hero rear drift garage settings map controls; do test -s "../out/$name.png"; done
+for name in low_market low_coast low_echo low_valley open_world regions yard ramp_run bridge river_lights hill homes crossing garden_drive garden_mobile garden_night vip race tuning low_world doon ghanta bazaar_night rajpur low_doon mustang fastback mustang_coast palm_row mustang_dusk terrace rescue utilities fuel pump hatch rally waterfront promenade daybreak pass_by coast highway market shops arcade monsoon speed rematch storm rain beach valley river night hero rear drift garage settings map controls; do test -s "../out/$name.png"; done
 timeout 240 "$g" --headless --verbose --script res://tests/smoke.gd >> ../out/drive.log 2>&1
 tail -30 ../out/drive.log
 grep -q 'RESULT PASS' ../out/drive.log

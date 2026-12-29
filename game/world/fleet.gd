@@ -125,6 +125,9 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 		if parked:
 			q=centre+Vector2(40.2 if i==4 else 79.8,101.)
 			axis=Vector2.UP
+			if centre==Vector2(-2400,0) and driver.y>205.:
+				q=centre+(Vector2(-6.98,280.) if i==4 else Vector2(6.98,316.))
+				if i==5:axis=Vector2.DOWN
 		var diff:=driver-q
 		var dist:=diff.length()
 		var was_visible:=car.visible

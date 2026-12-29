@@ -12,6 +12,7 @@ var track:float
 var axle:float
 var body:String
 var shell:Node3D
+var stop_light:OmniLight3D
 var light:SpotLight3D
 var spin:float=0
 var coatings:Array[ShaderMaterial]=[]
@@ -543,6 +544,13 @@ func finish_car(detail:bool)->void:
 		light.light_color=Color("eaf4ff")
 		light.visible=false
 		add_child(light)
+		stop_light=OmniLight3D.new()
+		stop_light.position=Vector3(0,.68,2.49)
+		stop_light.light_color=Color("ff2414")
+		stop_light.omni_range=3.25
+		stop_light.light_energy=1.42
+		stop_light.visible=false
+		add_child(stop_light)
 	# Wheels (one shared mesh, symmetric, with rim, spokes, disc, caliper, blur disc).
 	var wheel_mesh:=import_body(preload("res://assets/mustang_wheel.glb")) if body=="mustang" and detail else build_wheels(detail)
 	if detail:main_wheel=wheel_mesh
@@ -620,6 +628,7 @@ func animate(speed:float,steer:float,stopping:bool,dt:float)->void:
 		if i<calipers.size():
 			calipers[i].position=wheels[i].position
 			calipers[i].basis=Basis(Vector3.UP,steer if i<2 else 0.)*Basis.from_scale(Vector3(-1 if i%2==0 else 1,1,1))
+	if stop_light:stop_light.visible=stopping and light.visible
 	if body=="mustang":brake.emission_energy_multiplier=.91 if stopping else .32
 	elif brake:brake.emission_energy_multiplier=4.2 if stopping else 1.15
 	if blur_mat:

@@ -129,9 +129,8 @@ func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lo
 				var pos:=p+b.z*48.65+b.x*((j-1.5)*19.8+rng.randf_range(-2.,2.))
 				if diagonal and absf(pos.x+pos.z+4920.)<32.:continue
 				pos.y=world.height(pos.z)
-				var id:String=["trough","potted","service","bench","hydrant","shrub","crate","ceramic"][rng.randi_range(0,7)]
+				var id:String=["trough","potted","service","bench","hydrant","shrub","potted","ceramic"][rng.randi_range(0,7)]
 				add(id,pos,b.get_euler().y,.68 if id in ["crate","ceramic"] else 1.06)
-				if id=="crate":add("basket",pos+b.x*.92,.7,.55)
 			flush(node)
 		if diagonal:
 			for side in [-1.,1.]:
@@ -139,9 +138,9 @@ func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lo
 				for j in 7:
 					var q:=p-b.z*8.94+b.x*(j-3)*5.36
 					q.y=world.height(q.z)
-					var id:String=["trough","crate","basket","potted","bistro","ceramic","shrub"][j if side>0 else 6-j]
+					var id:String=["trough","bench","basket","potted","bistro","ceramic","shrub"][j if side>0 else 6-j]
 					add(id,q,b.get_euler().y,.6 if id in ["crate","ceramic","basket"] else 1.2)
-					if j==2 or j==5:add("crate",q+b.x*1.1,.3,.51)
+					if id=="basket":add("crate",q+b.x*1.1,.3,.51)
 				flush(node)
 		elif lot:
 			add("bistro",p+Vector3(38,0,7),.1,1.05)

@@ -98,6 +98,7 @@ func streets(c:Vector2i,node:Node3D,p:Vector3,n:int,lot:bool)->void:
 		g.rod("stripe",at+UP*6.,at+arm+UP*6.41,.069,.051,IRON,6)
 		g.box("stripe",at+arm+UP*6.4,Vector3(.94,.096,.28),IRON)
 		g.box("bulb",at+arm+UP*6.33,Vector3(.81,.044,.22),CREAM)
+		world.life.register(c,at+arm+UP*6.17)
 		world.block(c,Vector2(at.x,at.z),Vector2.ONE*.105)
 		if busy and j>=2:
 			var prior:=p+Vector3(x,0,[-39.,-15.,15.,39.][j/2-1])
@@ -163,6 +164,16 @@ func crossing(c:Vector2i,p:Vector3)->void:
 		world.block(c,Vector2(bank.x-sx*24.,bank.z),Vector2(24.,49.))
 		for j in 7:
 			g.box("kerb",bank-Vector3.RIGHT*(sx*j*1.27)-UP*(.28+j*.42),Vector3(1.36,.56,100.),CREAM)
+		if not world.low:
+			var last:=Vector3.ZERO
+			var crest:=Vector3.ZERO
+			for j in 35:
+				var toe:=bank+Vector3(-sx*(9.+1.65*sin(j*.83)+1.27*sin(j*.47+p.z)),-2.22,(j-17)*2.88)
+				var lip:=bank+Vector3(-sx*3.3,-.88,toe.z-bank.z)
+				if j>0:g.quad("dry_river_pebbles",last,crest,lip,toe)
+				last=toe
+				crest=lip
+				if j%3==0:g.ball("dry_river_pebbles",toe+Vector3(sx,.19,0),.69+sin(j)*.33,CREAM,8,5,Vector3(1.,.83,1.72))
 		for j in 9:
 			var pos:=bank+Vector3(1.1*sx,0,(j-4)*11.)
 			g.rod("stripe",pos,pos+UP*.95,.07,.062,IRON,6)
@@ -180,9 +191,13 @@ func crossing(c:Vector2i,p:Vector3)->void:
 			var at:=rail+Vector3.RIGHT*(t-.5)*82.
 			var end:=at+UP*(12.-9.*sin(PI*t))
 			g.rod("stripe",prev,end,.14,.14,Color("b14524"),9)
+			g.ball("bulb",end-UP*.18,.145,Color("ffe5ac"),6,4)
+			if j in [5,11,17]:world.life.register(c,end-UP*.44)
 			g.rod("stripe",at,end,.046,.046,IRON,6)
 			prev=end
 		for s in [-1.,1.]:
 			var pier:Vector3=rail+Vector3.RIGHT*41.*s
 			g.rod("stripe",pier-UP*1.,pier+UP*14.,.72,.48,CREAM,8)
+			for h in [1.,11.86,13.68]:
+				g.rod("stripe",pier+UP*h,pier+UP*(h+.26),.86,.83,IRON,12)
 			g.rod("stripe",pier+UP*14.,pier+UP*16.,1.08,.06,Color("a34728"),8)

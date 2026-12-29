@@ -90,11 +90,24 @@ func disc(id:String,p:Vector2,r:float,txt:String="")->void:
 	p=control_at(id,p)
 	targets[id]=Rect2(p-Vector2.ONE*(r+6),Vector2.ONE*(2*r+12))
 	var c:=GOLD if held(id) else WHITE
-	draw_circle(p,r+3,Color("03132199"))
-	draw_circle(p,r,Color(1,1,1,.09))
-	draw_arc(p,r,0,TAU,48,Color(c,.8),2.4,true)
+	var opacity:float=game.profile.data.opacity
+	c.a=opacity
+	draw_circle(p,r,Color(.024,.061,.087,.71*opacity))
+	draw_arc(p,r,0,TAU,48,Color(c,.42*opacity),1.5,true)
 	if txt!="":label(p+Vector2(0,6),txt,19,c,true,true,r*1.62)
 	match id:
+		"drift":
+			draw_arc(p,14,0,TAU,28,c,2.6,true)
+			for a in [0.,PI]:draw_arc(p,21,a-.75,a+.75,14,c,3,true)
+			draw_line(p-Vector2(0,8),p+Vector2(0,2),c,3,true)
+			draw_circle(p+Vector2(0,7),1.9,c)
+		"nitro":
+			draw_set_transform(p*ratio,.45,Vector2.ONE*ratio)
+			draw_rect(Rect2(-10,-11,20,29),c,false,3)
+			draw_rect(Rect2(-5,-18,10,7),c,false,3)
+			draw_line(Vector2(-8,-19),Vector2(8,-19),c,3,true)
+			draw_polyline([Vector2(3,-6),Vector2(-3,3),Vector2(3,3),Vector2(-3,12)],c,2.5,true)
+			draw_set_transform(Vector2.ZERO,0,Vector2.ONE*ratio)
 		"left","right":
 			var sign_x:=1 if id=="right" else -1
 			for x in [-10,10]:
@@ -220,6 +233,9 @@ func hud()->void:
 		if cut>0:label(Vector2(W*.5,y+48),subtitle.substr(cut+1),17,WHITE,false,true,494)
 	if game.quality==0:cached_controls(scale_pad)
 	else:instruments(scale_pad)
+	if targets.has("nitro") and state.nitro>.001:
+		var tank:Rect2=targets.nitro
+		draw_arc(tank.get_center(),tank.size.x*.5-8.,-PI*.5,TAU*state.nitro-PI*.5,42,Color(BLUE,game.profile.data.opacity),3.,true)
 	if game.debug or game.benchmark:stats()
 
 func instruments(scale_pad:float)->void:
@@ -248,7 +264,7 @@ func cached_controls(scale_pad:float)->void:
 		prepare_cache.call_deferred()
 		instruments(scale_pad)
 		return
-	var state:=[size,scale_pad,game.profile.data.large,game.profile.data.layout.hash(),pointers.hash()]
+	var state:=[size,scale_pad,game.profile.data.opacity,game.profile.data.large,game.profile.data.layout.hash(),pointers.hash()]
 	if panel_state!=state:
 		panel_state=state
 		control_view.size=Vector2i(size)
@@ -291,20 +307,20 @@ func controls(scale_pad:float)->void:
 	disc("left",Vector2(margin+62,pad-62),55*scale_pad)
 	disc("right",Vector2(margin+62+127*scale_pad,pad-62),55*scale_pad)
 	for pedal in ["gas","brake"]:
-		var fill:=GOLD if held(pedal) else Color("eef1e7db")
+		var fill:=GOLD if held(pedal) else Color(.05,.1,.15,.74*game.profile.data.opacity)
 		var w:=78*scale_pad if pedal=="gas" else 110*scale_pad
 		var h:=157*scale_pad if pedal=="gas" else 90*scale_pad
 		var x:float=W-margin-w-(0 if pedal=="gas" else 106*scale_pad)
 		var r:=Rect2(x,pad-h,w,h)
 		r.position=control_at(pedal,r.get_center())-r.size*.5
-		section(r.grow(6),Color("08111ad7"),18)
+		section(r.grow(1.5),Color(.72,.83,.91,game.profile.data.opacity*.38),14)
 		section(r,fill,13)
 		for i in 5:
 			var q:=r.position+Vector2(w*(i+1)/6,14)
-			draw_line(q,q+Vector2(0,h-28),Color("2c3943"),4,true)
+			draw_line(q,q+Vector2(0,h-28),Color(.8,.87,.89,.71*game.profile.data.opacity) if not held(pedal) else Color("2c3943"),3,true)
 		targets[pedal]=r.grow(9)
-	disc("drift",Vector2(W-margin-167*scale_pad,pad-162*scale_pad),47*scale_pad,"DRIFT")
-	disc("nitro",Vector2(W-margin-45*scale_pad,pad-226*scale_pad),46*scale_pad,tr("POWER"))
+	disc("drift",Vector2(W-margin-167*scale_pad,pad-162*scale_pad),47*scale_pad)
+	disc("nitro",Vector2(W-margin-45*scale_pad,pad-226*scale_pad),46*scale_pad)
 
 func stats()->void:
 	if game.debug or game.benchmark:
@@ -425,7 +441,14 @@ func atlas_hud(center:Vector2)->void:
 	draw_colored_polygon([center+Vector2(0,-12),center+Vector2(-8,8),center+Vector2(8,8)],WHITE)
 	if a.marker.visible:
 		var target:Vector2=(a.goal-p).rotated(game.motor.heading)*zoom
-		draw_circle(center+target.limit_length(78.),7,GOLD)
+		var pin:=target.limit_length(78.)
+		if pin.length()>15.:draw_dashed_line(center+pin.normalized()*13.,center+pin,GOLD,2.6,6.)
+		draw_circle(center+pin,6,GOLD)
+	if a.task<0:
+		if a.marker.visible:
+			section(Rect2(W*.5-160,24,320,51),Color("061421cf"),14)
+			label(Vector2(W*.5,57),a.summary(p),21,WHITE,true,true,294)
+		return
 	var origin:=Vector2(W*.5-232,24)
 	section(Rect2(origin,Vector2(464,86)),Color("071826e6"))
 	var title:String=Region.TASKS[a.task] if a.task>=0 else Region.NAMES[Region.nearest(p)]
@@ -517,7 +540,9 @@ func menu()->void:
 				draw_circle(at,21,Color(game.colors[i]))
 				targets["color"+str(i)]=Rect2(at-Vector2.ONE*27,Vector2.ONE*54)
 		"settings":
-			action("layout",tr("LAYOUT"),l,627+y,982,52)
+			action("layout",tr("LAYOUT"),l,627+y,318,52)
+			action("opacity","Opacity   "+game.preference("opacity"),l+332,627+y,318,52)
+			action("frame_cap","FPS   "+game.preference("frame_cap"),l+664,627+y,318,52)
 			var keys:=[["quality",tr("QUALITY")],["camera",tr("CAMERA")],["assist",tr("ASSIST")],["tilt",tr("TILT")],["auto",tr("AUTO")],["size",tr("SIZE")],["audio",tr("AUDIO")],["vibrate",tr("VIBRATE")],["shake",tr("SHAKE")],["large",tr("LARGE")],["difficulty",tr("DIFFICULTY")],["debug",tr("DEBUG")]]
 			for i in keys.size():
 				var k:String=keys[i][0]
@@ -540,7 +565,7 @@ func menu()->void:
 			action("coast",tr("CRUISE"),l,562+y,422)
 		"credits":
 			for i in 7:label(Vector2(l,y+170+i*61),tr("CREDIT"+str(i)),25,WHITE,false,false,985)
-			label(Vector2(l,y+596),"German Shepherd by vinish.dev/free-3d-models/dogs • CC BY 4.0",20,WHITE)
+			label(Vector2(l,y+596),"German Shepherd & Casual People • vinish.dev • CC BY 4.0 • simplified",20,WHITE)
 			label(Vector2(l,y+635),"creativecommons.org/licenses/by/4.0/ • Houses by Mint • Trees by Poly Haven",18,WHITE)
 		"report":
 			for i in game.report.size():label(Vector2(l,y+182+i*54),game.report[i],26,WHITE)

@@ -328,6 +328,7 @@ func block(world:Node3D,parent:Node3D,c:Vector2i,p:Vector3)->void:
 			var b:=Basis(UP,PI*.25 if side>0. else PI*1.25)
 			var pos:=p-b.z*10.75
 			pos.y=world.height(pos.z)
+			for offset in [-14.,0.,14.]:world.life.register(c,pos+b.z*1.9+UP*2.78+b.x*offset)
 			strip(world,parent,c,pos,b,rand.randi_range(0,16),true)
 	else:
 		# Two rear courts leave a driveable lane through each block.
@@ -351,6 +352,7 @@ func block(world:Node3D,parent:Node3D,c:Vector2i,p:Vector3)->void:
 			world.g.rod(KEY,post,cap,.128,.075,STEEL,6)
 			world.g.rod(KEY,cap-UP*.69,cap+b.z*1.68,.08,.063,STEEL,5)
 			world.g.box(KEY,cap+b.z*1.61,Vector3(.49,.195,1.14),STEEL,b)
+			world.life.register(c,cap+b.z*1.61-UP*.25)
 			world.g.box(KEY,cap+b.z*1.61-UP*.1,Vector3(.45,.086,1.04),LIGHT,b)
 			if prev!=Vector3.ZERO:
 				for line in 2:

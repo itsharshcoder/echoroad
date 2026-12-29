@@ -54,6 +54,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 	var geo:RefCounted=world.g
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=117+c.x*43+c.y*17
+	world.block(c,world.flat(origin)+Vector2(side*6.98,16. if right else -20.),Vector2(.94,2.26))
 	var ids:Array=[4,0,2,1] if right else [3,5,1,4]
 	for j in 4:
 		var id:int=ids[j]
@@ -65,6 +66,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 		geo.box("cobble",garden+UP*.056+Vector3.RIGHT*side*1.64,Vector3(10.5,.132,4.9),Color("aea69a"))
 		for sign_z in [-1.,1.]:
 			var end:Vector3=garden+Vector3.BACK*sign_z*7.2
+			geo.box("brown_mud_leaves_01",end+Vector3(side*1.58,.034,0),Vector3(2.78,.09,9.31))
 			var mat:="brick" if id%2 else "plaster"
 			var tint:=Color("c2b7a6") if id%2 else Color("d7d4c8")
 			var wall_h:=rng.randf_range(.52,1.09)
@@ -79,11 +81,20 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 				var anchor:Vector3=end+Vector3(side*1.39,-.04,(k-1)*2.7)
 				place(node,"shrub_04_1k",anchor,rng.randf_range(-.4,.4),rng.randf_range(.9,1.56),59.)
 		var post:=front+Vector3(side*10.4,0,9.1)
-		place(node,"island_tree_02_1k",post-UP*.17,rng.randf()*TAU,rng.randf_range(6.1,8.7),103.)
+		var h:=rng.randf_range(6.1,8.7)
+		place(node,"island_tree_02_1k",post-UP*.17,rng.randf()*TAU,h,103.)
+		for k in 54:
+			var dir:=Vector3.RIGHT.rotated(UP,k*2.39996)
+			var rad:=rng.randf_range(.08,.38)
+			var mid:=post+(dir*rad+UP*(.93-rad*.66+rng.randf_range(-.11,.05)))*h
+			var u:=dir.cross(UP)*h*.115
+			var v:=(UP*.081+dir*.079)*h
+			geo.quad("leaf_a" if k%3 else "leaf_b",mid-u-v,mid+u-v,mid+u+v,mid-u+v,Color("a3a784"))
 		world.block(c,world.flat(post),Vector2.ONE*.35)
 		if j%2==0:
 			var foot:=front+Vector3(side*9.18,.12,-7.8)
 			var cap:=foot+UP*5.37
+			world.life.register(c,cap+face.z*1.24-UP*.18)
 			var steel:=Color("39413f")
 			geo.rod("stripe",foot,cap,.097,.054,steel,12)
 			geo.rod("stripe",foot,foot+UP*.76,.16,.124,steel,12)
@@ -96,6 +107,10 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 	for k in 48:
 		if absf(fposmod(k*2.+1.,24.)-12.)<2.5:continue
 		var curb:=origin+Vector3(side*8.55,.056,k*2.-47.)
+		if k%12==3:
+			var grate:=curb-Vector3.RIGHT*side*.44-UP*.04
+			geo.box("stripe",grate,Vector3(.48,.021,.86),Color("292c2d"))
+			for slot in 9:geo.box("stripe",grate+Vector3(0,.02,(slot-4)*.088),Vector3(.46,.015,.035),Color("676763"))
 		geo.box("kerb",curb,Vector3(.34,.17,1.984),Color("ada698"))
 	geo.box("cobble",origin+Vector3(side*10.26,.061,0),Vector3(3.11,.113,96.),Color("d7cdbd"))
 	for j in 4:

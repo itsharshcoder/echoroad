@@ -6,6 +6,7 @@ const EDGE:=4200.
 const CLOCK:=Vector2(-120.,-4800.)
 var solana:=preload("res://world/solana.gd").new()
 var homes:=preload("res://world/residences.gd").new()
+var life:=preload("res://world/street_life.gd").new()
 var crossing:=preload("res://world/crossings.gd").new()
 var verge:=preload("res://world/verge.gd").new()
 var bazaar:=preload("res://world/bazaar.gd").new()
@@ -87,6 +88,15 @@ static func point(q:Vector2,h:float=0.)->Vector3:return Vector3(q.x,h,q.y)
 func setup(road:Node3D)->void:
 	g.mats=road.g.mats.duplicate()
 	g.mats["current"]=road.river_mat
+	for id in ["dry_river_pebbles","brown_mud_leaves_01"]:
+		var mat:=ORMMaterial3D.new()
+		mat.albedo_texture=load("res://assets/lane/"+id+"_diff_1k.jpg")
+		mat.orm_texture=load("res://assets/lane/"+id+"_arm_1k.jpg")
+		mat.uv1_triplanar=true
+		mat.uv1_scale=Vector3.ONE*.56
+		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+		g.mats[id]=mat
+	add_child(life)
 	add_child(crossing)
 	crossing.clear()
 	streets.init(self)
@@ -122,6 +132,7 @@ func set_detail(reduced:bool,q:Vector2)->void:
 		node.visible=false
 		node.queue_free()
 	chunks.clear()
+	life.anchors.clear()
 	obstacles.clear()
 	last=Vector2i(999,999)
 	stream(q)
@@ -135,6 +146,7 @@ func stream(q:Vector2)->void:
 		if abs(c.x-key.x)>radius or abs(c.y-key.y)>radius:
 			chunks[c].queue_free()
 			chunks.erase(c)
+			life.anchors.erase(c)
 			obstacles.erase(c)
 	for x in range(-radius,radius+1):
 		for z in range(-radius,radius+1):
