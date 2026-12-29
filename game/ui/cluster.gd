@@ -375,11 +375,13 @@ func atlas_menu(x:float,y:float)->void:
 	label(Vector2(left,y+150),"Choose a city",22,BLUE,true)
 	for j in 3:
 		var mid:=Vector2(left+87+j*184,y+352)
-		draw_line(mid-Vector2.UP*119,mid+Vector2.UP*119,Color("58737b"),4)
-		draw_line(Vector2(left+86,y+233+j*119),Vector2(left+456,y+233+j*119),Color("58737b"),4)
-	for i in 9:
-		action("city_"+str(i),Region.NAMES[i],left+(i%3)*184,y+200+(i/3)*119,174,65,id==i)
-	draw_circle(Vector2(left+87,y+233)+((pos+Vector2.ONE*2400.)/2400.)*Vector2(184,119)+Vector2(0,40),7,BLUE)
+		draw_line(mid-Vector2.UP*138,mid+Vector2.UP*138,Color("58737b"),4)
+	for j in 4:
+		draw_line(Vector2(left+86,y+213+j*92),Vector2(left+456,y+213+j*92),Color("58737b"),4)
+	for i in 12:
+		var row:=(i/3+1)%4
+		action("city_"+str(i),Region.NAMES[i],left+(i%3)*184,y+183+row*92,174,61,id==i)
+	draw_circle(Vector2(left+87,y+249)+((pos+Vector2(2400,4800))/2400.)*Vector2(184,92),7,BLUE)
 	label(Vector2(left,y+572),"You are near "+Region.NAMES[Region.nearest(pos)],20,BLUE)
 	action("coastal_jobs","COASTAL JOBS",left,y+598,257,55)
 	action("coast","RETURN TO COAST",left+268,y+598,270,55)
@@ -388,9 +390,11 @@ func atlas_menu(x:float,y:float)->void:
 	label(Vector2(r,y+220),"%.1f km away     /     %s Fuel"%[pos.distance_to(Region.centre(id)+Vector2(60,60))*.001,Region.FUELS[id]],20,WHITE)
 	action("route","SET WAYPOINT",r,y+247,229,58,true)
 	action("travel","FAST TRAVEL",r+241,y+247,228,58)
-	label(Vector2(r,y+359),"Jobs in "+Region.NAMES[id],23,BLUE,true)
-	for j in 4:
-		action("contract_"+str(j),Region.TASKS[j]+"    +"+str(Region.PAY[j]),r,y+382+j*67,469,56)
+	label(Vector2(r,y+352),"Jobs in "+Region.NAMES[id],23,BLUE,true)
+	for j in 7:
+		var text:String=["Parking","Drift yard","Time trial","Delivery","Reverse ramp","Drag race","Street circuit"][j]
+		action("contract_"+str(j),text+"  +"+str(Region.PAY[j]),r+(j%2)*239,y+375+(j/2)*71,231,57)
+	action("garage","GARAGE",r+239,y+588,231,57,true)
 
 func atlas_hud(center:Vector2)->void:
 	var a:Region=game.atlas
@@ -461,8 +465,8 @@ func menu()->void:
 			var items:=[["map",tr("JOBS")],["garage",tr("GARAGE")],["restart",tr("RESTART")],["rewind",tr("REWIND")],["checkpoint",tr("CHECKPOINT")],["settings",tr("SETTINGS")],["benchmark",tr("BENCHMARK")],["home",tr("HOME")]]
 			if game.atlas:
 				items[0]=["map","WORLD MAP"]
-				items[2]=["coast","RETURN TO COAST"]
-				items[3]=["coastal_jobs","COASTAL JOBS"]
+				items[2]=["restart","RETRY JOB"]
+				items[3]=["coast","RETURN TO COAST"]
 			for i in items.size():
 				action(items[i][0],items[i][1],l+(i%2)*501,158+y+105*(i/2),484,83,i==0)
 			label(Vector2(l,616+y),game.help_text(),20,MUTED,false,false,975)

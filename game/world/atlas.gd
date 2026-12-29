@@ -4,12 +4,13 @@ const Geo=preload("res://core/geometry.gd")
 const CELL:=120.
 const EDGE:=3600.
 const UP:=Vector3.UP
-const NAMES:=["Pinecrest","Bellavista","Ironbridge","Solana","Aurelia","Red Mesa","Laguna","Port Azure","Kingswell"]
-const PLACES:=["Forest lodge","Observatory","Freight terminal","Palm court","Central exchange","Copper works","Garden pavilion","Marina market","Grand hotel"]
-const FUELS:=["Evergreen","Summit","Forge","Suncrest","Meridian","Copperline","Lagoon","Harbour","Crown"]
-const TONES:=["8c7257","b5b8b4","784737","cb9366","75929a","a86e50","92a985","449097","bda078"]
-const TASKS:=["Park in the gold bay","Drift in the marked yard","Checkpoint sprint","Intercity delivery"]
-const PAY:=[90,170,260,400]
+const NAMES:=["Pinecrest","Bellavista","Ironbridge","Solana","Aurelia","Red Mesa","Laguna","Port Azure","Kingswell","Devgarh","Doonpur","Shivghat"]
+const PLACES:=["Forest lodge","Observatory","Freight terminal","Palm court","Central exchange","Copper works","Garden pavilion","Marina market","Grand hotel","Cedar Ridge","Ghanta Bazaar","Sangam Bridge"]
+const FUELS:=["Evergreen","Summit","Forge","Suncrest","Meridian","Copperline","Lagoon","Harbour","Crown","Cedar Pass","Doon Valley","Riverbend"]
+const TONES:=["8c7257","b5b8b4","784737","cb9366","75929a","a86e50","92a985","449097","bda078","997759","cb8662","db9761"]
+const TASKS:=["Park in the gold bay","Drift in the marked yard","Checkpoint sprint","Intercity delivery","Reverse ramp","Drag race","Street circuit"]
+const PAY:=[90,170,260,400,300,180,340]
+var streets:=preload("res://world/streets.gd").new()
 var g:=Geo.new()
 var chunks:Dictionary={}
 var obstacles:Dictionary={}
@@ -20,6 +21,8 @@ var station_pose:Transform3D
 var marker:MeshInstance3D
 var last:=Vector2i(999,999)
 var destination:=4
+const Trial=preload("res://missions/trials.gd")
+var trial:Trial
 var task:=-1
 var goal:=Vector2(60,60)
 var clock:=0.
@@ -31,9 +34,40 @@ var parked:=0.
 var low:=false
 var asphalt:ShaderMaterial
 
+# A continuous rise toward the northern ridge. Central plazas stay level.
+static func elevation(z:float)->float:
+	return 68.*smoothstep(3600.,4600.,-z)+47.*smoothstep(4810.,5330.,-z)+14.*smoothstep(5350.,5740.,-z)
+
+static func height(z:float)->float:
+	var key:=floorf(z/12.)*12.
+	return lerpf(elevation(key),elevation(key+12.),(z-key)/12.)
+
+static func surface(q:Vector2,offset:float=0.)->Vector3:
+	return point(q,height(q.y)+offset)
+
+func land_strip(a:Vector2,b:Vector2,tint:Color)->void:
+	g.quad("avenue",surface(a),surface(Vector2(a.x,b.y)),surface(b),surface(Vector2(b.x,a.y)),tint)
+
+func ground(q:Vector2,city:bool,lot:bool,river:bool)->void:
+	var corner:=q-Vector2(60,60)
+	var tint:=Color(float(city),float(lot),0)
+	if river:
+		land_strip(corner,corner+Vector2(120,10),tint)
+		land_strip(corner+Vector2(0,110),corner+Vector2(120,120),tint)
+		for x in [0.,103.]:
+			land_strip(corner+Vector2(x,10),corner+Vector2(x+17.,110),tint)
+		var a:=surface(corner+Vector2(17,10),-1.94)
+		var b:=surface(corner+Vector2(103,110),-1.94)
+		g.quad("current",a,Vector3(a.x,b.y,b.z),b,Vector3(b.x,a.y,a.z))
+	elif q.y< -3600.:
+		for j in 10:land_strip(corner+Vector2(0,j*12),corner+Vector2(120,j*12+12),tint)
+	else:land_strip(corner,corner+Vector2(120,120),tint)
+
 static func centre(i:int)->Vector2:
+	if i>=9:return Vector2(i%3-1,-2)*2400.
 	return Vector2(i%3-1,floori(i/3.)-1)*2400.
 static func nearest(q:Vector2)->int:
+	if q.y< -3600.:return 10+clampi(roundi(q.x/2400.),-1,1)
 	return clampi(roundi(q.x/2400.),-1,1)+3*clampi(roundi(q.y/2400.),-1,1)+4
 static func tile(q:Vector2)->Vector2i:
 	return Vector2i(floori(q.x/CELL),floori(q.y/CELL))
@@ -42,6 +76,8 @@ static func point(q:Vector2,h:float=0.)->Vector3:return Vector3(q.x,h,q.y)
 
 func setup(road:Node3D)->void:
 	g.mats=road.g.mats.duplicate()
+	g.mats["current"]=road.river_mat
+	streets.init(self)
 	var flora:=preload("res://world/scenery.gd").new()
 	flora.g=g
 	flora.road=self
@@ -61,7 +97,7 @@ func setup(road:Node3D)->void:
 	for j in 56:
 		var a:=Vector3.RIGHT.rotated(UP,j*TAU/56.)
 		var b:=Vector3.RIGHT.rotated(UP,(j+1)*TAU/56.)
-		g.quad("gold",a,b,b*.91,a*.91)
+		g.quad("gold",a,b,b*.976,a*.976)
 	marker=g.finish(self,"Destination")
 	marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -115,25 +151,26 @@ func court(c:Vector2i,p:Vector3,parent:Node3D,n:int)->void:
 			if j%3!=0:g.quad("stripe",p+a*r+UP*.018,p+b*r+UP*.018,p+b*(r+.19)+UP*.018,p+a*(r+.19)+UP*.018,Color("d3a569"))
 	# Distinct central landmark with a ribbed crown.
 	var base:=p+Vector3(39,0,-22)
-	var height:float=[12.,37.,22.,15.,54.,27.,11.,20.,43.][n]
+	var height:float=[12.,37.,22.,15.,54.,27.,11.,20.,43.,14.,23.,13.][n]
 	tower(base,Vector2(7.,11.),height,n,2+n%3)
+	streets.spire(base+UP*height,n)
 	block(c,flat(base),Vector2(7.,11.))
 	signboard(parent,base+Vector3(-7.18,4.,0),PLACES[n],-PI*.5)
 	var depot:=MeshInstance3D.new()
 	depot.mesh=station
-	depot.transform=Transform3D(Basis.IDENTITY,p+Vector3(-37,.013,0))*station_pose.affine_inverse()
+	depot.transform=Transform3D(Basis(UP,PI),p+Vector3(-37,.013,0))*station_pose.affine_inverse()
 	depot.layers|=4
 	depot.visibility_range_end=122.
 	parent.add_child(depot)
-	signboard(parent,p+Vector3(-33.17,4.57,0),FUELS[n]+" Fuel",PI*.5)
-	block(c,flat(p)+Vector2(-40.,0.),Vector2(6.,8.))
+	signboard(parent,p+Vector3(-40.83,4.57,0),FUELS[n]+" Fuel",-PI*.5)
+	block(c,flat(p)+Vector2(-34.,0.),Vector2(6.,8.))
 	for side in [-1.,1.]:
 		block(c,flat(p)+Vector2(0,side*44.7),Vector2(25.,.16))
 
 func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
 	var tone:=Color(TONES[n]).lerp(Color("e7dbc1"),.12*style)
-	var steps:=4 if style>1 else 2
-	var radius:=minf(s.x,s.y)*(.12+.18*style)
+	var steps:=3 if style>1 and not low else 1
+	var radius:=minf(s.x,s.y)*(.09 if n in [9,10,11] else (.24+.18*style))
 	var rim:Array[Vector3]=[]
 	for i in 4:
 		var a:=i*PI*.5
@@ -157,6 +194,9 @@ func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
 		if i%(steps+1)==0:
 			g.box("stripe",p+u+h*.5,Vector3(.43,height,.43),tone)
 		station_u=end
+	if n in [0,9,10,11] or style==0:
+		streets.gable(p,s,height,Color("804e39") if style%2 else Color("4c6067"))
+		return
 	g.box("stripe",p+h+UP*.73,Vector3(s.x,.73*2,s.y*.77),tone.darkened(.4))
 	if style>=3:
 		g.rod("stripe",p+h,p+h+UP*4.,s.x*.39,s.x*.28,tone,16)
@@ -168,29 +208,34 @@ func build(c:Vector2i)->void:
 	chunks[c]=node
 	obstacles[c]=[]
 	var q:=Vector2(c)*CELL+Vector2(60,60)
-	var p:=point(q)
+	var p:=surface(q)
 	var n:=nearest(q)
 	var rel:=q-centre(n)
 	var city:=maxf(absf(rel.x),absf(rel.y))<480.
 	var lot:=rel==Vector2(60,60)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=9881+c.x*2113+c.y
-	var a:=Vector3.RIGHT*60
-	var b:=Vector3.BACK*60
-	g.quad("avenue",p-a-b,p-a+b,p+a+b,p+a-b,Color(float(city),float(lot),0))
+	var river:=c.x==21 and c.y>=-44 and c.y< -36
+	ground(q,city,lot,river)
+	if river:
+		streets.crossing(c,p)
+	elif city and not low:streets.streets(c,node,p,n,lot)
 	if lot: court(c,p,node,n)
-	elif city:
+	elif city and not river:
 		for x in [-1.,1.]:
 			for z in [-1.,1.]:
 				var pos:=p+Vector3(x*25.,0.,z*25.)
 				var s:=Vector2(rng.randf_range(12.,19.),rng.randf_range(12.,19.))
-				var high:float=[15.,34.,20.,22.,71.,17.,18.,39.,48.][n]
+				var high:float=[15.,34.,20.,22.,71.,17.,18.,39.,48.,16.,21.,14.][n]
+				pos.y=height(pos.z)
 				var h:=rng.randf_range(8.,high)
+				if pos.z< -3600.:
+					g.box("kerb",pos-UP*1.22,Vector3(s.x*2.,3.5,s.y*2.))
 				tower(pos,s,h,n,rng.randi_range(0,4))
 				block(c,flat(pos),s)
-				if z>0 and x<0:signboard(node,pos+Vector3(0,2.1,s.y+.21),["Timber & Co","Alto","Forge Works","Citrus","Arcade","Foundry","The Orangery","Pier Nine","The Regent"][n])
+				if low and z>0 and x<0:signboard(node,pos+Vector3(0,2.1,s.y+.21),streets.SHOPS[n])
 		for j in 10:line(p+Vector3((j-4.5)*3.6,.016,1),.108,5.7)
-	else:
+	elif not river:
 		for j in 4:
 			var base:=p+Vector3(rng.randf_range(-34,34),0,rng.randf_range(-34,34))
 			var size:=rng.randf_range(4.,13.)
@@ -198,16 +243,17 @@ func build(c:Vector2i)->void:
 			block(c,flat(base),Vector2.ONE*size*.86)
 	var mesh:MeshInstance3D=g.finish(node,"District")
 	mesh.layers|=4
+	if river:return
 	var grove:=MultiMesh.new()
 	grove.transform_format=MultiMesh.TRANSFORM_3D
 	grove.mesh=palm if n in [3,4,6,7] else tree
 	grove.instance_count=4 if lot else (8 if city else 16)
 	for j in grove.instance_count:
 		var loc:=Vector2(rng.randf_range(-44,44),rng.randf_range(-44,44))
-		if city:loc=Vector2((-47 if j%2 else 47),(-35. if j%4<2 else 35.)+(j/4)*8.)
+		if city:loc=Vector2((-47 if j%2 else 47),(-41. if j%4<2 else 41.)-signf(-41. if j%4<2 else 41.)*(j/4)*18.)
 		var tr:=q+loc
 		var size:=rng.randf_range(.73,1.27)
-		grove.set_instance_transform(j,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),point(tr,-.11)))
+		grove.set_instance_transform(j,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),surface(tr,-.11)))
 		block(c,tr,Vector2.ONE*.18)
 	var trees:=MultiMeshInstance3D.new()
 	trees.multimesh=grove
@@ -227,7 +273,7 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 	# Three discs follow the chassis, including the front and rear overhang.
 	for t in [0.,1.42,-1.42]:
 		var at:Vector2=pos+axis*t
-		var bound:=at.clamp(Vector2.ONE*(-EDGE+1.),Vector2.ONE*(EDGE-1.))
+		var bound:=at.clamp(Vector2.ONE*(-EDGE+1.)+Vector2(0,-2400),Vector2.ONE*(EDGE-1.))
 		if at!=bound:
 			var normal:Vector2=(bound-at).normalized()
 			m.crash(point(normal),absf(flat(m.velocity).dot(normal)))
@@ -239,17 +285,26 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 			var n:=diff.normalized()
 			pos+=n-diff
 			m.crash(point(n),absf(flat(m.velocity).dot(n)))
-	return point(pos,.004)
+	var y:=height(pos.y)
+	var slope:float=(height(pos.y-1.)-height(pos.y+1.))*.5
+	if task==4 and trial:
+		var z:=pos.y-trial.position.z
+		y+=trial.deck(z)+.026
+		slope=(trial.deck(z-1.)-trial.deck(z+1.))*.5
+	m.car.rotation.x=atan(slope*axis.y)
+	m.car.rotation.z=atan(slope*axis.x)
+	return point(pos,y+.004)
 
 func spawn(m:RefCounted,i:int)->void:
 	m.place(0)
 	var pos:=centre(i)+Vector2(3.5,91.)
 	m.heading=0.
-	m.car.transform=Transform3D(Basis.IDENTITY,point(pos,.004))
+	m.car.transform=Transform3D(Basis.IDENTITY,surface(pos,.004))
 	m.car.reset_physics_interpolation()
 	stream(pos)
 
 func choose(i:int,job:int,hits:int)->void:
+	close_trial()
 	destination=i
 	task=job
 	stage=0
@@ -268,13 +323,89 @@ func choose(i:int,job:int,hits:int)->void:
 			route.append(q+Vector2(32,60))
 			destination=(i+1 if i%3!=2 else i-1)
 			route.append(centre(destination)+Vector2(61.8,101))
+		4:
+			route.append(q+Vector2(60,30))
+			route.append(q+Vector2(60,90))
+		5:
+			for j in 4:route.append(q-Vector2(0,180*(j+1)))
+		6:
+			var side:=1. if i%2 else -1.
+			for pt in [Vector2(0,-240),Vector2(240*side,-240),Vector2(240*side,120),Vector2(0,120),Vector2.ZERO]:route.append(q+pt)
 		_:route.append(q+Vector2(60,60))
+	if job>=4:
+		trial=Trial.new()
+		add_child(trial)
 	aim()
+
+func trial_start(game:Node,i:int)->void:
+	var m:RefCounted=game.motor
+	var q:=centre(i)
+	if task==4:
+		trial.position=surface(q+Vector2(60,60))
+		trial.build_course(g.mats)
+		trial.reset_car(m)
+		clock=85.
+	else:
+		trial.position=surface(q)
+		m.heading=0.
+		m.car.transform=Transform3D(Basis.IDENTITY,surface(q+Vector2(2.,0.),.004))
+		m.car.reset_physics_interpolation()
+		var points:Array[Vector2]=[q+Vector2(-2.,0.)]
+		for leg in route:points.append(leg-Vector2(2.,0.))
+		trial.race(game,points,([28.,34.,41.] if task==5 else [20.,25.,31.])[int(game.profile.data.difficulty)])
+	game.race_started=true
+	game.chasing=0.
+	aim()
+
+func close_trial()->void:
+	if not trial:return
+	trial.visible=false
+	trial.queue_free()
+	trial=null
+
+func finish_job(game:Node,won:bool,reason:String="")->void:
+	var m:RefCounted=game.motor
+	if won and task>=0:
+		var payout:int=PAY[task]
+		if task==4:payout+=maxi(0,3-trial.strikes)*30
+		if task==3 and m.hits==damage:payout+=100
+		game.profile.data.coins+=payout
+		if not game.review:game.profile.save()
+		game.notify("Finished   +%d coins   •   Garage to upgrade"%payout,4.)
+		game.sfx.play("chime",-3.)
+	elif won:game.notify(PLACES[destination])
+	else:game.notify(reason,3.)
+	if trial and task==4:
+		m.car.position.y=height(m.car.position.z)+.004
+		m.car.rotation.x=0.
+	close_trial()
+	marker.visible=false
+	task=-1
+
+func trial_tick(game:Node,dt:float)->bool:
+	if task==4:
+		clock-=dt
+		var event:=trial.course_step(game.motor,dt)
+		if event==-1:
+			game.notify("Gate hit • Try this leg again",1.3)
+			game.sfx.play("crash",-6.)
+		if event==1:
+			stage=1
+			aim()
+			game.notify("Hold brake to reverse",2.6)
+			game.sfx.play("chime",-4.)
+		if clock<=0.:finish_job(game,false,"Time expired")
+		elif event==2:finish_job(game,true)
+		return true
+	if trial.opponent and trial.race_step(dt,self):
+		finish_job(game,false,"Rival finished first")
+		return true
+	return trial.delay>0.
 
 func aim()->void:
 	goal=route[stage]
-	marker.position=point(goal,.041)
-	var r:=1.55 if parking() else (27. if task==1 else 7.)
+	marker.position=surface(goal,.041)
+	var r:=1.55 if parking() else (27. if task==1 else (2.8 if task==4 else 7.))
 	marker.scale=Vector3(r,1,r*1.8 if parking() else r)
 	marker.visible=true
 
@@ -284,6 +415,10 @@ func summary(q:Vector2)->String:
 	var d:=q.distance_to(goal)
 	var dist:="%.1f km"%(d/1000.) if d>999 else "%d m"%roundi(d)
 	if not marker.visible:return "Select a city or a job on the map"
+	if task==4:return ("Reverse back" if stage else "Drive forward")+" • Gates %d/2 • %d s"%[trial.passed,ceili(clock)]
+	if task>=5:
+		if trial.delay>0.:return "Get ready   %d"%ceili(trial.delay)
+		return "Gate %d/%d • %s • %.1f s"%[stage+1,route.size(),dist,trial.elapsed]
 	if parking() and d<16.:return "Centre the car in the bay and stop for 2 s"
 	if task==1 and d<30.:return "Slide above 30 km/h    %.1f / 8 s"%progress
 	if task==2:return "Gate %d/5    %s    %s"%[stage+1,dist,"%.1f s"%clock if stage>0 else "Start"]
@@ -292,6 +427,7 @@ func summary(q:Vector2)->String:
 
 func update_job(game:Node,dt:float)->void:
 	if not marker.visible:return
+	if trial and trial_tick(game,dt):return
 	var m:RefCounted=game.motor
 	var delta:=flat(m.car.position)-goal
 	var dist:=delta.length()
@@ -313,17 +449,10 @@ func update_job(game:Node,dt:float)->void:
 	if stage+1<route.size():
 		stage+=1
 		if task==2:clock+=26. if stage==1 else 18.
-		else:
+		elif task==3:
 			clock=155.
 			damage=m.hits
 		aim()
 		game.sfx.play("chime",-4.)
 		return
-	if task>=0:
-		game.profile.data.coins+=PAY[task]
-		if not game.review:game.profile.save()
-		game.notify("Job complete   +%d coins"%PAY[task],4.)
-		game.sfx.play("chime",-3.)
-	else:game.notify(PLACES[destination])
-	marker.visible=false
-	task=-1
+	finish_job(game,true)

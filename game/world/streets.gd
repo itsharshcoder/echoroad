@@ -1,0 +1,162 @@
+extends RefCounted
+# Local architecture uses the same tile coordinates and PBR materials as the boulevard.
+const UP:=Vector3.UP
+const CREAM:=Color("eee0bf")
+const IRON:=Color("3e4645")
+const TIMBER:=Color("805434")
+const SHOPS:=["Juniper Lodge","Alto Books","Ironworks","Citrus","Exchange","Copper & Clay","Palm House","Harbour Fish","Regent","Deodar Tea Room","Paltan Textiles","Raft House"]
+const MARKET:=["Chai Gali","Kesar Sweets","Spice Lane","Pahadi Wool","Mango Lassi","River Rafts","Hill Bakery","Cycle Works","Tea Garden","Kite House","Copper Kettle","Momo Corner"]
+var g:RefCounted
+var world:Node3D
+
+func init(owner:Node3D)->void:
+	world=owner
+	g=owner.g
+
+func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String)->void:
+	var tone:Color=[Color("a54e36"),Color("2e6561"),Color("9c6a39"),Color("434661")][posmod(seed_id,4)]
+	g.box("stripe",p+UP*1.67,Vector3(8.7,3.44,.46),tone,b)
+	for j in 3:
+		var pane:=p+b.x*(j-1)*2.72
+		g.box("window",pane+UP*1.44+b.z*.24,Vector3(2.57,2.66,.06),Color("d6b48c98"),b)
+		g.box("wood",pane+UP*.19+b.z*.45,Vector3(2.68,.22,.47),CREAM,b)
+	var lip:=p+UP*2.69+b.z*1.63
+	var top:=p+UP*3.17+b.z*.22
+	for i in 12:
+		var a:=b.x*(i-6)*.75
+		var end:=a+b.x*.75
+		var tint:=CREAM if i%4==0 else tone
+		g.quad("fabric",top+a,top+end,lip+end,lip+a,tint)
+		g.quad("fabric",lip+a,lip+end,lip+end-UP*.14,lip+a-UP*.14,tint)
+	g.box("stripe",top+UP*.41,Vector3(8.8,.83,.29),tone.darkened(.42),b)
+	world.signboard(parent,top+UP*.4+b.z*.165,word,b.get_euler().y)
+	for side in [-1.,1.]:
+		var pole:Vector3=lip+b.x*side*4.32
+		g.rod("stripe",pole,pole-UP*2.77,.047,.058,IRON,7)
+		if seed_id%2:continue
+		var counter:=pole-UP*1.85-b.x*signf(side)*1.24
+		g.box("wood",counter-UP*.47,Vector3(2.12,.95,.69),CREAM,b)
+		for k in 5:
+			g.ball("stripe",counter+b.x*(k-2)*.34+UP*.09,.173,Color("e39738") if k%2 else Color("9ea333"),6,4)
+
+func gable(p:Vector3,s:Vector2,h:float,tone:Color)->void:
+	var peak:=p+UP*(h+3.9)
+	var r:=Vector3.RIGHT*(s.x+1.25)
+	for side in [-1.,1.]:
+		var offset:Vector3=Vector3.BACK*side*(s.y+1.24)
+		var edge:=p+UP*h+offset
+		g.quad("roof",edge-r,edge+r,peak+r,peak-r,tone)
+		g.rod("wood",edge-r,edge+r,.15,.15,CREAM,6)
+		var mid:Vector3=p+UP*h+r*side
+		g.tri("wood",mid-offset,mid+offset,mid+UP*3.9,CREAM)
+	g.box("brick",p+Vector3(s.x*.64,h+3.,-2.),Vector3(1.4,5.,1.64))
+	for j in 3:
+		var window:=p+Vector3((j-1)*s.x*.55,h+1.,s.y*.81)
+		g.box("wood",window,Vector3(3.,2.5,3.6),CREAM)
+		g.box("window",window+Vector3.BACK*1.83,Vector3(2.34,1.87,.06),Color("dbbc8ea3"))
+		g.box("stripe",window+UP*1.32,Vector3(3.28,.18,4.),IRON)
+
+func streets(c:Vector2i,node:Node3D,p:Vector3,n:int,lot:bool)->void:
+	var busy:=n>=9 and not lot
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=791+c.x*397+c.y*11
+	for j in (4 if lot else 8):
+		var side:=1. if j%2==0 else -1.
+		var x:=side*48.1
+		var z:float=[-39.,-15.,15.,39.][j/2]
+		if lot:z*=.82
+		var at:=p+Vector3(x,0,z)
+		at.y=world.height(at.z)
+		var arm:=Vector3.RIGHT*side*1.49
+		g.rod("stripe",at,at+UP*6.,.106,.049,IRON,6)
+		g.rod("stripe",at+UP*6.,at+arm+UP*6.41,.069,.051,IRON,6)
+		g.box("stripe",at+arm+UP*6.4,Vector3(.94,.096,.28),IRON)
+		g.box("bulb",at+arm+UP*6.33,Vector3(.81,.044,.22),CREAM)
+		world.block(c,Vector2(at.x,at.z),Vector2.ONE*.105)
+		if busy and j>=2:
+			var prior:=p+Vector3(x,0,[-39.,-15.,15.,39.][j/2-1])
+			prior.y=world.height(prior.z)
+			var old:=prior+UP*5.2
+			for k in 13:
+				var t:float=(k+1)/13.
+				var knot:=prior.lerp(at,t)+UP*(5.2-1.23*sin(PI*t))
+				g.rod("stripe",old,knot,.026,.026,IRON,4)
+				g.tri("stripe",old,knot,old.lerp(knot,.5)-UP*.68,[Color("e09637"),CREAM,Color("4b8780"),Color("c85d44")][k%4])
+				old=knot
+	if lot:return
+	var which:=posmod(c.x+c.y,4)
+	for street in [-1.,1.]:
+		var b:=Basis(UP,PI*.5*float(street))
+		var count:=7 if busy else 3
+		for j in count:
+			var z:float=(j-(count-1)*.5)*10.7
+			var front:=p+Vector3(44.6*float(street),0.,z)
+			front.y=world.height(front.z)
+			var idx:=rng.randi_range(0,MARKET.size()-1)
+			shopfront(node,front,b,idx,SHOPS[n] if j==0 else MARKET[idx])
+			world.block(c,Vector2(front.x,front.z),Vector2(1.48,4.5))
+	if which==0 or busy:
+		for k in 4:
+			var entry:=p+Vector3((k-1.5)*11.,0,45.)
+			entry.y=world.height(entry.z)
+			shopfront(node,entry,Basis.IDENTITY,k,MARKET[rng.randi_range(0,MARKET.size()-1)])
+			world.block(c,Vector2(entry.x,entry.z),Vector2(4.5,1.55))
+
+func spire(p:Vector3,n:int)->void:
+	var copper:=Color("ac6942")
+	if n==10 or n==1:
+		g.box("stripe",p+UP*4.,Vector3(6.,8.,6.),Color("aa694a"))
+		for side in 4:
+			var face:=Basis(UP,side*PI*.5)
+			var at:=p+face.z*3.12+UP*5.6
+			g.rod("stripe",at-face.z*.12,at+face.z*.08,1.74,1.74,CREAM,28)
+			for j in 12:
+				var v:=UP.rotated(face.z,j*TAU/12.)
+				g.rod("stripe",at+face.z*.14+v*1.26,at+face.z*.14+v*1.56,.056,.051,IRON,5)
+			for t in [-1.,.7]:
+				g.rod("stripe",at+face.z*.18,at+face.z*.18+UP.rotated(face.z,t)*1.14,.079,.048,IRON,6)
+		g.rod("roof",p+UP*8.,p+UP*14.6,5.46,.22,IRON,8)
+	elif n in [6,11]:
+		for k in 4:
+			g.rod("stripe",p+UP*k*2.,p+UP*(k*2.+2.),6.-k,4.-k,copper if k%2 else CREAM,12)
+		g.rod("stripe",p+UP*8.,p+UP*13.,1.9,.07,copper,14)
+	elif n in [2,5]:
+		for s in [-1.,1.]:
+			var root:Vector3=p+Vector3.RIGHT*s*3.
+			for j in 8:g.rod("stripe",root+UP*j*1.7,root+UP*(j+1)*1.7,1.08,.94,CREAM if j%2 else copper,12)
+	else:
+		g.rod("stripe",p,p+UP*6.,3.6,2.1,CREAM,20)
+		g.rod("stripe",p+UP*6.,p+UP*8.,4.4,4.4,IRON,24)
+		g.rod("stripe",p+UP*8.,p+UP*15.,3.,.08,copper,20)
+
+func crossing(c:Vector2i,p:Vector3)->void:
+	# Bridge decks at both tile seams. Stepped stone banks contain the river.
+	for side in [-1.,1.]:
+		var sx:=float(side)
+		var bank:=p+Vector3(43*sx,0,0)
+		world.block(c,Vector2(bank.x-sx*24.,bank.z),Vector2(24.,49.))
+		for j in 7:
+			g.box("kerb",bank-Vector3.RIGHT*(sx*j*1.27)-UP*(.28+j*.42),Vector3(1.36,.56,100.),CREAM)
+		for j in 9:
+			var pos:=bank+Vector3(1.1*sx,0,(j-4)*11.)
+			g.rod("stripe",pos,pos+UP*.95,.07,.062,IRON,6)
+			if j<8:g.rod("stripe",pos+UP*.9,pos+UP*.9+Vector3.BACK*11.,.048,.048,IRON,5)
+		var rail:=p+Vector3(0,0,sx*49.8)
+		g.box("kerb",rail-UP*.53,Vector3(87.,1.,.67),CREAM)
+		g.box("stripe",rail+UP*.53,Vector3(87.,.16,.14),IRON)
+		for j in 21:
+			var foot:=rail+Vector3.RIGHT*(j-10)*4.2
+			g.rod("stripe",foot,foot+UP*.62,.054,.054,IRON,6)
+		if c.y not in [-41,-40]:continue
+		var prev:=rail-Vector3.RIGHT*41.+UP*12.
+		for j in 24:
+			var t:float=(j+1)/24.
+			var at:=rail+Vector3.RIGHT*(t-.5)*82.
+			var end:=at+UP*(12.-9.*sin(PI*t))
+			g.rod("stripe",prev,end,.14,.14,Color("b14524"),9)
+			g.rod("stripe",at,end,.046,.046,IRON,6)
+			prev=end
+		for s in [-1.,1.]:
+			var pier:Vector3=rail+Vector3.RIGHT*41.*s
+			g.rod("stripe",pier-UP*1.,pier+UP*14.,.72,.48,CREAM,8)
+			g.rod("stripe",pier+UP*14.,pier+UP*16.,1.08,.06,Color("a34728"),8)

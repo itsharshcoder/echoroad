@@ -17,7 +17,7 @@ const Birds=preload("res://world/birds.gd")
 
 const Atlas=preload("res://world/atlas.gd")
 var atlas:Atlas
-var city:=4
+var city:=10
 var road:=Road.new()
 var driver:Car
 var camera:=Camera3D.new()
@@ -344,12 +344,13 @@ func enter_world(job:int,travel:bool=false)->void:
 		camera.far=252.
 		motor.free_map=atlas
 		travel=true
-	if travel:
+	if travel or job>=4:
 		atlas.spawn(motor,city)
 		for mark in road_marks:mark.visible=false
 		race_started=false
 		chasing=motor.heading
 	atlas.choose(city,job,motor.hits)
+	if job>=4:atlas.trial_start(self,city)
 	change("drive")
 	weather()
 	follow(1,true)
@@ -443,7 +444,7 @@ func weather()->void:
 	env.adjustment_saturation=.968-golden*.042-rain*.051
 	env.adjustment_contrast=1.01-golden*.025
 	if atlas:
-		env.fog_density=.009
+		env.fog_density=.0026+rain*.002
 		atlas.asphalt.set_shader_parameter("wetness",rain)
 		warning=""
 	road.show_district(motor.along)
@@ -519,7 +520,13 @@ func command(k:String)->void:
 			"coastal_jobs":last_menu="atlas";change("map");return
 			"travel":enter_world(-1,true);return
 			"route":enter_world(-1);return
-			"reset","checkpoint","restart","rewind":
+			"restart":
+				enter_world(atlas.task,true)
+				return
+			"reset","checkpoint","rewind":
+				if atlas.task==4:
+					atlas.trial.reset_car(motor)
+					command("resume");return
 				city=Atlas.nearest(Atlas.flat(driver.position))
 				enter_world(-1,true)
 				return
@@ -685,7 +692,13 @@ func step_game(dt:float)->void:
 	var stop:bool=hud.held("brake") or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 	var drift:bool=hud.held("drift") or Input.is_key_pressed(KEY_SPACE)
 	var boost:bool=hud.held("nitro") or Input.is_key_pressed(KEY_SHIFT)
-	if gas or stop or profile.data.auto:race_started=true
+	var auto_drive:bool=profile.data.auto and (not atlas or atlas.task not in [0,3,4])
+	if atlas and atlas.trial and atlas.task>=5 and atlas.trial.delay>0.:
+		gas=false
+		stop=false
+		auto_drive=false
+		boost=false
+	if gas or stop or auto_drive:race_started=true
 	if not race_started:return
 	if profile.data.first and not review:
 		profile.data.first=false;notice_time=0;profile.save()
@@ -697,7 +710,7 @@ func step_game(dt:float)->void:
 		if run.elapsed>=60:finish_benchmark();return
 	else:
 		motor.assist=.62 if profile.data.assist else 0.0
-		motor.tick(dt,Vector3(input_x,float((gas or profile.data.auto) and not stop),float(stop)),drift,boost)
+		motor.tick(dt,Vector3(input_x,float((gas or auto_drive) and not stop),float(stop)),drift,boost)
 	if not atlas:fleet.traffic(motor,dt,run,start_d,benchmark)
 	frames_since_reset+=1
 	world_time+=dt
@@ -846,8 +859,12 @@ func follow(dt:float,snap:bool=false)->void:
 	if cam==0:
 		var dist:=5.83+clampf(sp*.024,0.,1.13)
 		var target:=p+rear*dist+Vector3.UP*(1.93+motor.pitch*-1.0+motor.compression*.4)
+		if atlas and atlas.task==4:
+			var side:=1. if atlas.stage==0 else -1.
+			target=p+rear*(6.1*side)+Vector3.UP*3.15
 		camera.position=target
 		var look:Vector3=p-rear*2.8+Vector3.UP*(.97+motor.pitch*5.2)+(-rear if atlas else road.tangent(motor.along+12))*.4
+		if atlas and atlas.task==4:look=p+Vector3.UP*.58-rear*(3. if atlas.stage==0 else -3.)
 		var sh:float=motor.shake+(0.3 if motor.boosting else 0.0)*(sp/55.0)
 		if profile.data.shake:look+=Vector3(rng.randf_range(-.2,.2),rng.randf_range(-.15,.15),0)*sh*.55
 		camera.look_at(look)
@@ -1300,6 +1317,22 @@ func shots()->void:
 	camera.look_at(Vector3(30,3,47))
 	camera.fov=58.
 	await take("yard")
+	city=10
+	enter_world(4,true)
+	await take("ramp_run")
+	city=11
+	enter_world(-1,true)
+	change("photo")
+	camera.position=Atlas.surface(Atlas.centre(11)+Vector2(135.,67.),6.)
+	camera.look_at(Atlas.surface(Atlas.centre(11)+Vector2(177.,0.),3.))
+	camera.fov=55.
+	await take("bridge")
+	city=9
+	enter_world(-1,true)
+	await take("hill")
+	city=10
+	enter_world(5,true)
+	await take("race")
 	release_audio()
 	# Block briefly so the audio thread finishes dropping every stopped playback before teardown.
 	OS.delay_msec(700)
