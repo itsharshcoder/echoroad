@@ -5,6 +5,7 @@ uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D sky_tex : filter_linear_mipmap, repeat_enable;
 uniform float evening;
+uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap;
 varying vec3 place;
 varying vec3 local;
 varying vec3 face;
@@ -12,6 +13,10 @@ void vertex(){
 	place=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	local=VERTEX;
 	face=abs(NORMAL);
+	if(abs(COLOR.a-.5)<.035){
+		float gust=sin(TIME*.76-dot(place.xz,vec2(.056,.028)));
+		VERTEX.y+=UV.y*(.046*gust+.021*sin(TIME*4.1+place.x+place.z));
+	}
 }
 float hash(vec2 p){return fract(sin(dot(p,vec2(31.81,71.21)))*1731.01);}
 void fragment(){
@@ -19,7 +24,7 @@ void fragment(){
 	vec2 wall=vec2(face.x>face.z?local.z:local.x,local.y);
 	if(face.y>.7) wall=local.xz;
 	vec3 base=COLOR.rgb;
-	float seed=hash(floor(place.xz*.25)+floor(place.y/3.3));
+	float seed=hash(floor((MODEL_MATRIX*vec4(0.,0.,0.,1.)).xz)+vec2(floor(wall.x*.31),floor(local.y/3.32)));
 	float grime=texture(plaster,wall*.29).g;
 	float cracks=texture(plaster,wall*.071).r;
 	float v=fract((local.y-.66)/3.32);
@@ -31,6 +36,8 @@ void fragment(){
 		else base*=.46+grime*.64+cracks*.34;
 		occlusion*=.74+.26*smoothstep(.0,.23,1.-v);
 		rough=.59+grime*.38;
+		vec2 grit=texture(relief,wall*.32).xy-.5;
+		NORMAL=normalize(NORMAL+vec3(grit*.28,0.));
 	}else if(kind==3.){
 		vec3 bounce=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
 		vec2 coord=vec2(atan(bounce.x,bounce.z)*.159155+.5,acos(clamp(bounce.y,-1.,1.))*.31831);
@@ -41,6 +48,16 @@ void fragment(){
 		base*=.45+.31*curtain;
 		lit=sky*(.14+.38*pow(1.-abs(dot(VIEW,NORMAL)),2.))*(1.-evening);
 		lit+=mix(vec3(1.,.64,.31),vec3(.57,.75,.95),step(.82,seed))*lit_room*curtain*(.64+.36*v);
+		if(local.y<3.05){
+			vec2 inside=vec2(wall.x,local.y)+VIEW.xy*.54;
+			vec2 cell=fract(inside*vec2(4.,1.93));
+			float stock=hash(floor(inside*vec2(4.,1.93)));
+			float boxes=step(.13,cell.x)*step(.09,cell.y)*step(cell.y,.43+.49*stock);
+			vec3 product=mix(vec3(.62,.22,.095),vec3(.84,.72,.42),stock);
+			vec3 room=mix(vec3(.097,.07,.053),product,boxes*.66);
+			room*=smoothstep(.08,.36,cell.y)*.55+.45;
+			lit=sky*.17+room*(.51+.78*evening)*(.47+.53*seed);
+		}
 		rough=.18;
 	}else if(kind==4.){
 		lit=base*(.09+evening*1.9);

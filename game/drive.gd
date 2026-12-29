@@ -163,7 +163,21 @@ func setup_post()->void:
 	post_layer.add_child(post_rect)
 	post_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+var breeze:=ShaderMaterial.new()
+var leaves:=MultiMeshInstance3D.new()
 func setup_reflection()->void:
+	var sheet:=QuadMesh.new()
+	sheet.size=Vector2(.185,.084)
+	breeze.shader=preload("res://world/leaf_drift.gdshader")
+	sheet.material=breeze
+	var scatter:=MultiMesh.new()
+	scatter.transform_format=MultiMesh.TRANSFORM_3D
+	scatter.mesh=sheet
+	scatter.instance_count=84
+	for i in scatter.instance_count:scatter.set_instance_transform(i,Transform3D.IDENTITY)
+	leaves.multimesh=scatter
+	leaves.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(leaves)
 	# Mirror only geometry above the road. Omit terrain and water under it.
 	for node in road.get_children():
 		if node is GeometryInstance3D and ((node is MeshInstance3D and node in road.town_chunks) or node in road.foliage or node is Label3D or node.name in ["Street furniture","Marina terraces and kiosks","Clock and skyline","Sign frames"]):
@@ -307,6 +321,7 @@ func apply_quality(override_tier:int=-1)->void:
 	air.quality(quality)
 	road.route_road.set_shader_parameter("mirror_active",false)
 	road.route_road.set_shader_parameter("mirror_tex",null)
+	clear_water_capture()
 	refl_on=quality>=1
 	refl_viewport.size=Vector2i(480,270) if quality==2 else Vector2i(192,108)
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -404,6 +419,10 @@ func start(idx:int,second:bool=false,storm:bool=false)->void:
 
 
 func weather()->void:
+	leaves.visible=quality>0 and mode!="garage"
+	leaves.custom_aabb=AABB(driver.position-Vector3(28.,3.,28.),Vector3(56.,20.,56.))
+	breeze.set_shader_parameter("focus",driver.position)
+	breeze.set_shader_parameter("storm",rain)
 	var phase:=fposmod(world_time,720.0)
 	if run.index>=0:phase=run.job.weather*180.0+20
 	if run.storm:phase=352.+smoothstep(0.,8.,run.elapsed)*68.
@@ -477,8 +496,8 @@ func weather()->void:
 	if night>.55:want=HDR_NIGHT
 	elif golden>.55:want=HDR_SUNSET
 	# Fade into each exposure over the approaching weather interval.
-	var sky_b:String=HDR_NIGHT if night>0. else HDR_SUNSET
-	var weight:=night if night>0. else maxf(golden,dawn*.374)
+	var sky_b:String=HDR_SUNSET
+	var weight:=maxf(golden,dawn*.374)
 	if sky_b!=sky_alt:
 		sky_alt=sky_b
 		atmosphere.set_shader_parameter("alternate",load(sky_b))
@@ -488,7 +507,10 @@ func weather()->void:
 		pano_ref=load(want)
 	var sun_dir:=sun.global_transform.basis.z.normalized()
 	atmosphere.set_shader_parameter("sun_dir",sun_dir)
+	atmosphere.set_shader_parameter("foothills",smoothstep(2800.,4350.,-camera.position.z) if atlas else 0.)
 	atmosphere.set_shader_parameter("dark",night)
+	atmosphere.set_shader_parameter("night_sky",preload(HDR_NIGHT))
+	if night>0.:env.background_energy_multiplier=lerpf(1.17-.67*rain-.58*golden-.16*dawn,.79,night)
 	atmosphere.set_shader_parameter("cloud",rain)
 	atmosphere.set_shader_parameter("dusk",golden+dawn*.29)
 	road.water.set_shader_parameter("sun_dir",sun_dir)
@@ -946,6 +968,11 @@ func update_post()->void:
 	post_mat.set_shader_parameter("flash",flash)
 	post_mat.set_shader_parameter("vignette",.14)
 
+func clear_water_capture()->void:
+	for surface in [road.water,road.river_mat]:
+		surface.set_shader_parameter("reflect_banks",false)
+		surface.set_shader_parameter("bank_image",null)
+
 func update_reflection()->void:
 	if not refl_on or not is_instance_valid(driver):return
 	if not review and (mode not in ["garage","drive","home","photo"] or Engine.get_process_frames()%2!=0):return
@@ -956,7 +983,17 @@ func update_reflection()->void:
 	var fwd:=-xf.basis.z
 	var up:=xf.basis.y
 	var origin:=driver.position+Vector3.UP*1.54
-	if wet:
+	var river_view:=atlas!=null and absf(xf.origin.x-2580.)<133. and absf(xf.origin.z+4800.)<445.
+	var ocean_view:=atlas==null and quality==2 and not wet and mode in ["drive","photo"] and road.frac(motor.along)<.38
+	var water_view:=river_view or ocean_view
+	if water_view:
+		var plane:=Atlas.height(xf.origin.z)-1.94 if river_view else road.sea_y
+		origin=xf.origin
+		origin.y=plane*2.-origin.y
+		refl_cam.global_transform=Transform3D(Basis.looking_at(fwd.bounce(Vector3.UP),up.bounce(Vector3.UP)),origin)
+		refl_cam.cull_mask=4
+		refl_cam.fov=camera.fov
+	elif wet:
 		var normal:=road.crossroad(motor.along).cross(road.tangent(motor.along)).normalized()
 		var base:=road.pos(motor.along)
 		origin=xf.origin-normal*2.*normal.dot(xf.origin-base)
@@ -979,9 +1016,15 @@ func update_reflection()->void:
 	road.route_road.set_shader_parameter("mirror_active",wet)
 	road.route_road.set_shader_parameter("mirror_tex",tex if wet else null)
 	if wet:road.route_road.set_shader_parameter("mirror_matrix",rp)
+	clear_water_capture()
+	if water_view:
+		var surface:ShaderMaterial=road.river_mat if river_view else road.water
+		surface.set_shader_parameter("bank_projection",rp)
+		surface.set_shader_parameter("bank_image",tex)
+		surface.set_shader_parameter("reflect_banks",true)
 	for m in driver.coatings:
-		m.set_shader_parameter("use_planar",not wet)
-		m.set_shader_parameter("reflection_tex",null if wet else tex)
+		m.set_shader_parameter("use_planar",not wet and not water_view)
+		m.set_shader_parameter("reflection_tex",null if wet or water_view else tex)
 		m.set_shader_parameter("reflection_matrix",rp)
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
@@ -1015,7 +1058,9 @@ func _process(dt:float)->void:
 	road.turn_wheel(dt)
 	road.swing_at_anchor(dt)
 	for t in road.turbines:t.rotation.z+=dt*.9
-	if birds:birds.update(dt)
+	if birds:
+		birds.roam(driver.position,atlas!=null,night)
+		birds.update(dt)
 	road.follow_sea(camera.position)
 	fleet.exposure(camera,exposure_strength() if quality==2 else 0.)
 	sea_pulse+=dt
@@ -1385,6 +1430,10 @@ func shots()->void:
 	camera.look_at(Atlas.surface(Atlas.centre(11)+Vector2(177.,0.),3.))
 	camera.fov=55.
 	await take("bridge")
+	if not road.river_mat.get_shader_parameter("reflect_banks"):push_error("Missing river capture")
+	world_time=536.
+	await take("river_lights")
+	world_time=140.
 	city=9
 	enter_world(-1,true)
 	await take("hill")
@@ -1425,7 +1474,9 @@ func take(id:String)->void:
 	road.swing_at_anchor(.033)
 	if mode=="drive":follow(1,true)
 	fleet.exposure(camera,exposure_strength() if quality==2 else 0.)
-	if birds:birds.update(.04)
+	if birds:
+		birds.roam(camera.position,atlas!=null,night)
+		birds.update(.04)
 	weather()
 	update_post()
 	update_reflection()

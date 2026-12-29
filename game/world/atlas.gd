@@ -4,6 +4,7 @@ const Geo=preload("res://core/geometry.gd")
 const CELL:=120.
 const EDGE:=4200.
 const CLOCK:=Vector2(-120.,-4800.)
+var verge:=preload("res://world/verge.gd").new()
 var bazaar:=preload("res://world/bazaar.gd").new()
 
 static func radius(n:int)->float:
@@ -237,6 +238,7 @@ func build(c:Vector2i)->void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=9881+c.x*2113+c.y
 	var river:=c.x==21 and c.y>=-44 and c.y< -36
+	if not low:verge.dress(self,node,c,p,city,river,lot)
 	if old_town:bazaar.block(self,node,c,p)
 	elif city and not river and not low:
 		streets.streets(c,node,p,n,lot)
@@ -245,7 +247,11 @@ func build(c:Vector2i)->void:
 		front.visibility_range_end=125.
 		front.visibility_range_end_margin=10.
 	ground(q,city,lot,river)
-	if river:streets.crossing(c,p)
+	if river:
+		# Keep the sampling surface out of its own reflection capture.
+		var bank:=g.finish(node,"Waterline")
+		bank.layers=1
+		streets.crossing(c,p)
 	if lot: court(c,p,node,n)
 	elif old_town:
 		pass
@@ -267,7 +273,7 @@ func build(c:Vector2i)->void:
 		for j in 4:
 			var base:=p+Vector3(rng.randf_range(-34,34),0,rng.randf_range(-34,34))
 			var size:=rng.randf_range(4.,13.)
-			g.ball("gravel",base-UP*2.,size,Color("968572"),10,6,Vector3(1.,rng.randf_range(.53,1.48),1.))
+			g.ball("boulder",base-UP*2.,size,Color("968572"),10,6,Vector3(1.,rng.randf_range(.53,1.48),1.))
 			block(c,flat(base),Vector2.ONE*size*.86)
 	var mesh:MeshInstance3D=g.finish(node,"District")
 	mesh.layers|=4

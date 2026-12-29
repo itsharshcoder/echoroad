@@ -106,5 +106,8 @@ Keep the coastal missions on their spline. Open World reuses the tyre model and 
 ### Northern extension and garage
 The atlas now spans 7.2 × 9.6 km with 12 fictional towns. Northern markets, the river and the uphill approach stream with the same 25-cell window. Coast mode remains separate for its existing races. The drag and circuit use a non-contact pace rival. Reverse ramp resets the current leg on contact and awards up to 90 extra coins. No entry costs. The first 90 coins buys one permanent car-specific performance level. Existing saves start with stock parts.
 
+### Environmental detail pass
+Reuse the existing Poly Haven CC0 glTF sources and imported LODs in streamed cells. Low skips additional props, falling leaves and planar captures. The reflected bank pass shares a viewport with wet asphalt and paint. Only above-surface geometry belongs on layer 4. No external showcase or map assets included.
+
 ### Doonpur visual study
 Expanded the atlas bounds to 8.4 × 10.8 km and the built area of Doonpur to 1.92 × 1.92 km. The inner 960 m square uses original procedural architecture, diagonal market road and clock junction. Reference only: Dehradun Clock Tower and Rajpur Road on Google Maps and MDDA master plan. No map imagery, geodata or third-party models imported. Reuses existing CC0 brick and clay plaster textures. Street detail fades by distance. Low batches the simpler building kit. Keep the rectangular race routes and their original driving lanes clear.

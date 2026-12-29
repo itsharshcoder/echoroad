@@ -7,6 +7,8 @@ uniform vec3 sun_dir = vec3(0.,.25,-.968);
 uniform float dusk;
 uniform float cloud;
 uniform float dark;
+uniform float foothills;
+uniform sampler2D night_sky : source_color, filter_linear, repeat_enable;
 
 void sky() {
 	vec3 sky = texture(panorama, SKY_COORDS).rgb;
@@ -27,5 +29,27 @@ void sky() {
 	float disc = 1.-smoothstep(.011,.013,distance_to_sun);
 	sky = mix(sky,vec3(.54,.62,.7)*(.64+min(gray,.78)),cloud*.64);
 	sky += (1.-dark)*(1.-cloud)*radiance*(halo+disc*8.);
+	if(dark>.001){
+		vec3 stars=texture(night_sky,SKY_COORDS).rgb;
+		float alt=clamp(EYEDIR.y,0.,1.);
+		vec3 blue=mix(vec3(.142,.198,.287),vec3(.012,.028,.078),smoothstep(-.09,.55,alt));
+		float moon=length(EYEDIR-normalize(vec3(.49,.38,-.75)));
+		vec3 lunar=vec3(.74,.83,1.)*(.21*exp(-moon*8.)+.23*exp(-moon*35.)+1.9*(1.-smoothstep(.017,.019,moon)));
+		vec3 detail=min(stars*.16,vec3(.39))*smoothstep(.02,.26,alt);
+		sky=mix(sky,blue+(detail+lunar)*(1.-.93*cloud),smoothstep(0.,1.,dark));
+	}
+	if(foothills>.01 && EYEDIR.y<.42){
+		float t=atan(EYEDIR.x,EYEDIR.z);
+		for(int k=0;k<3;k++){
+			float j=float(k);
+			float a=t+j*2.4;
+			float height=.23-.055*j+.055*sin(a*6.)+.03*sin(13.*a)+.013*sin(a*37.)+.007*sin(a*95.)+.002*sin(a*213.);
+			float mask=1.-smoothstep(height-.003,height+.003,EYEDIR.y);
+			float slope=.5+.25*sin(37.*a+EYEDIR.y*17.)+.12*cos(119.*a+EYEDIR.y*41.);
+			vec3 stone=mix(vec3(.48,.56,.63),vec3(.17,.285,.293),j*.45)*(.8+.25*slope);
+			stone=mix(stone,vec3(.032,.061,.103),dark);
+			sky=mix(sky,stone,foothills*mask*(.58+j*.16));
+		}
+	}
 	COLOR = sky;
 }

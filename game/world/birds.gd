@@ -55,6 +55,19 @@ func bird_mesh()->ArrayMesh:
 	st.commit(mesh)
 	return mesh
 
+func roam(here:Vector3,active:bool,night:float)->void:
+	visible=night<.62
+	for f in mm.size():
+		var flock:=mm[f]
+		if not active:
+			flock.position=Vector3.ZERO
+			continue
+		# Only wrap flocks at the far edge of the player's surroundings.
+		var span:=318.
+		var x:=snappedf(here.x-f*77.,span)+f*77.
+		var z:=snappedf(here.z-f*113.,span)+f*113.
+		flock.position=Vector3(x,here.y+36.+f*6.,z)-centers[f]
+
 func update(dt:float)->void:
 	clock+=dt
 	mat.set_shader_parameter("seconds",clock)

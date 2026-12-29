@@ -24,6 +24,7 @@ void vertex() {
 	variation = mix(vec3(.76,.9,1.05),vec3(1.3,1.08,.81),.5+.5*hue);
 	ph += dot(VERTEX.xz,vec2(.28,.31));
 	float gust = sin(TIME * 1.3 * wind_time + ph) * 0.55 + sin(TIME * 2.9 * wind_time + ph * 1.7) * 0.28 + 0.42;
+	gust += .68*sin(TIME*.76-dot(root.xz,vec2(.056,.028)))+.32*sin(TIME*1.72-dot(root.xz,vec2(.09,.05)));
 	vec3 off = vec3(gust, sin(TIME * 2.2 * wind_time + ph + UV.x * 3.0) * 0.22, cos(TIME * 1.1 * wind_time + ph) * 0.6) * sway * w * w;
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(off, 0.0)).xyz;
 	ao_v = mix(0.42, 1.0, w);

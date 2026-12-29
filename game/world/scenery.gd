@@ -650,7 +650,7 @@ func collect_parts(node:Node,xf:Transform3D,out:Array)->void:
 		if c is Node3D:lxf=xf*(c as Node3D).transform
 		collect_parts(c,lxf,out)
 
-func flush_models()->void:
+func flush_models(library:Dictionary={})->void:
 	for name in model_props:
 		var file:String=MODEL_FILES[name]
 		var path:String="res://assets/models/"+file.trim_suffix("_2k.gltf")+"/"+file
@@ -681,6 +681,11 @@ func flush_models()->void:
 		var s:float=1.0/maxf(.001,box.size.y)
 		var center:=box.get_center()
 		var norm:=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*s),Vector3(-center.x*s,-box.position.y*s,-center.z*s))
+		if road==null:
+			library[name]=[]
+			for part in parts:library[name].append([part[0],norm*(part[1] as Transform3D)])
+			root.free()
+			continue
 		var reach:float=float(MODEL_REACH.get(name,60.0))
 		var cells:Dictionary={}
 		for xf in list:
@@ -1203,6 +1208,17 @@ func promenade()->void:
 		# A glazed back bar with inset shelving and brass catches.
 		for k in 9:
 			var bottle:=counter-b.x*.843+Vector3.UP*.695+b.z*(k-4)*.344
+			if k%3==1:
+				var badge:=Label3D.new()
+				badge.text="LIME" if k==1 else ("MALT" if k==4 else "SODA")
+				badge.pixel_size=.00053
+				badge.font_size=47
+				badge.modulate=Color("44251c")
+				badge.outline_size=0
+				badge.position=bottle+Vector3.UP*.107+b.x*.069
+				badge.basis=b*Basis(Vector3.UP,PI*.5)
+				badge.visibility_range_end=8.
+				road.add_child(badge)
 			var neck:=bottle+Vector3.UP*(.235+.053*sin(2.*k))
 			g.rod("glass",bottle,neck,.064,.062,white,16)
 			g.rod("glass",neck,neck+Vector3.UP*.058,.062,.026,white,16)

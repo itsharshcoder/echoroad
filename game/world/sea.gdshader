@@ -9,6 +9,9 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 uniform float brightness = 1.0;
 uniform float rain = 0.0;
+uniform sampler2D bank_image : filter_linear, repeat_disable;
+uniform mat4 bank_projection;
+uniform bool reflect_banks=false;
 uniform float swell = 1.0;
 uniform vec3 deep_color : source_color = vec3(0.012, 0.17, 0.24);
 uniform vec3 shallow_color : source_color = vec3(0.05, 0.56, 0.55);
@@ -141,6 +144,14 @@ void fragment() {
 
 	ALBEDO = vec3(0.0);
 	EMISSION = col * (1.0 - fres * 0.35) + min(sky,vec3(.64)) * fres * mix(.54,.21,flow) + sun_color * spec * brightness * (.32-.22*flow);
+	if(reflect_banks){
+		vec4 clip=bank_projection*vec4(wpos,1.);
+		vec2 uv=clip.xy/max(.001,clip.w)*vec2(.5,-.5)+.5;
+		vec2 edge=min(uv,1.-uv);
+		float fade=smoothstep(.01,.09,min(edge.x,edge.y))*step(.01,clip.w);
+		vec3 scene=texture(bank_image,uv+wn.xz*vec2(.018,.041)).rgb;
+		EMISSION=mix(EMISSION,scene,fade*(.25+.59*fres)*(1.-foam*.8));
+	}
 	ROUGHNESS = mix(0.09, 0.5, foam);
 	METALLIC = 0.0;
 	SPECULAR = .22 - .18*flow;

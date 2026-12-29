@@ -22,6 +22,7 @@ var rng:=RandomNumberGenerator.new()
 func setup()->void:
 	mat.shader=preload("res://world/bazaar.gdshader")
 	mat.set_shader_parameter("plaster",preload("res://assets/tex/clay_plaster_diff_1k.jpg"))
+	mat.set_shader_parameter("relief",preload("res://assets/tex/clay_plaster_nor_gl_1k.jpg"))
 	mat.set_shader_parameter("brick",preload("res://assets/tex/brick_wall_001_diff_1k.jpg"))
 	g.mats[KEY]=mat
 
@@ -306,6 +307,23 @@ func block(world:Node3D,parent:Node3D,c:Vector2i,p:Vector3)->void:
 			q.y=world.height(q.z)
 			strip(world,parent,c,q,basis,rand.randi_range(0,16 if dist<510. else 10),false)
 	if diagonal:
+		if not world.low:
+			var axis:=Vector3(1,0,-1).normalized()
+			var across:=Vector3(1,0,1).normalized()
+			for row_id in 3:
+				var top:=p+axis*(row_id-1)*16.
+				top.y=world.height(top.z)+7.75
+				var last:=top-across*11.7
+				for j in 26:
+					var t:float=(j+1)/26.
+					var end:=top+across*(23.4*t-11.7)-UP*(1.91*sin(PI*t))
+					world.g.quad(KEY,last,end,end+UP*.039,last+UP*.039,STEEL)
+					if j%2==0:
+						var tip:=last.lerp(end,.5)-UP*.57
+						var color:=Color(Color(SHADE[(j/2+row_id)%8]),.5)
+						world.g.quad(KEY,last,end,tip+across*.033,tip-across*.033,color)
+					else:world.g.ball(KEY,end-UP*.09,.089,LIGHT,6,4)
+					last=end
 		for side in [-1.,1.]:
 			var b:=Basis(UP,PI*.25 if side>0. else PI*1.25)
 			var pos:=p-b.z*10.75
