@@ -221,6 +221,15 @@ func verify()->void:
 		game.city=i
 		game.command("travel")
 		var target:Vector2=atlas.CLOCK if i==10 else atlas.centre(i)
+		var layout=preload("res://world/lanes.gd")
+		var hub:Vector2=layout.origin(atlas,i)
+		if i==10:atlas.stream(hub-Vector2(0,120))
+		for d in range(3,240,3):
+			for lane in [-2.,2.]:
+				var here:Vector2=hub+layout.lane_point(i,d,lane)
+				for box:Rect2 in atlas.nearby_blocks(here):
+					check(not box.grow(1.).has_point(here),"clear main bend "+str(i))
+		if i==10:atlas.stream(atlas.flat(m.car.position))
 		check(atlas.chunks.size()==25 and m.car.position.distance_to(atlas.surface(target))<112.,"city "+str(i))
 		if i==10:
 			var origin:Vector3=m.car.position

@@ -1437,6 +1437,15 @@ func shots()->void:
 		camera.position=Atlas.surface(at,elevation)
 		var ahead:=depth+(49. if elevation>8. else 27.)
 		camera.look_at(Atlas.surface(root+Vector2(Atlas.Lanes.bend(city,ahead),-ahead),elevation*.47+2.67))
+		if city==7:
+			camera.position=Atlas.surface(root+Vector2(-66.,-96.),3.4)
+			camera.look_at(Atlas.surface(root+Vector2(-65.,-53.),5.2))
+		elif city==8:
+			camera.position=Atlas.surface(root+Vector2(-39.,-60.),4.2)
+			camera.look_at(Atlas.surface(root+Vector2(25.,-60.),4.9))
+		elif city==2:
+			camera.position=Atlas.surface(root+Vector2(-18.,-121.),5.6)
+			camera.look_at(Atlas.surface(root+Vector2(7.,-128.),4.7))
 		driver.position=Atlas.surface(root+Atlas.Lanes.lane_point(city,depth-9.,2.),.004)
 		atlas.stream(Atlas.flat(driver.position))
 		camera.fov=64.

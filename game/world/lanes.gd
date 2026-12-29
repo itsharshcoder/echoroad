@@ -68,6 +68,59 @@ func sidewalk(world:Node3D,hub:Vector2,n:int,side:float,start:float)->void:
 		g.quad("kerb",a+lip,a+lip+edge*.24,b+lip+edge*.24,b+lip,TRIM)
 		g.quad("cobble",a+lip+edge*.24,a+lip+edge*5.,b+lip+edge*5.,b+lip+edge*.24,Color("ccc1ae"))
 
+func courtyards(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,side:float,start:float)->void:
+	var g:RefCounted=world.g
+	var plantings:Array[Vector3]=[]
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=c.x*377+c.y*163
+	# Follow the back of the shop row. Sample its widest point over each parcel.
+	for parcel in 4:
+		var d:float=start+[21.,39.,81.,99.][parcel]
+		var edge:=0.
+		for j in 5:
+			var depth:=d+j*5.-10.
+			edge=maxf(edge,side*bend(n,depth)+width(n,depth)+10.7)
+		var space:=38.-edge
+		if space<4.:continue
+		var at:Vector3=world.surface(hub+Vector2(side*(38.-space*.5),-d))
+		if space>12.:
+			var id:int=Profile.HOME[n][parcel%2]
+			var h:=minf(space*.44,7.5)
+			if id in [1,4,5]:h=minf(space*.72,10.2)
+			var size:Vector3=world.solana.place(node,world.solana.HOUSES[id],at-UP*.11,-side*PI*.5,h,97.)
+			world.block(c,world.flat(at),Vector2(size.z,size.x)*.47)
+			at.x-=side*(size.z*.5+1.4)
+		g.box("kerb",at+UP*.19,Vector3(2.87,.42,6.7),TRIM)
+		g.box("brown_mud_leaves_01",at+UP*.39,Vector3(2.53,.08,6.36))
+		plantings.append(at+UP*.35)
+		world.block(c,world.flat(at),Vector2(1.4,3.33))
+	# Put a transverse row on each side of the T, leaving both exits open.
+	if side==branch(n,start+60.):
+		for direction in [-1.,1.]:
+			var face:=Basis(UP,0. if direction>0. else PI)
+			for j in 4:
+				var pos:Vector3=world.surface(hub+Vector2(side*(4.+j*9.85),-start-60.-direction*7.3))
+				var word:String=world.streets.MARKET[posmod(j+n+int(direction)*2,12)]
+				world.streets.shopfront(node,pos,face,j,word)
+				world.block(c,world.flat(pos-face.z*2.),Vector2(4.31,2.16))
+			plantings.append(world.surface(hub+Vector2(side*39.,-start-60.-direction*6.)))
+	for k in 4:
+		var tree_pos:Vector3=world.surface(hub+Vector2(side*60.9,-start-18.-k*27.))
+		plantings.append(tree_pos)
+		world.block(c,world.flat(tree_pos),Vector2.ONE*.23)
+	var grove:=MultiMesh.new()
+	grove.transform_format=MultiMesh.TRANSFORM_3D
+	grove.mesh=world.palm if n in [3,6,7] else world.tree
+	grove.instance_count=plantings.size()
+	for k in plantings.size():
+		var size:=rng.randf_range(.94,1.59)
+		grove.set_instance_transform(k,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),plantings[k]))
+	var row:=MultiMeshInstance3D.new()
+	row.multimesh=grove
+	row.layers|=4
+	row.visibility_range_end=125.
+	node.add_child(row)
+
 func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->void:
 	var side:=signf(rel.x)
 	var start:float=-rel.y-60.
@@ -89,7 +142,9 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 			world.block(c,world.flat(site),size)
 	var base:MeshInstance3D=g.finish(node,"Market blocks")
 	base.layers|=4
-	if not world.low:sidewalk(world,hub,n,side,start)
+	if not world.low:
+		courtyards(world,node,c,hub,n,side,start)
+		sidewalk(world,hub,n,side,start)
 	for j in 8:
 		var d:=start+18.+12.*j
 		if side==branch(n,d) and absf(d-start-60.)<10.:continue
@@ -113,6 +168,12 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 		world.streets.shopfront(node,loc+UP*.116,frame,j+n,word)
 		if j%3!=1:
 			var upper:=store+UP*6.55
+			if n in [0,5,9,10]:
+				var ridge:=upper+UP*4.6
+				var r:=frame.x*4.82
+				for sign_z in [-1.,1.]:
+					var e:Vector3=upper+UP*3.+face*sign_z*2.81
+					g.quad("roof",e-r,e+r,ridge+r,ridge-r,Color("8b4933") if n in [5,9] else Color("475949"))
 			var wall:="japanese_cedar_planks" if n in [0,9] else ("brick" if n in [2,10] else "plaster")
 			g.box(wall,upper,Vector3(8.8,5.57,4.21),tone.lerp(TRIM,.28),frame)
 			g.box("metal",upper+UP*2.91,Vector3(9.41,.23,5.01),IRON,frame)
@@ -133,7 +194,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 		if j%2==0:
 			world.verge.add("potted",loc+face*2.46-frame.x*3.41+UP*.14,0.,1.32)
 			world.verge.add("basket",loc+face*2.08+frame.x*2.09+UP*.14,0.,.62)
-		if j%2==1 and n in [0,3,5,6,9,10,11] and side<0.:
+		if j%2==1 and absf(d-start-60.)>10. and n in [0,3,5,6,9,10,11] and side<0.:
 			var last:=loc+UP*5.85
 			for k in 18:
 				var t:float=(k+1.)/18.

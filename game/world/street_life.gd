@@ -85,7 +85,9 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 		var at:=route+axis*(span-absf(t-span*2.))+axis.orthogonal()*width*side
 		if curved:
 			if side==world.Lanes.branch(town,hub.y-base.y):
-				at.y=base.y+(8. if i%4==0 or i%4==1 else -8.)+((at.y-base.y)*.38)+(17. if i%4<2 else -17.)
+				var cycle:=fposmod(t,68.)
+				at.y=base.y+(25. if i%4<2 else -25.)+17.-absf(cycle-34.)
+				dir=Vector2.DOWN if cycle<34. else Vector2.UP
 			var d:=hub.y-at.y
 			at.x=hub.x+world.Lanes.bend(town,d)+side*(world.Lanes.width(town,d)+1.73)
 			var slope:float=world.Lanes.bend(town,d-.5)-world.Lanes.bend(town,d+.5)
