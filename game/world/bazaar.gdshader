@@ -38,13 +38,13 @@ void fragment(){
 		rough=.59+grime*.38;
 		vec2 grit=texture(relief,wall*.32).xy-.5;
 		NORMAL=normalize(NORMAL+vec3(grit*.28,0.));
-	}else if(kind==3.){
+	}else if(kind==3. || kind==8.){
 		vec3 bounce=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
 		vec2 coord=vec2(atan(bounce.x,bounce.z)*.159155+.5,acos(clamp(bounce.y,-1.,1.))*.31831);
 		vec3 sky=min(textureLod(sky_tex,coord,3.).rgb,vec3(1.));
-		float curtain=sin((wall.x+.18*VIEW.x)*22.)*.14+.57;
+		float curtain=sin((wall.x+.18*VIEW.x)*22.)*.065+.53;
 		float open=smoothstep(.36,.53,seed);
-		float lit_room=mix(.14,1.04,open)*evening;
+		float lit_room=mix(.055,.74,open)*evening;
 		base*=.45+.31*curtain;
 		lit=sky*(.14+.38*pow(1.-abs(dot(VIEW,NORMAL)),2.))*(1.-evening);
 		lit+=mix(vec3(1.,.64,.31),vec3(.57,.75,.95),step(.82,seed))*lit_room*curtain*(.64+.36*v);
@@ -56,7 +56,17 @@ void fragment(){
 			vec3 product=mix(vec3(.62,.22,.095),vec3(.84,.72,.42),stock);
 			vec3 room=mix(vec3(.097,.07,.053),product,boxes*.66);
 			room*=smoothstep(.08,.36,cell.y)*.55+.45;
-			lit=sky*.17+room*(.51+.78*evening)*(.47+.53*seed);
+			if(seed<.38){
+				float fold=sin(inside.x*23.)*.07+sin(inside.x*37.)*.05;
+				room=mix(vec3(.12,.16,.165),vec3(.54,.28,.17),seed*2.4)+fold;
+			}else if(seed<.70){
+				vec2 pane=fract(inside*vec2(.95,.56));
+				float lamp=1.-smoothstep(.02,.14,length(pane-vec2(.5,.86)));
+				float frame=step(.035,pane.x)*step(.06,pane.y);
+				room=vec3(.39,.26,.16)*(.6+.4*pane.y)*frame+lamp*vec3(1.,.67,.33);
+			}
+			if(kind==8.)room=vec3(.097,.073,.049)*(.55+UV.y);
+			lit=sky*(.12+.34*pow(max(0.,1.-abs(dot(VIEW,NORMAL))),2.))+room*(.25+.63*evening)*(.53+.47*seed);
 		}
 		rough=.18;
 	}else if(kind==4.){

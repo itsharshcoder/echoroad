@@ -47,5 +47,11 @@ void fragment(){
 	vec2 light_grid=abs(mod(p+20.,40.)-20.);
 	float pool=exp(-.039*((d-9.)*(d-9.)+min(light_grid.x,light_grid.y)*min(light_grid.x,light_grid.y)));
 	EMISSION=vec3(1.,.62,.27)*pool*evening*.21*COLOR.r*(1.-yard);
+	float market=(1.-smoothstep(18.,22.,diag))*join*smoothstep(19.,26.,radius);
+	float edge_ao=smoothstep(6.2,10.4,diag);
+	float lamps=exp(-.089*pow(abs(diag-8.2),2.))*(.57+.43*cos(along*.77));
+	float stain=smoothstep(.22,.7,texture(field,p*.24).r);
+	ALBEDO*=1.-market*(edge_ao*.57+stain*.16);
+	EMISSION+=vec3(.35,.18,.065)*market*lamps*evening;
 	ROUGHNESS=mix(.72+patch*.21-.48*wetness,.94,curb);
 }

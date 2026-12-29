@@ -46,7 +46,7 @@ func canopy(p:Vector3,span:float,fabric:Color,drop:float)->void:
 		var a:=p+RIGHT*span*(j*.1-.5)
 		var b:=a+RIGHT*span*.1
 		var lip:=FRONT*1.72-UP*drop
-		var shade:=CREAM if j%4==1 else cover
+		var shade:=Color(CREAM,.5) if j%4==1 else cover
 		g.quad(KEY,a,a+lip,b+lip,b,shade)
 		g.quad(KEY,a+lip-UP*.19,b+lip-UP*.19,b+lip,a+lip,shade)
 		g.tri(KEY,a+lip-UP*.18,b+lip-UP*.18,(a+b)*.5+lip-UP*.29,shade)
@@ -101,7 +101,7 @@ func house(p:Vector3,w:float,style:int,levels:int,tint:Color,cloth:Color,detail:
 	box(p,0,3.22,.45,w+.05,.28,1.14,trim)
 	for j in 4:
 		var entry:=p+RIGHT*(j-1.5)*w*.24
-		panel(entry+Vector3(0,.19,.06),w*.235,2.95,Color("716454",.6) if style==4 and j<2 else GLASS)
+		panel(entry+Vector3(0,.19,.06),w*.235,2.95,Color("716454",.6) if style==4 and j<2 else Color(GLASS,.8 if j==2 else .3))
 		if detail:
 			box(entry,-w*.119,1.62,.19,.155,3.,.35,STEEL)
 			box(entry,0,2.47,.22,w*.24,.11,.14,STEEL)

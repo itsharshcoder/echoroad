@@ -43,11 +43,14 @@ void sky() {
 		for(int k=0;k<3;k++){
 			float j=float(k);
 			float a=t+j*2.4;
-			float height=.23-.055*j+.055*sin(a*6.)+.03*sin(13.*a)+.013*sin(a*37.)+.007*sin(a*95.)+.002*sin(a*213.);
+			float height=.18-.041*j+.041*sin(a*6.)+.03*sin(13.*a)+.013*sin(a*37.)+.007*sin(a*95.)+.002*sin(a*213.);
 			float mask=1.-smoothstep(height-.003,height+.003,EYEDIR.y);
 			float slope=.5+.25*sin(37.*a+EYEDIR.y*17.)+.12*cos(119.*a+EYEDIR.y*41.);
 			vec3 stone=mix(vec3(.48,.56,.63),vec3(.17,.285,.293),j*.45)*(.8+.25*slope);
 			stone=mix(stone,vec3(.032,.061,.103),dark);
+			stone=mix(stone,sky,.36*clamp(1.-EYEDIR.y*3.,.12,.75));
+			float windows=step(.992,fract(sin(dot(floor(vec2(t*291.,EYEDIR.y*264.)),vec2(71.,91.)))*4316.));
+			stone+=windows*dark*vec3(.5,.31,.16)*smoothstep(.0,.018,height-EYEDIR.y);
 			sky=mix(sky,stone,foothills*mask*(.58+j*.16));
 		}
 	}

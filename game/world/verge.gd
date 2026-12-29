@@ -31,8 +31,9 @@ func flush(node:Node3D)->void:
 			piece.name="Verge "+str(id)
 			piece.multimesh=multi
 			piece.layers|=4
-			piece.visibility_range_end=reach
-			piece.visibility_range_end_margin=4.
+			piece.visibility_range_end=reach if id in ["bench","trough","shrub","rock"] else 22.
+			piece.visibility_range_end_margin=2.
+			piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if id in ["basket","crate","ceramic"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			node.add_child(piece)
 	batch.clear()
 
@@ -41,7 +42,7 @@ func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lo
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=2117*c.x+c.y*113
 	var diagonal:=absf(p.x+p.z+4920.)<1. and absf(p.x+120.)<240.
-	reach=42. if city else 62.
+	reach=30. if city else 51.
 	if river:
 		for s in [-1.,1.]:
 			for j in 7:
