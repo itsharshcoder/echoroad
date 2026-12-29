@@ -14,7 +14,22 @@ func init(owner:Node3D)->void:
 	g=owner.g
 
 func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String)->void:
-	var tone:Color=[Color("a54e36"),Color("2e6561"),Color("9c6a39"),Color("434661")][posmod(seed_id,4)]
+	var kind:=posmod(word.hash(),5)
+	var palette:=["a54e36","2e6561","9c6a39","434661","967054","853d58","385669","59643d","9d775d","865139"]
+	var tone:=Color(palette[posmod(word.hash()+roundi(p.x+p.z),palette.size())])
+	var raised:=kind==3 or kind==4
+	if raised:
+		var floor_at:=p+UP*4.82-b.z*1.98
+		g.box("market",floor_at,Vector3(8.68,2.72,4.39),Color(tone.lerp(CREAM,.57),.1),b)
+		g.box("stripe",floor_at+UP*1.44,Vector3(9.05,.22,4.81),CREAM,b)
+		for j in 4:
+			var glass:=floor_at+b.z*2.24+b.x*(j-1.5)*2.
+			g.box("market",glass,Vector3(1.53,1.65,.11),Color("425867",.3),b)
+			g.box("stripe",glass+UP*.94+b.z*.13,Vector3(1.85,.11,.42),CREAM,b)
+		if kind==3:
+			g.rod("stripe",floor_at+UP*1.49,floor_at+UP*2.82,1.14,1.02,IRON,10)
+		else:
+			g.box("stripe",floor_at+UP*1.88,Vector3(5.3,.81,2.76),tone,b)
 	g.box("stripe",p+UP*1.67-b.z*2.,Vector3(8.7,3.44,4.46),tone,b)
 	g.box("metal",p+UP*3.46-b.z*2.,Vector3(8.91,.15,4.61),tone.darkened(.28),b)
 	for j in 3:
@@ -23,10 +38,20 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String)->void:
 		g.box("wood",pane+UP*.19+b.z*.45,Vector3(2.68,.22,.47),CREAM,b)
 	var lip:=p+UP*2.69+b.z*1.63
 	var top:=p+UP*3.17+b.z*.22
-	for i in 12:
+	if kind==2 or kind==4:
+		g.box("metal",p+UP*2.83+b.z*.76,Vector3(9.18,.24,2.13),tone,b)
+		g.box("bulb",p+UP*2.73+b.z*1.69,Vector3(8.78,.044,.055),CREAM,b)
+		for side in [-1.,1.]:
+			g.box("wood",p+b.x*side*4.22+UP*1.44+b.z*.45,Vector3(.3,2.91,.53),TIMBER,b)
+	elif kind==1:
+		for j in 7:
+			var pos:=p+b.x*(j-3)*1.24+UP*2.44+b.z*.49
+			g.rod("stripe",pos,pos+b.z*.85,.55,.55,tone.lightened(.16),12)
+			g.rod("gold",pos+b.z*.86,pos+b.z*.9,.46,.46,CREAM,12)
+	for i in (0 if kind in [1,2,4] else 12):
 		var a:=b.x*(i-6)*.75
 		var end:=a+b.x*.75
-		var tint:=CREAM if i%4==0 else tone
+		var tint:=CREAM if i%(3 if kind==0 else 6)==0 else tone
 		g.quad("fabric",top+a,top+end,lip+end,lip+a,tint)
 		g.quad("fabric",lip+a,lip+end,lip+end-UP*.14,lip+a-UP*.14,tint)
 	g.box("stripe",top+UP*.41,Vector3(8.8,.83,.29),tone.darkened(.42),b)
@@ -34,7 +59,7 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String)->void:
 	for side in [-1.,1.]:
 		var pole:Vector3=lip+b.x*side*4.32
 		g.rod("stripe",pole,pole-UP*2.77,.047,.058,IRON,7)
-		if seed_id%2:continue
+		if kind in [2,4] or seed_id%2:continue
 		var counter:=pole-UP*1.85-b.x*signf(side)*1.24
 		g.box("wood",counter-UP*.47,Vector3(2.12,.95,.69),CREAM,b)
 		for k in 5:

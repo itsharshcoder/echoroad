@@ -51,6 +51,12 @@ func house(villa:bool)->void:
 	var pitched:=not villa or rand.randf()>.62
 	wing(0.,-6.,w,12.,h,tone,pitched and not two)
 	frontage(0.,0.,w,0.,villa)
+	for side in [-1.,1.]:
+		for j in 3:
+			var q:=Vector3(side*(w*.5+.04),1.72,-2.4-j*3.4)
+			box("market",q,.11,1.93,1.87,Color("345663",.3))
+			box("stripe",q-UP,.53,.14,2.16,TRIM)
+			box("stripe",q,.18,2.,.088,STEEL)
 	var roof:=h
 	if two:
 		wing(split,-6.,w*.78,9.,h*2.,tone.lerp(TRIM,.52),pitched)
@@ -74,6 +80,14 @@ func house(villa:bool)->void:
 		box("stripe",Vector3(-w*.34,roof,-4.),.92,3.7,1.12,STEEL)
 		for i in 2:box("stripe",Vector3(split,.1+i*.18,1.3-i*.42),2.6,.21,.53,TRIM)
 	for side in [-1.,1.]:
+		for shrub in 5:
+			var loc:=base+b*Vector3(side*(5.51+shrub*1.48),.92,5.46)
+			var color:=Color("58713a").lerp(Color("839a45"),rand.randf()*.61)
+			g.ball("stripe",loc,rand.randf_range(.83,1.08),color,9,6,Vector3(1.19,.89,.81))
+			for j in 9:
+				var stem:=loc+b*Vector3(rand.randf_range(-.73,.73),rand.randf_range(.18,.65),.55)
+				var lean:=b.x*rand.randf_range(.16,.38)
+				g.quad("leaf_a",stem-lean,stem+lean,stem+lean+UP*.53,stem-lean+UP*.53)
 		box("stripe",Vector3(side*8.4,.47,6.35),7.6,.94,.27,tone)
 		box("stripe",Vector3(side*8.4,1.,6.35),7.74,.14,.43,TRIM)
 		box("market",Vector3(side*4.6,.83,6.35),.56,1.66,.58,Color(tone,.2))

@@ -1446,13 +1446,13 @@ func shots()->void:
 	driver.position=Atlas.surface(base+Vector2(2.,340.),.004)
 	atlas.stream(Atlas.flat(driver.position))
 	change("photo")
-	camera.position=Atlas.surface(base+Vector2(-5.,335.),2.75)
+	camera.position=Atlas.surface(base+Vector2(-7.,322.),2.44)
 	camera.look_at(Atlas.surface(base+Vector2(19.,295.),3.6))
 	camera.fov=62.
 	world_time=85.
 	await take("homes")
 	atlas.crossing.start(atlas,base+Vector2(1.,329.),Vector2.RIGHT,true)
-	camera.position=Atlas.surface(base+Vector2(-2.,333.),1.08)
+	camera.position=Atlas.surface(base+Vector2(4.,334.),1.15)
 	camera.look_at(Atlas.surface(base+Vector2(1.,329.),.71))
 	camera.fov=44.
 	await take("crossing")

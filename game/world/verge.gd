@@ -83,6 +83,14 @@ func tick(world:Node3D,game:Node,dt:float)->void:
 		elif v.is_zero_approx():continue
 		v.y-=9.81*dt
 		pose.origin+=v*dt
+		var q:=Vector2(pose.origin.x,pose.origin.z)
+		for wall:Rect2 in world.obstacles.get(world.tile(q),[]):
+			var gap:=q-q.clamp(wall.position,wall.end)
+			if gap.is_zero_approx() or gap.length()>=item.radius:continue
+			var n:=Vector3(gap.x,0,gap.y).normalized()
+			if v.dot(n)<0.:
+				v-=n*v.dot(n)*1.31
+				pose.origin+=n*(item.radius-gap.length())
 		var floor_y:float=world.height(pose.origin.z)
 		if pose.origin.y<=floor_y:
 			pose.origin.y=floor_y

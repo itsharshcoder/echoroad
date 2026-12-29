@@ -24,9 +24,11 @@ func start(world:Node3D,at:Vector2,side:Vector2,is_dog:bool)->void:
 	var geo:=Geo.new()
 	geo.mats=world.g.mats
 	dog=is_dog
-	var coat:=Color("b87b46") if dog else Color("83786b")
+	var coat:=Color("76452b") if dog else Color("83786b")
 	var bib:=Color("f4e4c6")
-	geo.ball("stripe",UP*.51,.24,coat,14,9,Vector3(.76,.92,1.86))
+	geo.ball("stripe",UP*.53,.227,coat,24,14,Vector3(.76,.89,1.88))
+	geo.ball("stripe",UP*.62,.172,Color("342824"),20,12,Vector3(.86,.75,2.19))
+	geo.ball("stripe",Vector3(0,.5,.265),.187,coat,18,12,Vector3(.96,1.14,1.07))
 	geo.ball("stripe",Vector3(0,.56,-.3),.2,bib,12,8,Vector3(.84,1.24,1.))
 	var head:=Vector3(0,.78,-.46)
 	geo.ball("stripe",head,.196,coat,14,10)
@@ -42,7 +44,10 @@ func start(world:Node3D,at:Vector2,side:Vector2,is_dog:bool)->void:
 	geo.finish(self,"Body")
 	for s in [-1.,1.]:
 		for z in [-.27,.27]:
-			geo.rod("stripe",Vector3.ZERO,-UP*.375,.08,.047,coat)
+			var knee:=Vector3(0,-.195,.06 if z>0 else -.016)
+			geo.ball("stripe",Vector3.ZERO,.107,coat,14,9,Vector3(.81,1.49,1.24))
+			geo.rod("stripe",Vector3.ZERO,knee,.086,.056,coat,12)
+			geo.rod("stripe",knee,-UP*.375,.055,.043,bib,12)
 			geo.ball("stripe",Vector3(0,-.386,-.026),.078,bib,8,5,Vector3(.87,.79,1.21))
 			var leg:=geo.finish(self,"Paw")
 			leg.position=Vector3(s*.112,.44,z)

@@ -426,7 +426,7 @@ func finish_job(game:Node,won:bool,reason:String="")->void:
 	var m:RefCounted=game.motor
 	if won and task>=0:
 		var payout:int=PAY[task]
-		if task==7:payout-=200*(m.hits-damage)
+		if task==7:payout-=200*clampi(m.hits-damage,0,1)
 		if task==4:payout+=maxi(0,3-trial.strikes)*30
 		if task==3 and m.hits==damage:payout+=100
 		game.profile.data.coins+=payout
@@ -466,6 +466,7 @@ func aim()->void:
 	goal=route[stage]
 	marker.position=surface(goal,.041)
 	var r:=1.55 if parking() else (27. if task==1 else (2.8 if task==4 else 7.))
+	if task in [7,8]:r=5.
 	marker.scale=Vector3(r,1,r*1.8 if parking() else r)
 	marker.visible=true
 
@@ -507,7 +508,7 @@ func update_job(game:Node,dt:float)->void:
 		clock-=dt
 		var incidents:int=m.hits-damage
 		if incidents>=2 or clock<=0.:
-			finish_job(game,false,"VIP cancelled • Unsafe driving" if incidents>=2 else "VIP missed the flight")
+			finish_job(game,false,"VIP cancelled • Unsafe driving" if incidents>=2 else "VIP cancelled • Arrived late")
 			return
 		if incidents>progress:
 			progress=incidents
