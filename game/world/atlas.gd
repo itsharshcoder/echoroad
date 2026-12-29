@@ -88,7 +88,7 @@ static func point(q:Vector2,h:float=0.)->Vector3:return Vector3(q.x,h,q.y)
 func setup(road:Node3D)->void:
 	g.mats=road.g.mats.duplicate()
 	g.mats["current"]=road.river_mat
-	for id in ["dry_river_pebbles","brown_mud_leaves_01"]:
+	for id in ["dry_river_pebbles","brown_mud_leaves_01","japanese_cedar_planks"]:
 		var mat:=ORMMaterial3D.new()
 		mat.albedo_texture=load("res://assets/lane/"+id+"_diff_1k.jpg")
 		mat.orm_texture=load("res://assets/lane/"+id+"_arm_1k.jpg")

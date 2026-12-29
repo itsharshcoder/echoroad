@@ -4,6 +4,47 @@ const Geo=preload("res://core/geometry.gd")
 const UP:=Vector3.UP
 const INK:=Color("262327")
 var animator:AnimationPlayer
+var skeleton:Skeleton3D
+var paws:Array[int]=[]
+var contacts:Array[MeshInstance3D]=[]
+
+func prepare_shepherd(model:Node3D)->void:
+	for part:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
+		for i in part.mesh.get_surface_count():
+			var source:=part.mesh.surface_get_material(i) as BaseMaterial3D
+			if not source or (i!=0 and source.resource_name!="Fur"):continue
+			var mat:=ShaderMaterial.new()
+			mat.shader=preload("res://world/shepherd.gdshader")
+			mat.set_shader_parameter("coat",source.albedo_texture)
+			mat.set_shader_parameter("relief",source.normal_texture)
+			part.set_surface_override_material(i,mat)
+	var rigs:=model.find_children("*","Skeleton3D",true,false)
+	if rigs.is_empty():return
+	skeleton=rigs[0] as Skeleton3D
+	var shadow:=ShaderMaterial.new()
+	shadow.shader=preload("res://world/footprint.gdshader")
+	shadow.set_shader_parameter("strength",.39)
+	var plane:=PlaneMesh.new()
+	plane.size=Vector2(.143,.21)
+	plane.material=shadow
+	for key in ["Front_Paw_L","Hind_Paw_L","Front_Paw_R","Hind_Paw_R"]:
+		var bone:=skeleton.find_bone(key)
+		if bone<0:continue
+		var patch:=MeshInstance3D.new()
+		patch.mesh=plane
+		patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(patch)
+		paws.append(bone)
+		contacts.append(patch)
+
+func _process(_dt:float)->void:
+	if not visible or not dog or fallen or contacts.is_empty():return
+	for i in contacts.size():
+		var pos:=to_local(skeleton.to_global(skeleton.get_bone_global_pose(paws[i]).origin))
+		var strength:=1.-smoothstep(.058,.18,pos.y)
+		contacts[i].position=Vector3(pos.x,.009,pos.z-.021)
+		contacts[i].scale=Vector3.ONE*maxf(.01,strength)
+
 var legs:Array[Node3D]=[]
 var tail:Node3D
 var direction:=Vector3.RIGHT
@@ -22,11 +63,14 @@ func clear()->void:
 func start(world:Node3D,at:Vector2,side:Vector2,is_dog:bool)->void:
 	for child in get_children():child.queue_free()
 	legs.clear()
+	contacts.clear()
+	paws.clear()
 	dog=is_dog
 	if dog:
 		var shepherd:Node3D=preload("res://assets/lane/german-shepherd.glb").instantiate()
 		add_child(shepherd)
 		shepherd.rotation.y=PI
+		prepare_shepherd(shepherd)
 		animator=shepherd.find_child("*AnimationPlayer*",true,false) as AnimationPlayer
 		if animator:
 			for clip in ["Trot","Run"]:
@@ -111,11 +155,12 @@ func tick(world:Node3D,game:Node,dt:float)->void:
 	progress+=stride
 	phase+=stride*5.
 	position+=direction*stride
-	position.y=world.height(position.z)+.01
+	position.y=world.height(position.z)+.002
 	if dog:
 		if animator:
 			var clip:="Run" if near else "Trot"
 			if animator.current_animation!=clip:animator.play(clip,.12)
+			animator.speed_scale=(stride/maxf(.0001,dt))*animator.get_animation(clip).length/(1.98 if near else 1.54)
 	else:
 		for i in 4:legs[i].rotation.x=sin(phase)*(.62 if i in [0,3] else -.62)
 		tail.rotation.y=.48*sin(phase*.8)
@@ -127,6 +172,7 @@ func tick(world:Node3D,game:Node,dt:float)->void:
 	delta-=axis*clampf(delta.dot(axis),-1.57,1.57)
 	if delta.length()<1.16 and absf(m.speed)>1.:
 		if dog and animator:animator.pause()
+		for patch in contacts:patch.visible=false
 		fallen=true
 		wait_time=3.
 		rotation.z=PI*.5

@@ -5,6 +5,38 @@ const LIB:="res://assets/lane/"
 const HOUSES:=["luxury-house","indian-house","modern-two-story-house","house-with-garage","suburban-family-house","realistic-house"]
 const HEIGHT:=[8.5,10.2,9.5,9.,10.,10.]
 var assets:Dictionary={}
+var shrubs:Array[Transform3D]=[]
+
+func plant_row(parent:Node3D)->void:
+	if shrubs.is_empty():return
+	for part in assets["shrub_04_1k"][0]:
+		var batch:=MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D
+		batch.mesh=part[0]
+		batch.instance_count=shrubs.size()
+		for i in shrubs.size():batch.set_instance_transform(i,shrubs[i]*part[1])
+		var row:=MultiMeshInstance3D.new()
+		row.multimesh=batch
+		row.layers|=4
+		row.visibility_range_end=59.
+		row.visibility_range_end_margin=5.
+		parent.add_child(row)
+	shrubs.clear()
+
+func finish_house(mesh:Mesh)->void:
+	# Once per imported surface. Copies of a house share the material and AO.
+	for k in mesh.get_surface_count():
+		var src:=mesh.surface_get_material(k) as BaseMaterial3D
+		if not src or not src.albedo_texture:continue
+		var facade:=ShaderMaterial.new()
+		facade.shader=preload("res://world/facade.gdshader")
+		facade.set_shader_parameter("paint",src.albedo_texture)
+		facade.set_shader_parameter("relief",src.normal_texture)
+		if src is StandardMaterial3D:facade.set_shader_parameter("packed_surface",src.roughness_texture)
+		elif src is ORMMaterial3D:facade.set_shader_parameter("packed_surface",src.orm_texture)
+		facade.set_shader_parameter("plaster",preload("res://assets/tex/clay_plaster_nor_gl_1k.jpg"))
+		facade.set_shader_parameter("weathering",preload("res://assets/tex/clay_plaster_disp_1k.jpg"))
+		mesh.surface_set_material(k,facade)
 
 func place(parent:Node3D,id:String,base:Vector3,yaw:float,height:float,reach:float)->Vector3:
 	if not assets.has(id):
@@ -15,9 +47,21 @@ func place(parent:Node3D,id:String,base:Vector3,yaw:float,height:float,reach:flo
 		preload("res://world/scenery.gd").new().collect_parts(source,Transform3D.IDENTITY,parts)
 		var bounds:=AABB()
 		for part in parts:
+			if id in HOUSES:finish_house(part[0])
 			var pose:Transform3D=part[1]
 			var box:AABB=pose*part[0].get_aabb()
 			bounds=box if not bounds.has_volume() else bounds.merge(box)
+		if id=="shrub_04_1k":
+			for part in parts:
+				var mesh:Mesh=part[0]
+				for k in mesh.get_surface_count():
+					var src:=mesh.surface_get_material(k) as StandardMaterial3D
+					if not src:continue
+					var leaves:=ShaderMaterial.new()
+					leaves.shader=preload("res://world/canopy.gdshader")
+					leaves.set_shader_parameter("diffuse",src.albedo_texture)
+					leaves.set_shader_parameter("height",bounds.end.y)
+					mesh.surface_set_material(k,leaves)
 		assets[id]=[parts,bounds]
 		source.free()
 	var bounds:AABB=assets[id][1]
@@ -26,6 +70,9 @@ func place(parent:Node3D,id:String,base:Vector3,yaw:float,height:float,reach:flo
 	var center:=bounds.get_center()
 	center.y=bounds.position.y
 	var pose:=Transform3D(orient,base-orient*center)
+	if id=="shrub_04_1k":
+		shrubs.append(pose)
+		return bounds.size*scale
 	for part in assets[id][0]:
 		var piece:=MeshInstance3D.new()
 		piece.mesh=part[0]
@@ -33,16 +80,6 @@ func place(parent:Node3D,id:String,base:Vector3,yaw:float,height:float,reach:flo
 		piece.layers|=4
 		piece.visibility_range_end=reach
 		piece.visibility_range_end_margin=5.
-		if id=="shrub_04_1k":
-			var top:=bounds.end.y
-			for k in piece.mesh.get_surface_count():
-				var src:=piece.mesh.surface_get_material(k) as StandardMaterial3D
-				if not src:continue
-				var leaves:=ShaderMaterial.new()
-				leaves.shader=preload("res://world/canopy.gdshader")
-				leaves.set_shader_parameter("diffuse",src.albedo_texture)
-				leaves.set_shader_parameter("height",top)
-				piece.set_surface_override_material(k,leaves)
 		parent.add_child(piece)
 	return bounds.size*scale
 
@@ -62,6 +99,8 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 		var site:=front+Vector3.RIGHT*side*25.5
 		var size:=place(node,HOUSES[id],site-UP*.095,face.get_euler().y,HEIGHT[id],225.)
 		world.block(c,world.flat(site),Vector2(size.z*.46,size.x*.46))
+		var footing:=site-Vector3.RIGHT*side*(size.z*.5+.33)
+		geo.box("dry_river_pebbles",footing+UP*.036,Vector3(1.32,.082,size.x+.63))
 		var garden:=front+Vector3.RIGHT*side*12.
 		geo.box("cobble",garden+UP*.056+Vector3.RIGHT*side*1.64,Vector3(10.5,.132,4.9),Color("aea69a"))
 		for sign_z in [-1.,1.]:
@@ -73,6 +112,11 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 			geo.box(mat,end+UP*wall_h*.5,Vector3(.37,wall_h,9.31),tint)
 			geo.box("kerb",end+UP*wall_h,Vector3(.46,.12,9.36),Color("81776a"))
 			world.block(c,world.flat(end),Vector2(.18,4.65))
+			if id%2 or id==4:
+				var rail:=end+UP*(wall_h+.34)
+				for row in 3:
+					geo.box("japanese_cedar_planks",rail+UP*(row-1)*.18,Vector3(.098,.139,9.14))
+				for col in 5:geo.box("metal",rail+Vector3(0,0,(col-2)*2.25),Vector3(.143,.61,.118),Color("3d4140"))
 			var pier:Vector3=end-Vector3.BACK*sign_z*4.46
 			geo.box(mat,pier+UP*.81,Vector3(.56,1.62,.57),tint)
 			geo.box("metal",pier+UP*1.64,Vector3(.65,.083,.66),Color("40413c"))
@@ -80,6 +124,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 			for k in 3:
 				var anchor:Vector3=end+Vector3(side*1.39,-.04,(k-1)*2.7)
 				place(node,"shrub_04_1k",anchor,rng.randf_range(-.4,.4),rng.randf_range(.9,1.56),59.)
+		plant_row(node)
 		var post:=front+Vector3(side*10.4,0,9.1)
 		var h:=rng.randf_range(6.1,8.7)
 		place(node,"island_tree_02_1k",post-UP*.17,rng.randf()*TAU,h*.76,103.)
@@ -119,7 +164,15 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 			geo.box("stripe",grate,Vector3(.48,.021,.86),Color("292c2d"))
 			for slot in 9:geo.box("stripe",grate+Vector3(0,.02,(slot-4)*.088),Vector3(.46,.015,.035),Color("676763"))
 		geo.box("kerb",curb,Vector3(.34,.17,1.984),Color("ada698"))
-	geo.box("cobble",origin+Vector3(side*10.26,.061,0),Vector3(3.11,.113,96.),Color("d7cdbd"))
+	# Split paving around soil wells to keep the roots clear.
+	var walk:=origin+Vector3(side*10.26,.061,0)
+	for j in 4:
+		var pit:=walk+Vector3(0,0,j*24.-26.9)
+		for strip in [-1.,1.]:
+			geo.box("cobble",pit+Vector3(side*strip*1.14,0,0),Vector3(.83,.113,1.68),Color("beb49f"))
+		geo.box("brown_mud_leaves_01",pit-UP*.014,Vector3(1.45,.108,1.68))
+		geo.box("cobble",pit-Vector3.BACK*10.97,Vector3(3.11,.113,20.26),Color("cdbeaa"))
+		geo.box("cobble",pit+Vector3.BACK*1.87,Vector3(3.11,.113,2.06),Color("cdbeaa"))
 	for j in 4:
 		var back:=origin+Vector3(side*40.,-.1,j*24.-36.)
 		place(node,HOUSES[(ids[j]+2)%6],back,-face.get_euler().y,8.2,135.)

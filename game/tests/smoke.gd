@@ -46,6 +46,7 @@ func verify()->void:
 	check(game.driver.wheels.size()==4,"four animated wheels")
 	check(game.driver.wheels[0].mesh!=null,"wheel mesh built")
 	check(game.road.water!=null and game.road.water.shader!=null,"water shader")
+	check(game.frame_limit(120.,120)==120 and game.frame_limit(60.,120)==60 and game.frame_limit(90.,60)==60 and game.frame_limit(120.,30)==30,"requested frame limits")
 	check(game.display_limit(-1.)==60 and game.display_limit(59.94)==60 and game.display_limit(90.)==90 and game.display_limit(144.)==120,"refresh caps")
 	check(game.post_mat.shader!=null,"post process shader")
 	var shutter_model=preload("res://vehicle/car.gd")

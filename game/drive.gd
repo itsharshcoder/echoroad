@@ -276,6 +276,10 @@ func make_marks()->void:
 static func display_limit(hz:float)->int:
 	return clampi(roundi(hz),60,120)
 
+static func frame_limit(hz:float,choice:int)->int:
+	var limit:=display_limit(hz)
+	return mini(limit,choice) if choice in [30,60,120] else limit
+
 # Auto lowers rendering cost only after sustained missed frames. Leave the
 # controls, the 60 Hz vehicle simulation and explicit quality choices alone.
 func tune_android(dt:float)->void:
@@ -285,21 +289,26 @@ func tune_android(dt:float)->void:
 	frame_count+=1
 	if sample_seconds<3.:return
 	var rate:=frame_count/sample_seconds
-	if Engine.max_fps==30:rate*=2.
 	sample_seconds=0.
 	frame_count=0
-	slow_windows=slow_windows+1 if rate<55. else 0
-	fast_windows=fast_windows+1 if rate>58. else 0
+	var target:=float(maxi(30,Engine.max_fps))
+	slow_windows=slow_windows+1 if rate<target*.9 else 0
+	fast_windows=fast_windows+1 if rate>target*.977 else 0
 	var viewport:=get_viewport()
+	var floor_scale:=.62 if quality==0 else .75
+	var ceiling:=.79 if quality==0 else .9
 	if slow_windows>=2:
 		slow_windows=0
-		if quality>0:
+		if target>60. and profile.data.frame_cap==0 and rate<target*.76:
+			Engine.max_fps=60
+		elif viewport.scaling_3d_scale>floor_scale+.001:
+			viewport.scaling_3d_scale=maxf(floor_scale,viewport.scaling_3d_scale-.075)
+		elif quality>0:
 			apply_quality(0)
-		elif viewport.scaling_3d_scale>.62:
-			viewport.scaling_3d_scale=maxf(.62,viewport.scaling_3d_scale-.085)
-	elif fast_windows>=4 and quality==0:
+			if target<=60.:Engine.max_fps=int(target)
+	elif fast_windows>=4 and viewport.scaling_3d_scale<ceiling-.001:
 		fast_windows=0
-		viewport.scaling_3d_scale=minf(.79,viewport.scaling_3d_scale+.04)
+		viewport.scaling_3d_scale=minf(ceiling,viewport.scaling_3d_scale+.035)
 
 func apply_quality(override_tier:int=-1)->void:
 	quality=int(profile.data.quality)
@@ -336,8 +345,7 @@ func apply_quality(override_tier:int=-1)->void:
 		if mat:mat.set_shader_parameter("volume",quality==2)
 	if smoke_l:smoke_l.amount=[12,18,26][quality]
 	if smoke_r:smoke_r.amount=[12,18,26][quality]
-	Engine.max_fps=display_limit(DisplayServer.screen_get_refresh_rate()) if OS.has_feature("android") else 60
-	if not review and int(profile.data.frame_cap) in [30,60]:Engine.max_fps=int(profile.data.frame_cap)
+	Engine.max_fps=60 if review else frame_limit(DisplayServer.screen_get_refresh_rate(),int(profile.data.frame_cap))
 
 func notify(key:String,sec:float=2.4)->void:
 	notice=tr(key)
@@ -667,7 +675,10 @@ func command(k:String)->void:
 			data.camera=(int(data.camera)+1)%3
 			if mode=="drive":follow(1,true)
 		"opacity":data.opacity=[.4,.6,.8,1.][(roundi(data.opacity*5.)-1)%4]
-		"frame_cap":data.frame_cap=(int(data.frame_cap)+30)%90;apply_quality()
+		"frame_cap":
+			var caps:=[0,30,60,120]
+			data.frame_cap=caps[(caps.find(int(data.frame_cap))+1)%caps.size()]
+			apply_quality()
 		"size":data.size=1.12 if data.size==1.0 else (.85 if data.size>1 else 1.0)
 		"difficulty":data.difficulty=(int(data.difficulty)+1)%3
 		"debug":debug=not debug
@@ -1462,6 +1473,7 @@ func shots()->void:
 	camera.position=Atlas.surface(base+Vector2(3.4,332.8),.94)
 	camera.look_at(Atlas.surface(base+Vector2(1.,329.),.58))
 	camera.fov=44.
+	if atlas.crossing.contacts.size()!=4:push_error("Missing paw anchors")
 	if not atlas.crossing.animator or not atlas.crossing.animator.has_animation("Trot"):push_error("Missing shepherd rig")
 	await take("crossing")
 	camera.position=Atlas.surface(base+Vector2(3.,347.),1.68)
