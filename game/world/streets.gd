@@ -90,7 +90,7 @@ func pavement(p:Vector3)->void:
 			var end:=a+Vector3.BACK*3.986
 			a.y=world.height(a.z)+.119
 			end.y=world.height(end.z)+.119
-			var back:=Vector3.RIGHT*side*4.53
+			var back:Vector3=Vector3.RIGHT*side*4.53
 			if side>0.:
 				var swap:=a
 				a=end
