@@ -300,10 +300,11 @@ func build(c:Vector2i)->void:
 	var grove:=MultiMesh.new()
 	grove.transform_format=MultiMesh.TRANSFORM_3D
 	grove.mesh=palm if n in [3,4,6,7] else tree
-	grove.instance_count=4 if lot else (8 if city else 16)
+	grove.instance_count=4 if lot else ((16 if not low and n in [0,6,9] else 8) if city else 16)
 	for j in grove.instance_count:
 		var loc:=Vector2(rng.randf_range(-44,44),rng.randf_range(-44,44))
 		if city:loc=Vector2((-47 if j%2 else 47),(-41. if j%4<2 else 41.)-signf(-41. if j%4<2 else 41.)*(j/4)*18.)
+		if j>=8 and city:loc=Vector2((-46. if j%2 else 46.)-(j/12)*18.*signf(-46. if j%2 else 46.),-47. if j%4<2 else 47.)
 		if old_town:
 			loc=Vector2((-50. if j%2 else 50.),(-30. if j%4<2 else 30.)*(1.-(j/4)*.45))
 			if absf(q.x+q.y+4920.)<.1:loc.y=signf(loc.x)*absf(loc.y)*(.63 if j%4<2 else 1.28)

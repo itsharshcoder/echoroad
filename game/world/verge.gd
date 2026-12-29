@@ -4,7 +4,7 @@ var models:Dictionary={}
 var batch:Dictionary={}
 var reach:=42.
 var loose:Array[Dictionary]=[]
-const MASS:={"basket":4.,"crate":18.,"ceramic":8.,"potted":22.,"bench":66.,"bistro":38.,"trough":85.}
+const MASS:={"bin":12.,"basket":4.,"crate":18.,"ceramic":8.,"potted":22.,"bench":66.,"bistro":38.,"trough":85.}
 var cooldown:=0.
 const UP:=Vector3.UP
 
@@ -36,7 +36,7 @@ func flush(node:Node3D)->void:
 			piece.multimesh=multi
 			pieces.append([multi,part[1]])
 			piece.layers|=4
-			piece.visibility_range_end=reach if id in ["bench","trough","shrub","rock"] else 22.
+			piece.visibility_range_end=reach if id in ["bench","trough","shrub","rock","bistro","bin","potted"] else 22.
 			piece.visibility_range_end_margin=2.
 			piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if id in ["basket","crate","ceramic"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			node.add_child(piece)
@@ -123,12 +123,28 @@ func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lo
 				add("shrub",q+Vector3.BACK*2.5,rng.randf()*TAU,1.64)
 			flush(node)
 	elif city:
+		var town:int=world.nearest(Vector2(p.x,p.z))
+		var paved:=not lot and not (town==10 and absf(p.x)<480. and absf(p.z+4800.)<480.)
+		var shops:=paved and absf(p.x-world.centre(town).x)<120.
+		if shops:
+			reach=49.
+			for s in [-1.,1.]:
+				var yaw:float=s*PI*.5
+				for k in 5:
+					var at:=p+Vector3(s*47.8,0.,(k-2)*16.35+1.)
+					at.y=world.height(at.z)+.123
+					if k%2==0:
+						add("shrub",at,rng.randf()*TAU,1.47 if town!=5 else .84)
+						add("trough",at,yaw,1.02)
+					elif town in [1,3,6,7,8,9,11]:add("bistro",at,yaw,1.08)
+					else:add("bench",at,yaw,.91)
+				flush(node)
 		for i in 4:
 			var b:=Basis(UP,i*PI*.5)
 			for j in 4:
 				var pos:=p+b.z*48.65+b.x*((j-1.5)*19.8+rng.randf_range(-2.,2.))
 				if diagonal and absf(pos.x+pos.z+4920.)<32.:continue
-				pos.y=world.height(pos.z)+(.118 if i%2==1 and not lot and not diagonal and city and not (absf(p.x)<480. and absf(p.z+4800.)<480.) else 0.)
+				pos.y=world.height(pos.z)+(.118 if i%2==1 and paved else 0.)
 				var id:String=["trough","potted","service","bench","hydrant","shrub","bin","ceramic"][rng.randi_range(0,7)]
 				add(id,pos,b.get_euler().y,.68 if id in ["crate","ceramic"] else 1.06)
 			flush(node)

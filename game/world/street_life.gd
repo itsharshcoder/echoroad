@@ -2,6 +2,7 @@ extends Node3D
 # Keep animation and lighting budgets independent of streamed district size.
 const PEOPLE:=["woman-in-denim-jacket","man-in-hoodie","older-man-in-cardigan"]
 var walkers:Array[Node3D]=[]
+var blocks:Array[Vector2]=[]
 var lamps:Array[OmniLight3D]=[]
 var anchors:Dictionary={}
 var elapsed:=0.
@@ -67,12 +68,16 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 		base=Vector2(snappedf(q.x,120.),floorf(q.y/120.)*120.+60.)
 		if town==10 and absf(base.x)<480. and absf(base.y+4800.)<480.:lift=.01
 		if town==3 and base.y==300.:width=9.84
-	var count:=(6 if quality==2 else 3) if active_city else 0
+	var count:=(8 if quality==2 else 4) if active_city else 0
 	for i in maxi(count,walkers.size()):
 		var t:=fposmod(elapsed*(1.23-.09*(i%3))+span*(.37+i*.69),span*4.)
 		var side:=1. if i%2==0 else -1.
 		var dir:=axis if t<span*2. else -axis
-		var at:=base+axis*(span-absf(t-span*2.))+axis.orthogonal()*width*side
+		var route:=base
+		if i<blocks.size() and dt>0. and axis==Vector2.DOWN and town<9:
+			var previous:=blocks[i]
+			if previous.x==base.x and absf(q.y-previous.y)<80.+float(i)*3.:route=previous
+		var at:=route+axis*(span-absf(t-span*2.))+axis.orthogonal()*width*side
 		var court:Vector2=at-world.centre(town)
 		var in_lot:=court.x>0. and court.x<120. and court.y>0. and court.y<120.
 		var active:=i<count and not in_lot and q.distance_squared_to(at)<(3600. if quality==2 else 1600.)
@@ -88,6 +93,8 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 				anim.speed_scale=.96-.07*(i%3)
 				anim.seek(.16*i,true)
 			walkers.append(person)
+			blocks.append(base)
+		blocks[i]=route
 		var walker:=walkers[i]
 		walker.visible=active
 		walker.process_mode=Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED

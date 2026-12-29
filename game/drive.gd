@@ -380,6 +380,7 @@ func enter_world(job:int,travel:bool=false)->void:
 		driver.rotation.x=0.
 	if travel or job in [4,5,6]:
 		atlas.spawn(motor,city)
+		fleet.enter_district(city)
 		for mark in road_marks:mark.visible=false
 		race_started=false
 		chasing=motor.heading
@@ -1428,8 +1429,9 @@ func shots()->void:
 		enter_world(-1,true)
 		change("photo")
 		var hub:=Atlas.surface(Atlas.centre(city))
-		driver.position=hub+Vector3(3.,.004,10.)
 		camera.position=hub+scene[2]
+		driver.position=hub+Vector3(3.,.004,scene[2].z+12. if scene[3].z<scene[2].z else scene[2].z-12.)
+		atlas.stream(Atlas.flat(driver.position))
 		camera.look_at(hub+scene[3])
 		camera.fov=64.
 		await take(scene[1])

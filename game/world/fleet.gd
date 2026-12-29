@@ -104,6 +104,15 @@ func reset(d:float)->void:
 # Reuse the coastal traffic pool on the two nearest through roads. Offsetting
 # east-west traffic by 75 m keeps opposing flows clear at 600 m junctions.
 var phase_m:=38.
+var street_pool:Array[Node3D]=[]
+
+func enter_district(city:int)->void:
+	# The two mission vehicles are available during open-world driving.
+	if street_pool.is_empty():
+		street_pool.assign(cars)
+		street_pool.append(police)
+		street_pool.append(van)
+	phase_m=18.+posmod(city*29,62)
 func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 	gate.visible=false
 	flood_lane.visible=false
@@ -112,15 +121,16 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 	var driver:=Vector2(state.car.position.x,state.car.position.z)
 	var centre:Vector2=world.centre(world.nearest(driver))
 	phase_m=fposmod(phase_m+dt*12.,300.)
-	for i in cars.size():
-		var car:=cars[i]
-		var parked:=i>=4
-		var axis:=Vector2.UP if i<2 else Vector2.RIGHT
+	if street_pool.is_empty():enter_district(world.nearest(driver))
+	for i in street_pool.size():
+		var car:=street_pool[i]
+		var parked:=i==4 or i==5
+		var axis:=Vector2.UP if i<2 or i>=6 else Vector2.RIGHT
 		if i%2:axis=-axis
 		var side:=axis.orthogonal()
 		var along:=driver.dot(axis)
-		var phase:=phase_m+(75. if i>=2 else 0.)
-		var lane:=snappedf(driver.dot(side),600.)-5.75
+		var phase:=phase_m+((-105. if i==7 else 57.) if i>=6 else (75. if i>=2 else 0.))
+		var lane:=snappedf(driver.dot(side),600.)-(2. if i>=6 else 5.75)
 		var q:=axis*(phase+snappedf(along-phase,300.))+side*lane
 		if parked:
 			q=centre+Vector2(40.2 if i==4 else 79.8,101.)
@@ -131,7 +141,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 		var diff:=driver-q
 		var dist:=diff.length()
 		var was_visible:=car.visible
-		car.visible=(parked or world.task not in [4,5,6]) and dist<(64. if world.low else 139.) and (not world.low or i<2)
+		car.visible=(parked or world.task not in [4,5,6]) and (i<6 or driver.distance_squared_to(centre)<250000.) and dist<(64. if world.low else 139.) and (not world.low or i<2)
 		if not car.visible:continue
 		var v:=0. if parked else 12.
 		var direction:=Vector3(axis.x,0,axis.y)
