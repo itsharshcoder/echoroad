@@ -1455,7 +1455,12 @@ func shots()->void:
 	camera.position=Atlas.surface(base+Vector2(4.,334.),1.15)
 	camera.look_at(Atlas.surface(base+Vector2(1.,329.),.71))
 	camera.fov=44.
+	if not atlas.crossing.animator or not atlas.crossing.animator.has_animation("Trot"):push_error("Missing shepherd rig")
 	await take("crossing")
+	camera.position=Atlas.surface(base+Vector2(3.,347.),1.68)
+	camera.look_at(Atlas.surface(base+Vector2(6.,292.),2.51))
+	camera.fov=62.
+	await take("garden_drive")
 	enter_world(7,true)
 	await take("vip")
 	world_time=140.

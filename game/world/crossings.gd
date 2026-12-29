@@ -3,6 +3,7 @@ extends Node3D
 const Geo=preload("res://core/geometry.gd")
 const UP:=Vector3.UP
 const INK:=Color("262327")
+var animator:AnimationPlayer
 var legs:Array[Node3D]=[]
 var tail:Node3D
 var direction:=Vector3.RIGHT
@@ -21,9 +22,22 @@ func clear()->void:
 func start(world:Node3D,at:Vector2,side:Vector2,is_dog:bool)->void:
 	for child in get_children():child.queue_free()
 	legs.clear()
+	dog=is_dog
+	if dog:
+		var shepherd:Node3D=preload("res://assets/lane/german-shepherd.glb").instantiate()
+		add_child(shepherd)
+		shepherd.rotation.y=PI
+		animator=shepherd.find_child("*AnimationPlayer*",true,false) as AnimationPlayer
+		if animator:
+			for clip in ["Trot","Run"]:
+				if animator.has_animation(clip):animator.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
+			animator.play("Trot")
+	else:build_cat(world)
+	reset_pose(world,at,side)
+
+func build_cat(world:Node3D)->void:
 	var geo:=Geo.new()
 	geo.mats=world.g.mats
-	dog=is_dog
 	var coat:=Color("76452b") if dog else Color("83786b")
 	var bib:=Color("f4e4c6")
 	geo.ball("stripe",UP*.53,.227,coat,24,14,Vector3(.76,.89,1.88))
@@ -56,6 +70,8 @@ func start(world:Node3D,at:Vector2,side:Vector2,is_dog:bool)->void:
 	geo.rod("stripe",Vector3(0,.21,.32),Vector3(0,.44,.38),.045,.018,bib)
 	tail=geo.finish(self,"Tail")
 	tail.position=Vector3(0,.56,.37)
+
+func reset_pose(world:Node3D,at:Vector2,side:Vector2)->void:
 	direction=world.point(side.normalized())
 	position=world.surface(at)
 	basis=Basis.looking_at(direction,UP).scaled(Vector3.ONE*(1. if dog else .63))
@@ -96,8 +112,13 @@ func tick(world:Node3D,game:Node,dt:float)->void:
 	phase+=stride*5.
 	position+=direction*stride
 	position.y=world.height(position.z)+.01
-	for i in 4:legs[i].rotation.x=sin(phase)*(.62 if i in [0,3] else -.62)
-	tail.rotation.y=.48*sin(phase*.8)
+	if dog:
+		if animator:
+			var clip:="Run" if near else "Trot"
+			if animator.current_animation!=clip:animator.play(clip,.12)
+	else:
+		for i in 4:legs[i].rotation.x=sin(phase)*(.62 if i in [0,3] else -.62)
+		tail.rotation.y=.48*sin(phase*.8)
 	if progress>20. or delta.length()>120.:
 		clear()
 		wait_time=21.
@@ -105,6 +126,7 @@ func tick(world:Node3D,game:Node,dt:float)->void:
 	var axis:Vector3=m.car.basis.z
 	delta-=axis*clampf(delta.dot(axis),-1.57,1.57)
 	if delta.length()<1.16 and absf(m.speed)>1.:
+		if dog and animator:animator.pause()
 		fallen=true
 		wait_time=3.
 		rotation.z=PI*.5

@@ -539,7 +539,9 @@ func menu()->void:
 			action("map",tr("JOBS"),l+457,462+y,426,77)
 			action("coast",tr("CRUISE"),l,562+y,422)
 		"credits":
-			for i in 7:label(Vector2(l,y+170+i*68),tr("CREDIT"+str(i)),25,WHITE,false,false,985)
+			for i in 7:label(Vector2(l,y+170+i*61),tr("CREDIT"+str(i)),25,WHITE,false,false,985)
+			label(Vector2(l,y+596),"German Shepherd by vinish.dev/free-3d-models/dogs • CC BY 4.0",20,WHITE)
+			label(Vector2(l,y+635),"creativecommons.org/licenses/by/4.0/ • Houses by Mint • Trees by Poly Haven",18,WHITE)
 		"report":
 			for i in game.report.size():label(Vector2(l,y+182+i*54),game.report[i],26,WHITE)
 			action("copy",tr("COPY"),l,561+y,370,72,true)

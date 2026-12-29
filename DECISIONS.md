@@ -106,6 +106,9 @@ Keep the coastal missions on their spline. Open World reuses the tyre model and 
 ### Northern extension and garage
 The atlas now spans 7.2 × 9.6 km with 12 fictional towns. Northern markets, the river and the uphill approach stream with the same 25-cell window. Coast mode remains separate for its existing races. The drag and circuit use a non-contact pace rival. Reverse ramp resets the current leg on contact and awards up to 90 extra coins. No entry costs. The first 90 coins buys one permanent car-specific performance level. Existing saves start with stock parts.
 
+### Solana garden street
+One 120 m residential segment centred at (-2400, 300) on Medium and High. German Shepherd by vinish.dev, https://vinish.dev/free-3d-models/dogs (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), unchanged file, rotated and animated in game. Houses from https://mint.gg/free-3d-models/ under CC0 using the slugs in game/assets/lane. Greenery from https://polyhaven.com/a/island_tree_02 and https://polyhaven.com/a/shrub_04 under CC0, simplified with meshoptimizer. Low uses original district fallback.
+
 ### Street interactions
 Generated original door and wooden impact foley with Sound. Use impulse response for small scanned props on Medium and High and fixed collisions for buildings. Cat and dog crossings have a warning and a non-graphic consequence. No points for impacts. VIP fare is 600 clean, 400 after one incident, cancelled at two. Added shuttle and speed gate jobs across all cities. Low retains simplified lots and omits decorative prop physics.
 

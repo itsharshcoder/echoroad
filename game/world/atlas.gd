@@ -4,6 +4,7 @@ const Geo=preload("res://core/geometry.gd")
 const CELL:=120.
 const EDGE:=4200.
 const CLOCK:=Vector2(-120.,-4800.)
+var solana:=preload("res://world/solana.gd").new()
 var homes:=preload("res://world/residences.gd").new()
 var crossing:=preload("res://world/crossings.gd").new()
 var verge:=preload("res://world/verge.gd").new()
@@ -244,7 +245,9 @@ func build(c:Vector2i)->void:
 	rng.seed=9881+c.x*2113+c.y
 	var river:=c.x==21 and c.y>=-44 and c.y< -36
 	var residential:=city and not river and not low and not old_town and not lot and (absf(rel.y)==300. or (absf(rel.x)>=180. and posmod(c.x*7+c.y,3)==1))
-	if not low:verge.dress(self,node,c,p,city,river,lot)
+	var garden_lane:=n==3 and absf(rel.x)==60. and rel.y==300. and not low
+	if garden_lane:verge.prepare()
+	elif not low:verge.dress(self,node,c,p,city,river,lot)
 	if old_town:bazaar.block(self,node,c,p)
 	elif city and not river and not low and not residential:
 		streets.streets(c,node,p,n,lot)
@@ -259,6 +262,7 @@ func build(c:Vector2i)->void:
 		bank.layers=1
 		streets.crossing(c,p)
 	if lot: court(c,p,node,n)
+	elif garden_lane:solana.build(self,node,c,p,rel)
 	elif residential:homes.district(self,c,p,n)
 	elif old_town:
 		pass
@@ -284,7 +288,7 @@ func build(c:Vector2i)->void:
 			block(c,flat(base),Vector2.ONE*size*.86)
 	var mesh:MeshInstance3D=g.finish(node,"District")
 	mesh.layers|=4
-	if river:return
+	if river or garden_lane:return
 	var grove:=MultiMesh.new()
 	grove.transform_format=MultiMesh.TRANSFORM_3D
 	grove.mesh=palm if n in [3,4,6,7] else tree

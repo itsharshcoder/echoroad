@@ -42,6 +42,10 @@ void fragment(){
 	vec3 circle=mix(lane_base,vec3(.89,.74,.41),wear*(1.-smoothstep(.07,.12+aa,abs(radius-4.35))));
 	road=mix(mix(road,bazaar,diagonal),circle,ring);
 	curb*=1.-max(diagonal,ring);
+	vec2 sol=p-vec2(-2400.,300.);
+	float garden=(1.-smoothstep(44.,48.,abs(sol.y)))*smoothstep(11.5,12.5,abs(sol.x))*(1.-smoothstep(47.,49.,abs(sol.x)));
+	vec3 turf=texture(field,p*.21).rgb*vec3(.49,.64,.34)*(.86+.42*patch);
+	ground=mix(ground,turf,garden);
 	float shade=smoothstep(8.,15.,d)*smoothstep(7.,13.,diag)*COLOR.r*(1.-yard);
 	ALBEDO=mix(road*(1.-wetness*.31),ground,curb)*(1.-.36*shade);
 	vec2 light_grid=abs(mod(p+20.,40.)-20.);
