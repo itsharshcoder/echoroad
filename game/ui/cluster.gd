@@ -233,7 +233,7 @@ func hud()->void:
 		if cut>0:label(Vector2(W*.5,y+48),subtitle.substr(cut+1),17,WHITE,false,true,494)
 	if game.quality==0:cached_controls(scale_pad)
 	else:instruments(scale_pad)
-	if targets.has("nitro") and state.nitro>.001:
+	if game.quality>0 and targets.has("nitro") and state.nitro>.001:
 		var tank:Rect2=targets.nitro
 		draw_arc(tank.get_center(),tank.size.x*.5-8.,-PI*.5,TAU*state.nitro-PI*.5,42,Color(BLUE,game.profile.data.opacity),3.,true)
 	if game.debug or game.benchmark:stats()
@@ -301,7 +301,8 @@ func speedo(c:Vector2,state:RefCounted)->void:
 	label(c+Vector2(21,7),"KM/H",15,MUTED,true,true)
 	draw_line(c+Vector2(52,-22),c+Vector2(52,11),Color("ffffff50"),2)
 	label(c+Vector2(76,10),"R" if state.speed<-.5 else str(state.gear),24,GOLD,true,true)
-	for i in 16:draw_rect(Rect2(c.x-95+i*12,c.y+20,10,4),BLUE if state.nitro*16>i else Color("345463"))
+	draw_rect(Rect2(c.x-95,c.y+20,190,4),Color("345463"))
+	draw_rect(Rect2(c.x-95,c.y+20,190*state.nitro,4),BLUE)
 
 func controls(scale_pad:float)->void:
 	disc("left",Vector2(margin+62,pad-62),55*scale_pad)

@@ -33,7 +33,7 @@ func light_street(p:Vector3,night:float,quality:int,dt:float)->void:
 				lamps.append(light)
 			if i<near.size():lamps[i].position=near[i]
 		for i in lamps.size():lamps[i].visible=i<near.size() and i<(4 if quality==2 else 2)
-	for light in lamps:light.light_energy=night*3.2
+	for light in lamps:light.light_energy=night*(4.75 if light.position.y>4. else 1.97)
 
 func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 	visible=quality>0
@@ -54,8 +54,8 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 	elif town==10:
 		axis=Vector2(-1,1).normalized()
 		base=world.CLOCK+axis*84.85
-		width=7.55
-		lift=.014
+		width=7.31
+		lift=.121
 		span=26.
 	elif town==11:
 		base+=Vector2(180.,60.)

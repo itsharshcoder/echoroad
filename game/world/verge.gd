@@ -137,10 +137,9 @@ func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lo
 				var b:=Basis(UP,PI*.25 if side>0 else PI*1.25)
 				for j in 7:
 					var q:=p-b.z*8.94+b.x*(j-3)*5.36
-					q.y=world.height(q.z)
-					var id:String=["trough","bench","basket","potted","bistro","ceramic","shrub"][j if side>0 else 6-j]
+					q.y=world.height(q.z)+.114
+					var id:String=["trough","bench","bistro","potted","bistro","ceramic","shrub"][j if side>0 else 6-j]
 					add(id,q,b.get_euler().y,.6 if id in ["crate","ceramic","basket"] else 1.2)
-					if id=="basket":add("crate",q+b.x*1.1,.3,.51)
 				flush(node)
 		elif lot:
 			add("bistro",p+Vector3(38,0,7),.1,1.05)

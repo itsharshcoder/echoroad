@@ -328,6 +328,12 @@ func block(world:Node3D,parent:Node3D,c:Vector2i,p:Vector3)->void:
 			var b:=Basis(UP,PI*.25 if side>0. else PI*1.25)
 			var pos:=p-b.z*10.75
 			pos.y=world.height(pos.z)
+			if not world.low:
+				for step in 28:
+					var curb:=pos+b.z*3.94+b.x*(step-13.5)*1.91
+					curb.y=world.height(curb.z)
+					world.g.box("kerb",curb+UP*.063,Vector3(1.898,.16,.218),Color("b4aa98"),b)
+					world.g.box("cobble",curb-b.z*1.78+UP*.039,Vector3(1.91,.152,3.52),Color("a49b8e"),b)
 			for offset in [-14.,0.,14.]:world.life.register(c,pos+b.z*1.9+UP*2.78+b.x*offset)
 			strip(world,parent,c,pos,b,rand.randi_range(0,16),true)
 	else:

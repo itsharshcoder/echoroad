@@ -33,11 +33,11 @@ func place(parent:Node3D,id:String,base:Vector3,yaw:float,height:float,reach:flo
 		piece.layers|=4
 		piece.visibility_range_end=reach
 		piece.visibility_range_end_margin=5.
-		if id=="island_tree_02_1k" or id=="shrub_04_1k":
+		if id=="shrub_04_1k":
 			var top:=bounds.end.y
 			for k in piece.mesh.get_surface_count():
 				var src:=piece.mesh.surface_get_material(k) as StandardMaterial3D
-				if not src or (id=="island_tree_02_1k" and k!=1):continue
+				if not src:continue
 				var leaves:=ShaderMaterial.new()
 				leaves.shader=preload("res://world/canopy.gdshader")
 				leaves.set_shader_parameter("diffuse",src.albedo_texture)
@@ -82,17 +82,23 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 				place(node,"shrub_04_1k",anchor,rng.randf_range(-.4,.4),rng.randf_range(.9,1.56),59.)
 		var post:=front+Vector3(side*10.4,0,9.1)
 		var h:=rng.randf_range(6.1,8.7)
-		place(node,"island_tree_02_1k",post-UP*.17,rng.randf()*TAU,h,103.)
-		for k in 54:
-			var dir:=Vector3.RIGHT.rotated(UP,k*2.39996)
-			var rad:=rng.randf_range(.08,.38)
-			var mid:=post+(dir*rad+UP*(.93-rad*.66+rng.randf_range(-.11,.05)))*h
-			var u:=dir.cross(UP)*h*.115
-			var v:=(UP*.081+dir*.079)*h
-			geo.quad("leaf_a" if k%3 else "leaf_b",mid-u-v,mid+u-v,mid+u+v,mid-u+v,Color("a3a784"))
+		place(node,"island_tree_02_1k",post-UP*.17,rng.randf()*TAU,h*.76,103.)
+		# Trunk scan and wind-driven clusters. Vary the crown axis per tree.
+		var offset:=rng.randf()*TAU
+		var tint:=Color("abb77d").lerp(Color("e1c486"),rng.randf())
+		for k in 22:
+			var angle:=offset+k*2.39996
+			var rad:=sqrt((k+.5)/22.)*.419
+			var center:=post+Vector3(cos(angle)*rad,.94-rad*.64+rng.randf_range(-.09,.045),sin(angle)*rad)*h
+			for leaf in 11:
+				var dir:=Vector3.RIGHT.rotated(UP,leaf*2.39996+angle)
+				var mid:=center+(dir*rng.randf_range(.01,.102)+UP*rng.randf_range(-.052,.052))*h
+				var u:=dir.cross(UP)*h*rng.randf_range(.081,.143)
+				var v:=(UP*rng.randf_range(.056,.126)+dir*rng.randf_range(-.09,.09))*h
+				geo.quad("leaf_a" if k%3 else "leaf_b",mid-u-v,mid+u-v,mid+u+v,mid-u+v,tint)
 		world.block(c,world.flat(post),Vector2.ONE*.35)
-		if j%2==0:
-			var foot:=front+Vector3(side*9.18,.12,-7.8)
+		if j%2==(0 if right else 1):
+			var foot:=front+Vector3(side*9.18,.12,-5.8)
 			var cap:=foot+UP*5.37
 			world.life.register(c,cap+face.z*1.24-UP*.18)
 			var steel:=Color("39413f")
@@ -102,6 +108,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 			geo.box("stripe",cap+face.z*1.24,Vector3(.85,.133,.34),steel)
 			geo.box("bulb",cap+face.z*1.24-UP*.072,Vector3(.79,.057,.32))
 			world.block(c,world.flat(foot),Vector2.ONE*.14)
+		world.life.register(c,garden+Vector3(side*(-.51),1.84,2.74))
 		world.verge.add("potted",garden+Vector3(side*.72,.135,1.94),0.,1.04)
 		world.verge.flush(node)
 	for k in 48:
