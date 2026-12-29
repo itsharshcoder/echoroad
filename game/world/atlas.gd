@@ -335,7 +335,7 @@ func spawn(m:RefCounted,i:int)->void:
 	m.place(0)
 	var pos:=centre(i)+Vector2(3.5,91.)
 	m.heading=-PI*.25 if i==10 else 0.
-	if i==10:pos=CLOCK+Vector2(-56.,48.)
+	if i==10:pos=CLOCK+Vector2(-79.,73.)
 	m.car.transform=Transform3D(Basis(UP,m.heading),surface(pos,.004))
 	m.car.reset_physics_interpolation()
 	stream(pos)

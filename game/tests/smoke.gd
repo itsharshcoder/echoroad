@@ -220,7 +220,7 @@ func verify()->void:
 		game.city=i
 		game.command("travel")
 		var target:Vector2=atlas.CLOCK if i==10 else atlas.centre(i)
-		check(atlas.chunks.size()==25 and m.car.position.distance_to(atlas.surface(target))<100.,"city "+str(i))
+		check(atlas.chunks.size()==25 and m.car.position.distance_to(atlas.surface(target))<112.,"city "+str(i))
 		if i==10:
 			var origin:Vector3=m.car.position
 			for j in 180:m.tick(1./60,Vector3(0,1,0),false,false)

@@ -186,6 +186,113 @@ func strip(world:Node3D,parent:Node3D,c:Vector2i,centre:Vector3,b:Basis,index:in
 	else:
 		world.block(c,world.flat(mid),world.flat(b.x).abs()*20.+world.flat(b.z).abs()*7.25)
 
+# Rounded, recessed corner plots at the four tips of the diagonal blocks.
+func arcade(world:Node3D,node:Node3D,c:Vector2i,at:Vector3,style:int)->void:
+	var geo:RefCounted=world.g
+	var tint:Color=[Color("a6543b",.2),Color("e5b977",.1),Color("83aca5",.1),Color("cd7047",.1)][style]
+	var fabric:Color=[Color("334f50"),Color("902f27"),Color("7e3830"),Color("364b68")][style]
+	var levels:int=[4,2,3,4][style]
+	var title:String=["ROYAL  ARCADE","IRIS  BAKERY","DOON  HOUSE","HOTEL  RAJPUR"][style]
+	var sides:=14
+	var r:=7.36
+	var angle:=TAU/sides
+	var z:=r*cos(angle*.5)
+	var width:=r*sin(angle*.5)*2.
+	for i in sides:
+		var basis:=Basis(UP,angle*(i+.5))
+		var front:=at+basis.z*z
+		var edge:=front-basis.x*width*.5
+		var h:=4.12+levels*3.46
+		geo.box(KEY,front-basis.z*.73+UP*1.89,Vector3(width,3.78,.14),GLASS,basis)
+		geo.box(KEY,front-basis.z*.58+UP*.44,Vector3(width,.72,.32),STEEL,basis)
+		geo.box(KEY,front-basis.z*.53+UP*2.72,Vector3(width,.12,.22),LIGHT,basis)
+		geo.rod(KEY,edge,edge+UP*3.65,.20,.144,CREAM,8)
+		geo.box(KEY,front+UP*3.66,Vector3(width+.12,.89,.21),fabric,basis)
+		if i%3==0 and not world.low:
+			world.signboard(node,front+UP*3.62+basis.z*.16,title,basis.get_euler().y)
+			var label:=node.get_child(-1) as Label3D
+			label.pixel_size=.0065
+		for j in levels:
+			var foot:=front+UP*(4.12+3.46*j)
+			geo.box(KEY,foot+UP*1.69-basis.z*.52,Vector3(width,3.45,.13),GLASS,basis)
+			geo.box(KEY,foot+UP*1.72-basis.x*width*.5-basis.z*.26,Vector3(.52,3.48,.74),tint,basis)
+			geo.box(KEY,foot+UP*2.98-basis.z*.23,Vector3(width,.96,.59),tint,basis)
+			geo.box(KEY,foot+UP*.31-basis.z*.23,Vector3(width,.65,.61),tint,basis)
+			if world.low:continue
+			geo.box(KEY,foot+UP*1.43-basis.z*.39,Vector3(.085,2.31,.18),STEEL,basis)
+			geo.box(KEY,foot+UP*2.15-basis.z*.39,Vector3(width,.09,.16),STEEL,basis)
+			if style in [1,3] or j==0:
+				var lip:=foot+basis.z*.63
+				geo.box(KEY,lip+UP*1.13,Vector3(width+.34,.105,.14),STEEL,basis)
+				for k in 6:
+					geo.box(KEY,lip+basis.x*(k-2.5)*.586+UP*.61,Vector3(.054,1.,.061),STEEL,basis)
+				geo.box(KEY,lip+UP*.36,Vector3(width+.34,.26,.21),fabric,basis)
+			else:
+				var arch_base:=foot+UP*1.89-basis.z*.09
+				for k in 8:
+					var u:=basis.x*cos(k*PI/8.)+UP*sin(k*PI/8.)
+					var v:=basis.x*cos((k+1)*PI/8.)+UP*sin((k+1)*PI/8.)
+					geo.quad(KEY,arch_base+u*1.09,arch_base+u*1.31,arch_base+v*1.31,arch_base+v*1.09,CREAM)
+		if i%2==1:
+			var lamp:=edge+UP*2.46+basis.z*.35
+			geo.rod(KEY,lamp,lamp+UP*.49,.14,.22,LIGHT,7)
+			geo.rod(KEY,lamp+UP*.49,lamp+UP*.68,.25,.045,STEEL,7)
+		if style==2:geo.rod(KEY,edge+UP*h,edge+UP*(h+2.99),.116,.116,CREAM,8)
+	geo.rod(KEY,at-UP*.52,at+UP*.16,8.11,8.11,CREAM,sides)
+	geo.rod(KEY,at+UP*3.21,at+UP*3.31,8.26,7.41,fabric,sides)
+	for j in levels+1:
+		var sill:=at+UP*(4.12+j*3.46)
+		var reach:=8.14 if style in [1,3] or j==0 else 7.58
+		geo.rod(KEY,sill-UP*.19,sill+UP*.1,reach,reach,CREAM,sides)
+		geo.rod(KEY,sill-UP*.29,sill-UP*.2,reach-.04,reach,STEEL,sides)
+	var roof:=at+UP*(4.12+levels*3.46)
+	match style:
+		0:
+			geo.rod(KEY,roof,roof+UP*1.26,7.3,5.1,STEEL,sides)
+			geo.rod(KEY,roof+UP*1.26,roof+UP*3.08,5.,5.,tint,sides)
+			geo.ball(KEY,roof+UP*3.08,5.1,Color("48726e"),18,10,Vector3(1.,.82,1.))
+			geo.rod(KEY,roof+UP*7.18,roof+UP*9.19,.24,.04,CREAM,9)
+		1,3:
+			geo.rod(KEY,roof,roof+UP*.98,7.4,7.44,tint,sides)
+			geo.rod(KEY,roof+UP*.98,roof+UP*1.09,7.63,7.63,CREAM,sides)
+			geo.rod(KEY,roof+UP*1.09,roof+UP*(4.6 if style==1 else 1.94),7.63,1.78,STEEL,sides)
+		2:geo.rod(KEY,roof+UP*2.94,roof+UP*3.47,8.21,6.46,fabric,sides)
+	for k in 3:
+		world.block(c,world.flat(at)+Vector2(0,(k-1)*5.),Vector2(7.93 if k==1 else 6.3,2.63))
+
+func street_corners(world:Node3D,node:Node3D,c:Vector2i,p:Vector3)->void:
+	var hub:Vector2=world.CLOCK
+	var along:=Vector2(-1,1).normalized()
+	var normal:=Vector2.ONE.normalized()
+	var coord:=world.flat(p)-hub
+	if absf(coord.x)>61. or absf(coord.y)>61.:return
+	var grove:=MultiMesh.new()
+	grove.transform_format=MultiMesh.TRANSFORM_3D
+	grove.mesh=world.tree
+	grove.instance_count=2
+	var id:=0
+	for s in [-1.,1.]:
+		var loc:Vector2
+		if coord.x*coord.y<0.:
+			var side:=signf(coord.y)
+			var centre:Vector2=hub+along*side*43.7+normal*s*17.6
+			arcade(world,node,c,world.surface(centre),int(s>0)+2*int(side<0))
+			loc=hub+along*side*31.7+normal*s*12.1
+		else:
+			loc=hub+Vector2(13.1 if s<0. else 30.,30. if s<0. else 13.1)*signf(coord.x)
+		var origin:Vector3=world.surface(loc)
+		var scale:=1.72+id*.32
+		grove.set_instance_transform(id,Transform3D(Basis(UP,id*1.73+coord.x).scaled(Vector3.ONE*scale),origin))
+		id+=1
+		world.block(c,loc,Vector2.ONE*1.6)
+		world.g.rod(KEY,origin,origin+UP*.47,1.65,1.72,CREAM,14)
+		world.g.rod(KEY,origin+UP*.47,origin+UP*.57,1.77,1.75,STEEL,14)
+		world.g.rod(KEY,origin+UP*.57,origin+UP*.6,1.53,1.53,Color("455729"),14)
+	var canopy:=MultiMeshInstance3D.new()
+	canopy.multimesh=grove
+	canopy.layers|=4
+	node.add_child(canopy)
+
 func block(world:Node3D,parent:Node3D,c:Vector2i,p:Vector3)->void:
 	var rand:=RandomNumberGenerator.new()
 	rand.seed=337+c.x*371+c.y*2957
@@ -201,7 +308,7 @@ func block(world:Node3D,parent:Node3D,c:Vector2i,p:Vector3)->void:
 	if diagonal:
 		for side in [-1.,1.]:
 			var b:=Basis(UP,PI*.25 if side>0. else PI*1.25)
-			var pos:=p-b.z*10.2
+			var pos:=p-b.z*10.75
 			pos.y=world.height(pos.z)
 			strip(world,parent,c,pos,b,rand.randi_range(0,16),true)
 	else:
@@ -209,6 +316,7 @@ func block(world:Node3D,parent:Node3D,c:Vector2i,p:Vector3)->void:
 		for side in [-1.,1.]:
 			var b:=Basis(UP,PI*.5 if side>0. else -PI*.5)
 			strip(world,parent,c,p-b.z*5.7,b,rand.randi_range(0,10),false)
+	street_corners(world,parent,c,p)
 	if c==Vector2i(-1,-40):tower(world.g,world.surface(Vector2(-120.,-4800.)))
 	if world.low:return
 	for i in 4:

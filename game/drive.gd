@@ -1365,11 +1365,16 @@ func shots()->void:
 	camera.look_at(Atlas.surface(Atlas.CLOCK,10.7))
 	camera.fov=50.
 	await take("ghanta")
-	camera.position=Atlas.surface(Atlas.CLOCK+Vector2(42.,-56.),2.1)
-	camera.look_at(Atlas.surface(Atlas.CLOCK+Vector2(24.,-13.),4.6))
+	camera.position=Atlas.surface(Atlas.CLOCK+Vector2(-72.,72.),2.45)
+	camera.look_at(Atlas.surface(Atlas.CLOCK+Vector2(-12.,3.),6.8))
 	camera.fov=58.
-	world_time=572.
+	world_time=559.
 	await take("bazaar_night")
+	camera.position=Atlas.surface(Atlas.CLOCK+Vector2(1.8,98.),2.57)
+	camera.look_at(Atlas.surface(Atlas.CLOCK+Vector2(-6.,42.),4.5))
+	camera.fov=54.
+	world_time=86.
+	await take("rajpur")
 	world_time=140.
 	enter_world(4,true)
 	await take("ramp_run")
