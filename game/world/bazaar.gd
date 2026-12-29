@@ -264,7 +264,7 @@ func street_corners(world:Node3D,node:Node3D,c:Vector2i,p:Vector3)->void:
 	var hub:Vector2=world.CLOCK
 	var along:=Vector2(-1,1).normalized()
 	var normal:=Vector2.ONE.normalized()
-	var coord:=world.flat(p)-hub
+	var coord:Vector2=world.flat(p)-hub
 	if absf(coord.x)>61. or absf(coord.y)>61.:return
 	var grove:=MultiMesh.new()
 	grove.transform_format=MultiMesh.TRANSFORM_3D
