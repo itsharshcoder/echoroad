@@ -232,8 +232,8 @@ func build(c:Vector2i)->void:
 	var n:=nearest(q)
 	var rel:=q-centre(n)
 	var city:=maxf(absf(rel.x),absf(rel.y))<radius(n)
-	var old_town:=city and n==10 and rel.abs().x<480. and rel.abs().y<480. and not lot
 	var lot:=rel==Vector2(60,60)
+	var old_town:=n==10 and absf(rel.x)<480. and absf(rel.y)<480. and not lot
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=9881+c.x*2113+c.y
 	var river:=c.x==21 and c.y>=-44 and c.y< -36

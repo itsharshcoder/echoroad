@@ -189,7 +189,7 @@ func strip(world:Node3D,parent:Node3D,c:Vector2i,centre:Vector3,b:Basis,index:in
 func block(world:Node3D,parent:Node3D,c:Vector2i,p:Vector3)->void:
 	var rand:=RandomNumberGenerator.new()
 	rand.seed=337+c.x*371+c.y*2957
-	var dist:=world.flat(p).distance_to(world.centre(10))
+	var dist:float=world.flat(p).distance_to(world.centre(10))
 	var diagonal:=absf(p.x+p.z+4920.)<.1 and absf(p.x+120.)<240.
 	for i in 4:
 		var basis:=Basis(UP,i*PI*.5)
@@ -243,7 +243,7 @@ func tower(geo:RefCounted,p:Vector3)->void:
 	geo.rod(KEY,p+UP*.5,p+UP*2.,3.22,2.94,CREAM,12)
 	geo.rod(KEY,p+UP*1.98,p+UP*17.2,2.73,2.42,red,6)
 	for level in [2.,3.3,15.6,17.1,21.8,22.4]:
-		var base:=p+UP*level
+		var base:Vector3=p+UP*level
 		geo.rod(KEY,base,base+UP*.31,2.91,3.01,CREAM,12)
 	geo.rod(KEY,p+UP*17.3,p+UP*21.84,2.8,2.8,red,6)
 	for i in 6:
