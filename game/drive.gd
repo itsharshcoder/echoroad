@@ -1411,6 +1411,28 @@ func shots()->void:
 	await take("low_valley")
 	profile.data.quality=2
 	apply_quality()
+	# Each view uses normal streaming, lighting and pedestrians.
+	for scene in [
+		[0,"pinecrest",Vector3(-5.,3.2,-16.),Vector3(6.,6.,-63.),94.],
+		[1,"bellavista",Vector3(-4.,17.,-111.),Vector3(16.,13.,-45.),168.],
+		[2,"ironbridge",Vector3(-6.,7.,-28.),Vector3(21.,8.,-69.),173.],
+		[4,"aurelia",Vector3(2.,4.,-4.),Vector3(-5.,15.,-79.),566.],
+		[5,"red_mesa",Vector3(5.,3.,-93.),Vector3(-13.,5.,-51.),133.],
+		[6,"laguna",Vector3(-4.,3.,-21.),Vector3(9.,5.,-70.),58.],
+		[7,"port_azure",Vector3(-5.,8.,-104.),Vector3(11.,11.,-52.),180.],
+		[8,"kingswell",Vector3(4.,12.,-19.),Vector3(-13.,14.,-62.),159.],
+		[9,"devgarh",Vector3(-6.,4.,-31.),Vector3(11.,7.,-75.),121.]
+	]:
+		city=scene[0]
+		world_time=scene[4]
+		enter_world(-1,true)
+		change("photo")
+		var hub:=Atlas.surface(Atlas.centre(city))
+		driver.position=hub+Vector3(3.,.004,10.)
+		camera.position=hub+scene[2]
+		camera.look_at(hub+scene[3])
+		camera.fov=64.
+		await take(scene[1])
 	world_time=140.
 	city=4
 	enter_world(1,true)

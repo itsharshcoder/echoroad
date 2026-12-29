@@ -12,7 +12,7 @@ var stall_count:=0
 # Real scanned CC0 models (Poly Haven) instanced with one MultiMesh per part.
 const MODEL_FILES:={"lamp":"street_lamp_02_2k.gltf","bench":"painted_wooden_bench_2k.gltf","diya":"brass_diya_lantern_2k.gltf","pot":"brass_pot_02_2k.gltf","ceramic":"ceramic_pot_2k.gltf","planter":"planter_pot_clay_2k.gltf","crate":"wooden_crate_02_2k.gltf","bucket":"wooden_bucket_01_2k.gltf","basket":"wicker_basket_02_2k.gltf","table":"wooden_picnic_table_2k.gltf","rock":"rock_09_2k.gltf","buoy":"ocean_buoy_2k.gltf","potted":"potted_plant_04_2k.gltf",
 	"hydrant":"fire_hydrant_2k.gltf","old_hydrant":"fire_hydrant_2k.gltf","rescue":"lifebuoy_2k.gltf",
-	"service":"utility_box_01_2k.gltf","trough":"planter_box_02_2k.gltf","bistro":"outdoor_table_chair_set_01_2k.gltf",
+	"bin":"metal_trash_can_2k.gltf","service":"utility_box_01_2k.gltf","trough":"planter_box_02_2k.gltf","bistro":"outdoor_table_chair_set_01_2k.gltf",
 	"shrub":"shrub_02_2k.gltf","myrtle":"shrub_02_2k.gltf"}
 # These packs contain several independent specimens sharing the same textures.
 const SPECIMENS:={"hydrant":"fire_hydrant","old_hydrant":"fire_hydrant_aged","shrub":"shrub_02_a","myrtle":"shrub_02_b"}

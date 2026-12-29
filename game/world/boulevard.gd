@@ -14,6 +14,9 @@ func build(route:Node3D,builder:RefCounted)->void:
 	rng.seed=71231
 	var glass:=ShaderMaterial.new()
 	glass.shader=preload("res://world/loggia.gdshader")
+	glass.set_shader_parameter("stucco",preload("res://assets/tex/clay_plaster_diff_1k.jpg"))
+	glass.set_shader_parameter("masonry",preload("res://assets/tex/brick_wall_001_diff_1k.jpg"))
+	glass.set_shader_parameter("siding",preload("res://assets/lane/japanese_cedar_planks_diff_1k.jpg"))
 	g.mats["loggia"]=glass
 	var leaves:=ShaderMaterial.new()
 	leaves.shader=preload("res://world/leaves.gdshader")

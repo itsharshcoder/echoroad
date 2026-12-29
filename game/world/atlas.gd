@@ -1,5 +1,6 @@
 extends Node3D
 # The atlas is independent of the race spline. Tiles share materials, never collision state.
+const District=preload("res://world/districts.gd")
 const Geo=preload("res://core/geometry.gd")
 const CELL:=120.
 const EDGE:=4200.
@@ -207,7 +208,7 @@ func court(c:Vector2i,p:Vector3,parent:Node3D,n:int)->void:
 
 func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
 	var hue:=posmod(roundi(p.x*7.+p.z*13.+height*31.),homes.PAINT.size())
-	var tone:=Color(TONES[n]).lerp(Color(homes.PAINT[hue]),.38+style*.12)
+	var tone:=Color(District.COLORS[n][hue%2]).lerp(Color(homes.PAINT[hue]),.15+style*.055)
 	var steps:=3 if style>1 and not low else 1
 	var radius:=minf(s.x,s.y)*(.09 if n in [9,10,11] else (.24+.18*style))
 	var rim:Array[Vector3]=[]
@@ -223,8 +224,8 @@ func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
 	for i in rim.size():
 		var u:=rim[i]
 		var v:=rim[(i+1)%rim.size()]
-		var end:=station_u+u.distance_to(v)/2.7
-		g.quad_uv("loggia",p+v,p+u,p+u+h,p+v+h,Vector2(end,0),Vector2(station_u,0),Vector2(station_u,floors),Vector2(end,floors),tone)
+		var end:=station_u+u.distance_to(v)/float(District.WINDOW[n])
+		g.quad_uv("loggia",p+v,p+u,p+u+h,p+v+h,Vector2(end,0),Vector2(station_u,0),Vector2(station_u,floors),Vector2(end,floors),Color(tone,(n+1)/16.))
 		g.tri("stripe",p+h,p+h+v,p+h+u,tone.darkened(.27))
 		for y in [0.,height-.38,3.12]:
 			var a:Vector3=p+u*1.013+UP*y
@@ -233,13 +234,7 @@ func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
 		if i%(steps+1)==0:
 			g.box("stripe",p+u+h*.5,Vector3(.43,height,.43),tone)
 		station_u=end
-	if n in [0,9,10,11] or style==0:
-		streets.gable(p,s,height,Color("804e39") if style%2 else Color("4c6067"))
-		return
-	g.box("stripe",p+h+UP*.73,Vector3(s.x,.73*2,s.y*.77),tone.darkened(.4))
-	if style>=3:
-		g.rod("stripe",p+h,p+h+UP*4.,s.x*.39,s.x*.28,tone,16)
-		g.rod("stripe",p+h,p+h+UP*10.,.19,.05,Color("4b5656"),8)
+	District.crown(self,p,s,height,n,style,tone)
 
 func build(c:Vector2i)->void:
 	var node:=Node3D.new()
@@ -257,7 +252,7 @@ func build(c:Vector2i)->void:
 	rng.seed=9881+c.x*2113+c.y
 	var river:=c.x==21 and c.y>=-44 and c.y< -36
 	var residential:=city and not river and not low and not old_town and not lot and (absf(rel.y)==300. or (absf(rel.x)>=180. and posmod(c.x*7+c.y,3)==1))
-	var garden_lane:=n==3 and absf(rel.x)==60. and rel.y==300. and not low
+	var garden_lane:=residential and absf(rel.x)==60. and rel.y==300. and n in [1,3,5,6,7,8]
 	if garden_lane:verge.prepare()
 	elif not low:verge.dress(self,node,c,p,city,river,lot)
 	if old_town:bazaar.block(self,node,c,p)
@@ -267,6 +262,7 @@ func build(c:Vector2i)->void:
 		front.layers|=4
 		front.visibility_range_end=125.
 		front.visibility_range_end_margin=10.
+	if city and not (low or old_town or garden_lane or river or lot):streets.pavement(p)
 	ground(q,city,lot,river)
 	if river:
 		# Keep the sampling surface out of its own reflection capture.
@@ -274,7 +270,7 @@ func build(c:Vector2i)->void:
 		bank.layers=1
 		streets.crossing(c,p)
 	if lot: court(c,p,node,n)
-	elif garden_lane:solana.build(self,node,c,p,rel)
+	elif garden_lane:solana.build(self,node,c,p,rel,n)
 	elif residential:homes.district(self,c,p,n)
 	elif old_town:
 		pass
@@ -283,7 +279,7 @@ func build(c:Vector2i)->void:
 			for z in [-1.,1.]:
 				var pos:=p+Vector3(x*25.,0.,z*25.)
 				var s:=Vector2(rng.randf_range(12.,19.),rng.randf_range(12.,19.))
-				var high:float=[15.,34.,20.,22.,71.,17.,18.,39.,48.,16.,21.,14.][n]
+				var high:float=District.HEIGHT[n]
 				pos.y=height(pos.z)
 				var h:=rng.randf_range(8.,high)
 				if pos.z< -3600.:
@@ -312,7 +308,7 @@ func build(c:Vector2i)->void:
 			loc=Vector2((-50. if j%2 else 50.),(-30. if j%4<2 else 30.)*(1.-(j/4)*.45))
 			if absf(q.x+q.y+4920.)<.1:loc.y=signf(loc.x)*absf(loc.y)*(.63 if j%4<2 else 1.28)
 		var tr:=q+loc
-		var size:=rng.randf_range(.73,1.27)
+		var size:=rng.randf_range(.73,1.27)*(1.24 if n in [0,9] else (.77 if n in [2,5] else 1.))
 		grove.set_instance_transform(j,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),surface(tr,-.11)))
 		block(c,tr,Vector2.ONE*.18)
 	var trees:=MultiMeshInstance3D.new()

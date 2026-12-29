@@ -2,13 +2,30 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform float evening=0.;
 uniform sampler2D sky_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D stucco : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D masonry : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D siding : source_color, repeat_enable, filter_linear_mipmap;
 void fragment(){
 	vec2 cell=floor(UV);
 	vec2 pane=fract(UV);
-	float seed=fract(sin(dot(cell,vec2(28.3,137.1)))*3215.);
+	int district=int(round(COLOR.a*16.))-1;
+	bool local=district>=0 && district<12;
+	float seed=fract(sin(dot(cell,vec2(28.3,137.1))+COLOR.g*325.)*3215.);
 	float edge=min(pane.x,1.-pane.x);
 	float aa=clamp(fwidth(UV.x),.006,.24);
 	float glass=smoothstep(.027,.027+aa,edge)*smoothstep(.085,.15,pane.y)*(1.-smoothstep(.88,.94,pane.y));
+	bool wood=district==0 || district==9;
+	bool brick=district==2 || district==10;
+	bool inset=wood || brick || district==5 || district==11 || district==8;
+	if(inset){
+		float reveal=district==5?.26:(brick?.13:.17);
+		glass*=smoothstep(reveal,reveal+aa,edge)*smoothstep(.21,.26,pane.y);
+		glass*=smoothstep(.013,.034,abs(.5-pane.x));
+		if(district==8 || district==11){
+			vec2 arch=vec2((pane.x-.5)*2.9,max(0.,pane.y-.64)*3.6);
+			glass*=1.-smoothstep(.94,1.,length(arch));
+		}
+	}
 	vec3 reflected = mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
 	vec2 coord = vec2(atan(reflected.x,reflected.z)*.159155+.5,acos(clamp(reflected.y,-1.,1.))*.31831);
 	vec3 sky = min(textureLod(sky_tex,coord,4.).rgb,vec3(.9));
@@ -18,6 +35,13 @@ void fragment(){
 	float occlusion=1.-.62*smoothstep(.54,1.,pane.y);
 	vec3 tint=mix(vec3(.034,.071,.09),vec3(.214,.213,.182),curtains*.71);
 	vec3 fill=COLOR.rgb*.46;
+	if(local){
+		vec2 tile=UV*vec2(1.28,1.53);
+		vec3 finish=brick?texture(masonry,tile).rgb:(wood?texture(siding,tile).rgb:texture(stucco,tile).rgb);
+		fill=COLOR.rgb*(vec3(.38)+finish*1.18);
+		occlusion*=mix(.53,1.,smoothstep(0.,.28,UV.y));
+		if(inset)occlusion*=1.-.17*smoothstep(.81,.92,pane.y);
+	}
 	ALBEDO=mix(fill,tint,glass)*occlusion;
 	ROUGHNESS=mix(.78,.23,glass);
 	SPECULAR=.28;

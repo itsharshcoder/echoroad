@@ -42,13 +42,13 @@ func frontage(x:float,z:float,w:float,h:float,luxury:bool)->void:
 			for side in [-1.,1.]:
 				box("market",q+Vector3(side*span*.53,0.,.13),.29,2.41,.13,Color("415a52",.6))
 
-func house(villa:bool)->void:
-	var tone:=Color(PAINT[rand.randi_range(0,PAINT.size()-1)])
+func house(villa:bool,n:int)->void:
+	var tone:=Color(PAINT[rand.randi_range(0,PAINT.size()-1)]).lerp(Color(preload("res://world/districts.gd").COLORS[n][rand.randi_range(0,1)]),.58)
 	var w:=rand.randf_range(14.,18.) if villa else rand.randf_range(9.,12.)
 	var split:=rand.randf_range(-1.8,1.8)
 	var h:=rand.randf_range(3.43,3.93)
 	var two:=villa or rand.randf()>.37
-	var pitched:=not villa or rand.randf()>.62
+	var pitched:=n in [0,9,10] or (n not in [2,4,5,7] and (not villa or rand.randf()>.62))
 	wing(0.,-6.,w,12.,h,tone,pitched and not two)
 	frontage(0.,0.,w,0.,villa)
 	for side in [-1.,1.]:
@@ -103,12 +103,18 @@ func district(world:Node3D,c:Vector2i,p:Vector3,n:int)->void:
 			var villa:=rich if k!=1 else not rich
 			base=p+b.z*39.+b.x*(k-1)*31.
 			base.y=world.height(base.z)
-			house(villa)
+			house(villa,n)
 			world.block(c,world.flat(base-b.z*4.),Vector2(8.3,11.2 if villa else 6.3))
 			for end in [-1.,1.]:world.block(c,world.flat(base+b.z*6.35+b.x*end*8.4),Vector2(.24,3.92))
 	# Shared rear gardens and a service lane between the two rows.
 	for j in 4:
 		var pos:=p+Vector3(13. if j%2 else -13.,0.,-24. if j<2 else 24.)
 		pos.y=world.height(pos.z)
+		pos.y=world.height(pos.z)
+		if j%2==0 and absf(world.height(pos.z-9.)-world.height(pos.z+9.))<.28:
+			var id:int=world.District.HOME[n][j/2]
+			var size:Vector3=world.solana.place(world.chunks[c],world.solana.HOUSES[id],pos-UP*.09,PI*.5,8.1,138.)
+			world.block(c,world.flat(pos),Vector2(size.z,size.x)*.47)
+			continue
 		world.tower(pos,Vector2(9.,12.),rand.randf_range(7.,15.),n,rand.randi_range(0,4))
 		world.block(c,world.flat(pos),Vector2(9.,12.))

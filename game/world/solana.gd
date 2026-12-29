@@ -83,7 +83,7 @@ func place(parent:Node3D,id:String,base:Vector3,yaw:float,height:float,reach:flo
 		parent.add_child(piece)
 	return bounds.size*scale
 
-func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
+func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2,n:int)->void:
 	var right:=rel.x>0.
 	var side:=1. if right else -1.
 	var face:=Basis(UP,-side*PI*.5)
@@ -91,10 +91,10 @@ func build(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,rel:Vector2)->void:
 	var geo:RefCounted=world.g
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=117+c.x*43+c.y*17
-	world.block(c,world.flat(origin)+Vector2(side*6.98,16. if right else -20.),Vector2(.94,2.26))
+	if n==3:world.block(c,world.flat(origin)+Vector2(side*6.98,16. if right else -20.),Vector2(.94,2.26))
 	var ids:Array=[4,0,2,1] if right else [3,5,1,4]
 	for j in 4:
-		var id:int=ids[j]
+		var id:int=ids[j] if n==3 else (world.District.HOME[n][int(right)] if j%2 else (ids[j]+n)%6)
 		var front:=origin+Vector3(0,0,j*24.-36.)
 		var site:=front+Vector3.RIGHT*side*25.5
 		var size:=place(node,HOUSES[id],site-UP*.095,face.get_euler().y,HEIGHT[id],225.)

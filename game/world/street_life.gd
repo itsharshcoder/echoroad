@@ -50,28 +50,32 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 	var span:=42.
 	var width:=9.68
 	var lift:=.121
-	if town==3:base.y+=300.
-	elif town==10:
+	# Assign walkers only to active blocks. Keep their route off junctions.
+	var rel:=q-base
+	var active_city:=maxf(absf(rel.x),absf(rel.y))<float(world.radius(town))-22.
+	if town==10 and absf(q.x+q.y+4920.)<34. and absf(q.x+120.)<212.:
 		axis=Vector2(-1,1).normalized()
-		base=world.CLOCK+axis*84.85
+		var block_id:=clampi(floori((q-world.CLOCK).dot(axis)/169.706),-2,1)
+		base=world.CLOCK+axis*(block_id+.5)*169.706
 		width=7.31
-		lift=.121
 		span=26.
-	elif town==11:
-		base+=Vector2(180.,60.)
+	elif town==11 and absf(rel.x-180.)<68.:
+		base+=Vector2(180.,floorf(rel.y/120.)*120.+60.)
 		width=46.97
 		lift=.01
 	else:
-		base.y-=60.
-		width=10.2
-		lift=.01
-	var count:=6 if quality==2 else 3
+		base=Vector2(snappedf(q.x,120.),floorf(q.y/120.)*120.+60.)
+		if town==10 and absf(base.x)<480. and absf(base.y+4800.)<480.:lift=.01
+		if town==3 and base.y==300.:width=9.84
+	var count:=(6 if quality==2 else 3) if active_city else 0
 	for i in maxi(count,walkers.size()):
 		var t:=fposmod(elapsed*(1.23-.09*(i%3))+span*(.37+i*.69),span*4.)
 		var side:=1. if i%2==0 else -1.
 		var dir:=axis if t<span*2. else -axis
 		var at:=base+axis*(span-absf(t-span*2.))+axis.orthogonal()*width*side
-		var active:=i<count and q.distance_squared_to(at)<(3600. if quality==2 else 1600.)
+		var court:Vector2=at-world.centre(town)
+		var in_lot:=court.x>0. and court.x<120. and court.y>0. and court.y<120.
+		var active:=i<count and not in_lot and q.distance_squared_to(at)<(3600. if quality==2 else 1600.)
 		if i==walkers.size():
 			if q.distance_to(base)>115.:break
 			var packed:=load("res://assets/lane/"+PEOPLE[i%3]+".glb") as PackedScene

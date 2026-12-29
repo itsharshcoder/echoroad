@@ -30,7 +30,7 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String)->void:
 			g.rod("stripe",floor_at+UP*1.49,floor_at+UP*2.82,1.14,1.02,IRON,10)
 		else:
 			g.box("stripe",floor_at+UP*1.88,Vector3(5.3,.81,2.76),tone,b)
-	g.box("stripe",p+UP*1.67-b.z*2.,Vector3(8.7,3.44,4.46),tone,b)
+	g.box("plaster" if kind%2 else "brick",p+UP*1.67-b.z*2.,Vector3(8.7,3.44,4.46),tone.lerp(CREAM,.35),b)
 	g.box("metal",p+UP*3.46-b.z*2.,Vector3(8.91,.15,4.61),tone.darkened(.28),b)
 	for j in 3:
 		var pane:=p+b.x*(j-1)*2.72
@@ -82,6 +82,23 @@ func gable(p:Vector3,s:Vector2,h:float,tone:Color)->void:
 		g.box("window",window+Vector3.BACK*1.83,Vector3(2.34,1.87,.06),Color("dbbc8ea3"))
 		g.box("stripe",window+UP*1.32,Vector3(3.28,.18,4.),IRON)
 
+func pavement(p:Vector3)->void:
+	# Graded paving follows the terrain at both ends of every slab.
+	for side in [-1.,1.]:
+		for j in 24:
+			var a:=p+Vector3(side*50.95,0,j*4.-48.)
+			var end:=a+Vector3.BACK*3.986
+			a.y=world.height(a.z)+.119
+			end.y=world.height(end.z)+.119
+			var back:=Vector3.RIGHT*side*4.53
+			if side>0.:
+				var swap:=a
+				a=end
+				end=swap
+			g.quad("cobble",a-back,a,end,end-back,Color("c2bbae"))
+			g.quad("kerb",a-UP*.14,end-UP*.14,end,a,CREAM)
+			g.quad("kerb",a-back*.042+UP*.007,a+UP*.007,end+UP*.007,end-back*.042+UP*.007,CREAM)
+
 func streets(c:Vector2i,node:Node3D,p:Vector3,n:int,lot:bool)->void:
 	var busy:=n>=9 and not lot
 	var rng:=RandomNumberGenerator.new()
@@ -114,19 +131,21 @@ func streets(c:Vector2i,node:Node3D,p:Vector3,n:int,lot:bool)->void:
 	var which:=posmod(c.x+c.y,4)
 	for street in [-1.,1.]:
 		var b:=Basis(UP,PI*.5*float(street))
-		var count:=7 if busy else 3
+		var count:=7 if busy else (5 if n in [1,3,4,6,7,8] else 3)
 		for j in count:
 			var z:float=(j-(count-1)*.5)*10.7
 			var front:=p+Vector3(44.6*float(street),0.,z)
 			front.y=world.height(front.z)
 			var idx:=rng.randi_range(0,MARKET.size()-1)
-			shopfront(node,front,b,idx,SHOPS[n] if j==0 else MARKET[idx])
+			var word:String=world.District.SHOPS[n][posmod(j+c.x*3+c.y+int(street),5)]
+			shopfront(node,front,b,idx,word if j<5 else MARKET[idx])
+			if j%2==1:world.life.register(c,front+b.z*2.04+UP*2.61)
 			world.block(c,Vector2(front.x-b.z.x*1.4,front.z),Vector2(2.91,4.5))
 	if which==0 or busy:
 		for k in 4:
 			var entry:=p+Vector3((k-1.5)*11.,0,45.)
 			entry.y=world.height(entry.z)
-			shopfront(node,entry,Basis.IDENTITY,k,MARKET[rng.randi_range(0,MARKET.size()-1)])
+			shopfront(node,entry,Basis.IDENTITY,k,world.District.SHOPS[n][(k+which)%5])
 			world.block(c,Vector2(entry.x,entry.z-1.4),Vector2(4.5,2.91))
 
 func spire(p:Vector3,n:int)->void:

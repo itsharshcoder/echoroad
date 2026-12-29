@@ -11,7 +11,7 @@ const UP:=Vector3.UP
 func prepare()->void:
 	if not models.is_empty():return
 	var source:=preload("res://world/scenery.gd").new()
-	for id in ["bench","crate","basket","potted","hydrant","service","trough","shrub","rock","bistro","ceramic"]:
+	for id in ["bin","bench","crate","basket","potted","hydrant","service","trough","shrub","rock","bistro","ceramic"]:
 		source.model_add(id,Vector3.ZERO,0.,1.)
 	source.flush_models(models)
 
@@ -128,8 +128,8 @@ func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lo
 			for j in 4:
 				var pos:=p+b.z*48.65+b.x*((j-1.5)*19.8+rng.randf_range(-2.,2.))
 				if diagonal and absf(pos.x+pos.z+4920.)<32.:continue
-				pos.y=world.height(pos.z)
-				var id:String=["trough","potted","service","bench","hydrant","shrub","potted","ceramic"][rng.randi_range(0,7)]
+				pos.y=world.height(pos.z)+(.118 if i%2==1 and not lot and not diagonal and city and not (absf(p.x)<480. and absf(p.z+4800.)<480.) else 0.)
+				var id:String=["trough","potted","service","bench","hydrant","shrub","bin","ceramic"][rng.randi_range(0,7)]
 				add(id,pos,b.get_euler().y,.68 if id in ["crate","ceramic"] else 1.06)
 			flush(node)
 		if diagonal:
