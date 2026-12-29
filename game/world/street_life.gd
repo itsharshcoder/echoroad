@@ -77,7 +77,7 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 			var packed:=load("res://assets/lane/"+PEOPLE[i%3]+".glb") as PackedScene
 			var person:=packed.instantiate() as Node3D
 			add_child(person)
-			var anim:=person.find_child("*","AnimationPlayer",true,false) as AnimationPlayer
+			var anim:=person.find_child("*AnimationPlayer*",true,false) as AnimationPlayer
 			if anim and anim.has_animation("Walk"):
 				anim.get_animation("Walk").loop_mode=Animation.LOOP_LINEAR
 				anim.play("Walk")
