@@ -391,10 +391,10 @@ func atlas_menu(x:float,y:float)->void:
 	action("route","SET WAYPOINT",r,y+247,229,58,true)
 	action("travel","FAST TRAVEL",r+241,y+247,228,58)
 	label(Vector2(r,y+352),"Jobs in "+Region.NAMES[id],23,BLUE,true)
-	for j in 7:
-		var text:String=["Parking","Drift yard","Time trial","Delivery","Reverse ramp","Drag race","Street circuit"][j]
-		action("contract_"+str(j),text+"  +"+str(Region.PAY[j]),r+(j%2)*239,y+375+(j/2)*71,231,57)
-	action("garage","GARAGE",r+239,y+588,231,57,true)
+	for j in 10:
+		var text:String=["Parking","Drift yard","Time trial","Delivery","Reverse ramp","Drag race","Street circuit","VIP ride","Shuttle","Speed traps"][j]
+		action("contract_"+str(j),text+"  +"+str(Region.PAY[j]),r+(j%2)*239,y+367+(j/2)*57,231,50)
+	action("garage","GARAGE",r+285,y+309,182,48,true)
 
 func atlas_hud(center:Vector2)->void:
 	var a:Region=game.atlas

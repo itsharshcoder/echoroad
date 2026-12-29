@@ -365,16 +365,16 @@ func enter_world(job:int,travel:bool=false)->void:
 		camera.far=141. if quality==0 else 252.
 		motor.free_map=atlas
 		travel=true
-	if atlas.task==4 and not travel and job<4:
+	if atlas.task==4 and not travel and job not in [4,5,6]:
 		driver.position.y=Atlas.height(driver.position.z)+.004
 		driver.rotation.x=0.
-	if travel or job>=4:
+	if travel or job in [4,5,6]:
 		atlas.spawn(motor,city)
 		for mark in road_marks:mark.visible=false
 		race_started=false
 		chasing=motor.heading
 	atlas.choose(city,job,motor.hits)
-	if job>=4:atlas.trial_start(self,city)
+	if job in [4,5,6]:atlas.trial_start(self,city)
 	fleet.reset(0.)
 	fleet.city_traffic(motor,atlas,0.)
 	change("drive")
@@ -751,7 +751,7 @@ func step_game(dt:float)->void:
 	var stop:bool=hud.held("brake") or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 	var drift:bool=hud.held("drift") or Input.is_key_pressed(KEY_SPACE)
 	var boost:bool=hud.held("nitro") or Input.is_key_pressed(KEY_SHIFT)
-	var auto_drive:bool=profile.data.auto and (not atlas or atlas.task not in [0,3,4])
+	var auto_drive:bool=profile.data.auto and (not atlas or atlas.task not in [0,3,4,7,8])
 	if atlas and atlas.trial and atlas.task>=5 and atlas.trial.delay>0.:
 		gas=false
 		stop=false
@@ -770,7 +770,10 @@ func step_game(dt:float)->void:
 	else:
 		motor.assist=.62 if profile.data.assist else 0.0
 		motor.tick(dt,Vector3(input_x,float((gas or auto_drive) and not stop),float(stop)),drift,boost)
-	if atlas:fleet.city_traffic(motor,atlas,dt)
+	if atlas:
+		fleet.city_traffic(motor,atlas,dt)
+		atlas.verge.tick(atlas,self,dt)
+		atlas.crossing.tick(atlas,self,dt)
 	else:fleet.traffic(motor,dt,run,start_d,benchmark)
 	frames_since_reset+=1
 	world_time+=dt
@@ -1437,6 +1440,25 @@ func shots()->void:
 	city=9
 	enter_world(-1,true)
 	await take("hill")
+	city=3
+	enter_world(-1,true)
+	var base:=Atlas.centre(city)
+	driver.position=Atlas.surface(base+Vector2(2.,340.),.004)
+	atlas.stream(Atlas.flat(driver.position))
+	change("photo")
+	camera.position=Atlas.surface(base+Vector2(-5.,335.),2.75)
+	camera.look_at(Atlas.surface(base+Vector2(19.,295.),3.6))
+	camera.fov=62.
+	world_time=85.
+	await take("homes")
+	atlas.crossing.start(atlas,base+Vector2(1.,329.),Vector2.RIGHT,true)
+	camera.position=Atlas.surface(base+Vector2(-2.,333.),1.08)
+	camera.look_at(Atlas.surface(base+Vector2(1.,329.),.71))
+	camera.fov=44.
+	await take("crossing")
+	enter_world(7,true)
+	await take("vip")
+	world_time=140.
 	city=10
 	enter_world(5,true)
 	await take("race")

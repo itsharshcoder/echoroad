@@ -282,6 +282,46 @@ func verify()->void:
 		if atlas.task<0:break
 		atlas.update_job(game,1.)
 	check(atlas.task==-1 and data.coins==balance+1060,"rival can win")
+	var fare_start:int=data.coins
+	for incidents in 3:
+		game.command("contract_7")
+		m.velocity=Vector3.ZERO
+		m.car.position=atlas.surface(atlas.goal,.004)
+		atlas.update_job(game,1.1)
+		check(atlas.stage==1,"VIP pickup")
+		m.hits+=incidents
+		m.car.position=atlas.surface(atlas.goal,.004)
+		atlas.update_job(game,1.1)
+		check(atlas.task==-1 and data.coins==fare_start+(600 if incidents==0 else 1000),"VIP fare "+str(incidents))
+	game.command("contract_8")
+	for i in 4:
+		m.car.position=atlas.surface(atlas.goal,.004)
+		atlas.update_job(game,1.1)
+	check(data.coins==fare_start+1320,"shuttle paid")
+	game.command("contract_9")
+	m.speed=10.
+	m.car.position=atlas.surface(atlas.goal,.004)
+	atlas.update_job(game,.1)
+	check(atlas.stage==0,"slow gate blocked")
+	m.speed=24.
+	for i in 4:
+		m.car.position=atlas.surface(atlas.goal,.004)
+		atlas.update_job(game,.1)
+	check(data.coins==fare_start+1600,"speed traps paid")
+	game.command("contract_7")
+	atlas.crossing.start(atlas,atlas.flat(m.car.position),Vector2.RIGHT,false)
+	atlas.crossing.tick(atlas,game,.01)
+	check(atlas.crossing.fallen and atlas.task==-1 and data.coins==fare_start+1600,"crossing cancels trip")
+	check(not atlas.verge.loose.is_empty(),"movable props")
+	for item in atlas.verge.loose:
+		if not is_instance_valid(item.owner) or item.owner.is_queued_for_deletion():continue
+		var item_start:Vector3=item.pose.origin
+		m.car.rotation=Vector3.ZERO
+		m.car.position=item_start+Vector3.BACK*2.
+		m.velocity=Vector3.FORWARD*9.
+		atlas.verge.tick(atlas,game,.016)
+		check(item.pose.origin.distance_to(item_start)>.05 and m.velocity.length()<9.,"prop impact transfers momentum")
+		break
 	game.change("garage")
 	data.coins=90
 	var stock:float=game.specs[data.car].drive

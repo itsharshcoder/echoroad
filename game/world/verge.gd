@@ -3,6 +3,9 @@ extends RefCounted
 var models:Dictionary={}
 var batch:Dictionary={}
 var reach:=42.
+var loose:Array[Dictionary]=[]
+const MASS:={"basket":4.,"crate":18.,"ceramic":8.,"potted":22.,"bench":66.,"bistro":38.,"trough":85.}
+var cooldown:=0.
 const UP:=Vector3.UP
 
 func prepare()->void:
@@ -19,6 +22,7 @@ func add(id:String,p:Vector3,yaw:float,h:float)->void:
 
 func flush(node:Node3D)->void:
 	for id in batch:
+		var pieces:Array=[]
 		for part in models[id]:
 			var multi:=MultiMesh.new()
 			multi.transform_format=MultiMesh.TRANSFORM_3D
@@ -30,12 +34,71 @@ func flush(node:Node3D)->void:
 			var piece:=MultiMeshInstance3D.new()
 			piece.name="Verge "+str(id)
 			piece.multimesh=multi
+			pieces.append([multi,part[1]])
 			piece.layers|=4
 			piece.visibility_range_end=reach if id in ["bench","trough","shrub","rock"] else 22.
 			piece.visibility_range_end_margin=2.
 			piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if id in ["basket","crate","ceramic"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			node.add_child(piece)
+		if MASS.has(id):
+			for j in batch[id].size():
+				var pose:Transform3D=batch[id][j]
+				loose.append({"owner":node,"parts":pieces,"index":j,"pose":pose,"v":Vector3.ZERO,"spin":0.,"mass":MASS[id],"radius":clampf(pose.basis.x.length()*.65,.32,1.06)})
 	batch.clear()
+
+func tick(world:Node3D,game:Node,dt:float)->void:
+	cooldown-=dt
+	var m:RefCounted=game.motor
+	var car:Vector3=m.car.position
+	var axis:Vector3=m.car.basis.z
+	for j in range(loose.size()-1,-1,-1):
+		var item:=loose[j]
+		if not is_instance_valid(item.owner) or item.owner.is_queued_for_deletion():
+			loose.remove_at(j)
+			continue
+		var pose:Transform3D=item.pose
+		var v:Vector3=item.v
+		var delta:=pose.origin-car
+		if delta.length_squared()>49. and v.is_zero_approx():continue
+		var offset:=clampf(delta.dot(axis),-1.4,1.4)
+		delta-=axis*offset
+		delta.y=0.
+		var reach_m:float=item.radius+.96
+		if delta.length()<reach_m and absf(car.y-pose.origin.y)<1.45:
+			var n:=delta.normalized() if delta.length()>.001 else -axis
+			var closing:float=maxf(0.,(m.velocity-v).dot(n))
+			pose.origin+=n*(reach_m-delta.length()+.02)
+			if closing>.3:
+				var impulse:float=1.28*closing/(1./item.mass+1./float(m.spec.mass))
+				v=(v+n*(impulse/item.mass)).limit_length(16.)
+				v.y=minf(closing*.24,4.6)
+				item.spin=clampf(m.velocity.cross(n).y+offset*2.,-9.,9.)
+				m.velocity-=n*(impulse/float(m.spec.mass))
+				m.yaw_rate+=clampf(offset*n.dot(m.car.basis.x)*impulse/2800.,-.4,.4)
+				if closing>2. and cooldown<=0.:
+					game.sfx.play("wood",-4.,clampf(1.18-item.mass*.005,.77,1.2))
+					m.shake=maxf(m.shake,minf(.46,closing*.023))
+					m.hits+=1
+					cooldown=.45
+		elif v.is_zero_approx():continue
+		v.y-=9.81*dt
+		pose.origin+=v*dt
+		var floor_y:float=world.height(pose.origin.z)
+		if pose.origin.y<=floor_y:
+			pose.origin.y=floor_y
+			v.y=-v.y*.25 if v.y< -1. else 0.
+			v=v.move_toward(Vector3.ZERO,dt*6.8)
+			item.spin=move_toward(item.spin,0.,dt*5.)
+		pose.basis=pose.basis.rotated(UP,item.spin*dt)
+		if pose.origin.y>floor_y+.22:
+			pose.basis=pose.basis.rotated(Vector3.RIGHT,dt*5.)
+		else:
+			var yaw:=pose.basis.get_euler().y
+			pose.basis=Basis(UP,yaw).scaled(pose.basis.get_scale().abs())
+		item.pose=pose
+		item.v=v
+		for part in item.parts:part[0].set_instance_transform(item.index,pose*part[1])
+
 
 func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lot:bool)->void:
 	prepare()

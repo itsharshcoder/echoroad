@@ -4,6 +4,8 @@ const Geo=preload("res://core/geometry.gd")
 const CELL:=120.
 const EDGE:=4200.
 const CLOCK:=Vector2(-120.,-4800.)
+var homes:=preload("res://world/residences.gd").new()
+var crossing:=preload("res://world/crossings.gd").new()
 var verge:=preload("res://world/verge.gd").new()
 var bazaar:=preload("res://world/bazaar.gd").new()
 
@@ -15,8 +17,8 @@ const NAMES:=["Pinecrest","Bellavista","Ironbridge","Solana","Aurelia","Red Mesa
 const PLACES:=["Forest lodge","Observatory","Freight terminal","Palm court","Central exchange","Copper works","Garden pavilion","Marina market","Grand hotel","Cedar Ridge","Ghanta Bazaar","Sangam Bridge"]
 const FUELS:=["Evergreen","Summit","Forge","Suncrest","Meridian","Copperline","Lagoon","Harbour","Crown","Cedar Pass","Doon Valley","Riverbend"]
 const TONES:=["8c7257","b5b8b4","784737","cb9366","75929a","a86e50","92a985","449097","bda078","997759","cb8662","db9761"]
-const TASKS:=["Park in the gold bay","Drift in the marked yard","Checkpoint sprint","Intercity delivery","Reverse ramp","Drag race","Street circuit"]
-const PAY:=[90,170,260,400,300,180,340]
+const TASKS:=["Park in the gold bay","Drift in the marked yard","Checkpoint sprint","Intercity delivery","Reverse ramp","Drag race","Street circuit","VIP transfer","City shuttle","Speed traps"]
+const PAY:=[90,170,260,400,300,180,340,600,320,280]
 var streets:=preload("res://world/streets.gd").new()
 var g:=Geo.new()
 var chunks:Dictionary={}
@@ -84,6 +86,8 @@ static func point(q:Vector2,h:float=0.)->Vector3:return Vector3(q.x,h,q.y)
 func setup(road:Node3D)->void:
 	g.mats=road.g.mats.duplicate()
 	g.mats["current"]=road.river_mat
+	add_child(crossing)
+	crossing.clear()
 	streets.init(self)
 	bazaar.setup()
 	g.mats["market"]=bazaar.mat
@@ -189,7 +193,8 @@ func court(c:Vector2i,p:Vector3,parent:Node3D,n:int)->void:
 		block(c,flat(p)+Vector2(0,side*44.7),Vector2(25.,.16))
 
 func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
-	var tone:=Color(TONES[n]).lerp(Color("e7dbc1"),.12*style)
+	var hue:=posmod(roundi(p.x*7.+p.z*13.+height*31.),homes.PAINT.size())
+	var tone:=Color(TONES[n]).lerp(Color(homes.PAINT[hue]),.38+style*.12)
 	var steps:=3 if style>1 and not low else 1
 	var radius:=minf(s.x,s.y)*(.09 if n in [9,10,11] else (.24+.18*style))
 	var rim:Array[Vector3]=[]
@@ -238,9 +243,10 @@ func build(c:Vector2i)->void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=9881+c.x*2113+c.y
 	var river:=c.x==21 and c.y>=-44 and c.y< -36
+	var residential:=city and not river and not low and not old_town and not lot and (absf(rel.y)==300. or (absf(rel.x)>=180. and posmod(c.x*7+c.y,3)==1))
 	if not low:verge.dress(self,node,c,p,city,river,lot)
 	if old_town:bazaar.block(self,node,c,p)
-	elif city and not river and not low:
+	elif city and not river and not low and not residential:
 		streets.streets(c,node,p,n,lot)
 		var front:=g.finish(node,"Shopfronts")
 		front.layers|=4
@@ -253,6 +259,7 @@ func build(c:Vector2i)->void:
 		bank.layers=1
 		streets.crossing(c,p)
 	if lot: court(c,p,node,n)
+	elif residential:homes.district(self,c,p,n)
 	elif old_town:
 		pass
 	elif city and not river:
@@ -338,6 +345,7 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 	return point(pos,y+.004)
 
 func spawn(m:RefCounted,i:int)->void:
+	crossing.clear()
 	m.place(0)
 	var pos:=centre(i)+Vector2(3.5,91.)
 	m.heading=-PI*.25 if i==10 else 0.
@@ -374,8 +382,16 @@ func choose(i:int,job:int,hits:int)->void:
 		6:
 			var side:=1. if i%2 else -1.
 			for pt in [Vector2(0,-240),Vector2(240*side,-240),Vector2(240*side,120),Vector2(0,120),Vector2.ZERO]:route.append(q+pt)
+		7:
+			route.append(q+Vector2(38,78))
+			destination=i+1 if i%3!=2 else i-1
+			route.append(centre(destination)+Vector2(78,81))
+		8:
+			for stop in [Vector2(6,120),Vector2(240,6),Vector2(354,-120),Vector2(55,86)]:route.append(q+stop)
+		9:
+			for gate in [Vector2(0,-120),Vector2(0,-360),Vector2(360,-360),Vector2(360,120)]:route.append(q+gate)
 		_:route.append(q+Vector2(60,60))
-	if job>=4:
+	if job in [4,5,6]:
 		trial=Trial.new()
 		add_child(trial)
 	aim()
@@ -410,6 +426,7 @@ func finish_job(game:Node,won:bool,reason:String="")->void:
 	var m:RefCounted=game.motor
 	if won and task>=0:
 		var payout:int=PAY[task]
+		if task==7:payout-=200*(m.hits-damage)
 		if task==4:payout+=maxi(0,3-trial.strikes)*30
 		if task==3 and m.hits==damage:payout+=100
 		game.profile.data.coins+=payout
@@ -459,9 +476,14 @@ func summary(q:Vector2)->String:
 	var dist:="%.1f km"%(d/1000.) if d>999 else "%d m"%roundi(d)
 	if not marker.visible:return "Select a city or a job on the map"
 	if task==4:return ("Reverse back" if stage else "Drive forward")+" • Gates %d/2 • %d s"%[trial.passed,ceili(clock)]
-	if task>=5:
+	if task in [5,6]:
 		if trial.delay>0.:return "Get ready   %d"%ceili(trial.delay)
 		return "Gate %d/%d • %s • %.1f s"%[stage+1,route.size(),dist,trial.elapsed]
+	if task==7:
+		if stage==0:return "Stop to collect VIP • "+dist
+		return "Drop off • %s • %ds • %d coins"%[dist,ceili(clock),600-200*int(progress)]
+	if task==8:return "Stop %d/4 • Hold 1 s • %s"%[stage+1,dist]
+	if task==9:return "Gate %d/4 • 75 km/h or faster • %s"%[stage+1,dist]
 	if parking() and d<16.:return "Centre the car in the bay and stop for 2 s"
 	if task==1 and d<30.:return "Slide above 30 km/h    %.1f / 8 s"%progress
 	if task==2:return "Gate %d/5    %s    %s"%[stage+1,dist,"%.1f s"%clock if stage>0 else "Start"]
@@ -481,7 +503,27 @@ func update_job(game:Node,dt:float)->void:
 			task=-1
 			marker.visible=false
 			return
-	if parking():
+	if task==7 and stage>0:
+		clock-=dt
+		var incidents:int=m.hits-damage
+		if incidents>=2 or clock<=0.:
+			finish_job(game,false,"VIP cancelled • Unsafe driving" if incidents>=2 else "VIP missed the flight")
+			return
+		if incidents>progress:
+			progress=incidents
+			game.notify("VIP fare −200 • One more hit cancels",3.)
+	if task in [7,8]:
+		parked=parked+dt if dist<5. and m.velocity.length()<.45 else 0.
+		if parked<1.:return
+		parked=0.
+		game.sfx.play("door",-2.)
+		if task==7 and stage==0:
+			damage=m.hits
+			clock=185.
+			game.notify("VIP aboard • Two hits cancel the ride",3.)
+	elif task==9:
+		if dist>7. or m.speed<75./3.6:return
+	elif parking():
 		var square:=absf(delta.x)<.82 and absf(delta.y)<1.25 and absf(sin(m.heading))<.32
 		parked=parked+dt if square and m.velocity.length()<.4 else 0.
 		if parked<2.:return

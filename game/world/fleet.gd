@@ -128,7 +128,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 		var diff:=driver-q
 		var dist:=diff.length()
 		var was_visible:=car.visible
-		car.visible=(parked or world.task<4) and dist<(64. if world.low else 139.) and (not world.low or i<2)
+		car.visible=(parked or world.task not in [4,5,6]) and dist<(64. if world.low else 139.) and (not world.low or i<2)
 		if not car.visible:continue
 		var v:=0. if parked else 12.
 		var direction:=Vector3(axis.x,0,axis.y)
