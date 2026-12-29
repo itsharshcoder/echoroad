@@ -2,7 +2,13 @@ extends Node3D
 # The atlas is independent of the race spline. Tiles share materials, never collision state.
 const Geo=preload("res://core/geometry.gd")
 const CELL:=120.
-const EDGE:=3600.
+const EDGE:=4200.
+const CLOCK:=Vector2(-120.,-4800.)
+var bazaar:=preload("res://world/bazaar.gd").new()
+
+static func radius(n:int)->float:
+	return 960. if n==10 else 480.
+
 const UP:=Vector3.UP
 const NAMES:=["Pinecrest","Bellavista","Ironbridge","Solana","Aurelia","Red Mesa","Laguna","Port Azure","Kingswell","Devgarh","Doonpur","Shivghat"]
 const PLACES:=["Forest lodge","Observatory","Freight terminal","Palm court","Central exchange","Copper works","Garden pavilion","Marina market","Grand hotel","Cedar Ridge","Ghanta Bazaar","Sangam Bridge"]
@@ -78,6 +84,8 @@ func setup(road:Node3D)->void:
 	g.mats=road.g.mats.duplicate()
 	g.mats["current"]=road.river_mat
 	streets.init(self)
+	bazaar.setup()
+	g.mats["market"]=bazaar.mat
 	var flora:=preload("res://world/scenery.gd").new()
 	flora.g=g
 	flora.road=self
@@ -139,7 +147,7 @@ func signboard(parent:Node,p:Vector3,title:String,side:float=0.)->void:
 	label.pixel_size=.011
 	label.outline_size=3
 	label.modulate=Color("fff1cc")
-	label.visibility_range_end=66.
+	label.visibility_range_end=54.
 	parent.add_child(label)
 
 func line(p:Vector3,w:float,d:float,tint:Color=Color.WHITE)->void:
@@ -164,7 +172,7 @@ func court(c:Vector2i,p:Vector3,parent:Node3D,n:int)->void:
 	var base:=p+Vector3(39,0,-22)
 	var height:float=[12.,37.,22.,15.,54.,27.,11.,20.,43.,14.,23.,13.][n]
 	tower(base,Vector2(7.,11.),height,n,2+n%3)
-	streets.spire(base+UP*height,n)
+	if n!=10:streets.spire(base+UP*height,n)
 	block(c,flat(base),Vector2(7.,11.))
 	signboard(parent,base+Vector3(-7.18,4.,0),PLACES[n],-PI*.5)
 	var depot:=MeshInstance3D.new()
@@ -223,12 +231,14 @@ func build(c:Vector2i)->void:
 	var p:=surface(q)
 	var n:=nearest(q)
 	var rel:=q-centre(n)
-	var city:=maxf(absf(rel.x),absf(rel.y))<480.
+	var city:=maxf(absf(rel.x),absf(rel.y))<radius(n)
+	var old_town:=city and n==10 and rel.abs().x<480. and rel.abs().y<480. and not lot
 	var lot:=rel==Vector2(60,60)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=9881+c.x*2113+c.y
 	var river:=c.x==21 and c.y>=-44 and c.y< -36
-	if city and not river and not low:
+	if old_town:bazaar.block(self,node,c,p)
+	elif city and not river and not low:
 		streets.streets(c,node,p,n,lot)
 		var front:=g.finish(node,"Shopfronts")
 		front.layers|=4
@@ -237,6 +247,8 @@ func build(c:Vector2i)->void:
 	ground(q,city,lot,river)
 	if river:streets.crossing(c,p)
 	if lot: court(c,p,node,n)
+	elif old_town:
+		pass
 	elif city and not river:
 		for x in [-1.,1.]:
 			for z in [-1.,1.]:
@@ -267,6 +279,9 @@ func build(c:Vector2i)->void:
 	for j in grove.instance_count:
 		var loc:=Vector2(rng.randf_range(-44,44),rng.randf_range(-44,44))
 		if city:loc=Vector2((-47 if j%2 else 47),(-41. if j%4<2 else 41.)-signf(-41. if j%4<2 else 41.)*(j/4)*18.)
+		if old_town:
+			loc=Vector2((-50. if j%2 else 50.),(-30. if j%4<2 else 30.)*(1.-(j/4)*.45))
+			if absf(q.x+q.y+4920.)<.1:loc.y=signf(loc.x)*absf(loc.y)*(.63 if j%4<2 else 1.28)
 		var tr:=q+loc
 		var size:=rng.randf_range(.73,1.27)
 		grove.set_instance_transform(j,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),surface(tr,-.11)))
@@ -280,7 +295,7 @@ func build(c:Vector2i)->void:
 func grass(q:Vector2)->bool:
 	var rel:Vector2=(q-centre(nearest(q))).abs()
 	var road:Vector2=(q-q.snapped(Vector2.ONE*600.)).abs()
-	return maxf(rel.x,rel.y)>480. and minf(road.x,road.y)>10.
+	return maxf(rel.x,rel.y)>radius(nearest(q)) and minf(road.x,road.y)>10.
 
 func drive(m:RefCounted,p:Vector3)->Vector3:
 	var pos:=flat(p)
@@ -295,6 +310,11 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 			m.crash(point(normal),absf(flat(m.velocity).dot(normal)))
 			pos+=bound-at
 			at=bound
+		var radial:=at-CLOCK
+		if radial.length_squared()<21.16:
+			var outward:=radial.normalized()
+			m.crash(point(outward),absf(flat(m.velocity).dot(outward)))
+			pos+=outward*4.6-radial
 		for box:Rect2 in obstacles[tile(at)]:
 			var diff:=at-at.clamp(box.position,box.end)
 			if diff.length_squared()>=1. or diff.is_zero_approx():continue
@@ -314,8 +334,9 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 func spawn(m:RefCounted,i:int)->void:
 	m.place(0)
 	var pos:=centre(i)+Vector2(3.5,91.)
-	m.heading=0.
-	m.car.transform=Transform3D(Basis.IDENTITY,surface(pos,.004))
+	m.heading=-PI*.25 if i==10 else 0.
+	if i==10:pos=CLOCK+Vector2(-56.,48.)
+	m.car.transform=Transform3D(Basis(UP,m.heading),surface(pos,.004))
 	m.car.reset_physics_interpolation()
 	stream(pos)
 

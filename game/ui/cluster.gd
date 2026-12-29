@@ -401,7 +401,8 @@ func atlas_hud(center:Vector2)->void:
 	var p:=Region.flat(game.driver.position)
 	draw_circle(center,85,Color("071c25ec"))
 	var district:=Region.centre(Region.nearest(p))
-	var step:=120. if (p-district).abs().length()<520. else 600.
+	var local:=(p-district).abs()
+	var step:=120. if maxf(local.x,local.y)<Region.radius(Region.nearest(p)) else 600.
 	var zoom:=.46 if step<200. else .106
 	for i in range(-2,3):
 		for axis in [Vector2.RIGHT,Vector2.DOWN]:
@@ -410,6 +411,17 @@ func atlas_hud(center:Vector2)->void:
 			var v:Vector2=axis.rotated(game.motor.heading)
 			var h:=v.orthogonal()*sqrt(85.*85.-offset*offset)
 			draw_line(center+offset*v-h,center+offset*v+h,Color("607980"),6,true)
+	var hub:Vector2=(Region.CLOCK-p).rotated(game.motor.heading)*zoom
+	if hub.length()<260. and step<200.:
+		var dir:=Vector2(1.,-1.).normalized().rotated(game.motor.heading)
+		var foot:=hub-dir*hub.dot(dir)
+		if foot.length()<82.:
+			var span:=sqrt(85.*85.-foot.length_squared())
+			var reach:=339.4*zoom
+			var lo:=maxf(-span,hub.dot(dir)-reach)
+			var hi:=minf(span,hub.dot(dir)+reach)
+			if hi>lo:draw_line(center+foot+dir*lo,center+foot+dir*hi,Color("799297"),5,true)
+		if hub.length()<78.:draw_arc(center+hub,5,0.,TAU,16,GOLD,2.,true)
 	draw_colored_polygon([center+Vector2(0,-12),center+Vector2(-8,8),center+Vector2(8,8)],WHITE)
 	if a.marker.visible:
 		var target:Vector2=(a.goal-p).rotated(game.motor.heading)*zoom

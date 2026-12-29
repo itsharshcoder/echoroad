@@ -3,6 +3,7 @@ render_mode cull_disabled;
 uniform sampler2D pavement : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D field : source_color, repeat_enable, filter_linear_mipmap;
 uniform float wetness;
+uniform float evening;
 varying vec2 p;
 void vertex(){p=VERTEX.xz;}
 void fragment(){
@@ -12,6 +13,12 @@ void fragment(){
 	float d=min(axes.x,axes.y);
 	float s=axes.x<axes.y?p.y:p.x;
 	float crossroad=max(axes.x,axes.y);
+	vec2 rel=p-vec2(-120.,-4800.);
+	float radius=length(rel);
+	float diag=abs(rel.x+rel.y)*.707107;
+	float along=(rel.x-rel.y)*.707107;
+	float join=1.-smoothstep(334.,339.41,abs(along));
+	float diagonal=(1.-smoothstep(7.65,8.,diag))*join;
 	float aa=clamp(fwidth(d),.012,.25);
 	vec3 grain=texture(pavement,p*.18).rgb;
 	float patch=texture(field,p*.018).r;
@@ -27,6 +34,18 @@ void fragment(){
 	road=mix(road,vec3(.86,.83,.73),max(edge,lane)*wear*smoothstep(9.,10.,crossroad));
 	float walk=step(10.,crossroad)*step(crossroad,13.)*step(.52,fract(d*.95))*step(d,8.)*COLOR.r;
 	road=mix(road,vec3(.78,.74,.68),walk*wear);
-	ALBEDO=mix(road*(1.-wetness*.31),ground,curb);
+	vec3 lane_base=grain*(.57+.31*patch);
+	float ink=1.-smoothstep(.06,.08+aa,abs(diag-.16));
+	ink+=1.-smoothstep(.065,.08+aa,abs(diag-7.11));
+	vec3 bazaar=mix(lane_base,vec3(.87,.72,.49),ink*wear*smoothstep(8.,12.,d));
+	float ring=1.-smoothstep(12.9,13.4,radius);
+	vec3 circle=mix(lane_base,vec3(.89,.74,.41),wear*(1.-smoothstep(.07,.12+aa,abs(radius-4.35))));
+	road=mix(mix(road,bazaar,diagonal),circle,ring);
+	curb*=1.-max(diagonal,ring);
+	float shade=smoothstep(8.,15.,d)*smoothstep(7.,13.,diag)*COLOR.r*(1.-yard);
+	ALBEDO=mix(road*(1.-wetness*.31),ground,curb)*(1.-.36*shade);
+	vec2 light_grid=abs(mod(p+20.,40.)-20.);
+	float pool=exp(-.039*((d-9.)*(d-9.)+min(light_grid.x,light_grid.y)*min(light_grid.x,light_grid.y)));
+	EMISSION=vec3(1.,.62,.27)*pool*evening*.21*COLOR.r*(1.-yard);
 	ROUGHNESS=mix(.72+patch*.21-.48*wetness,.94,curb);
 }

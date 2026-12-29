@@ -455,7 +455,17 @@ func weather()->void:
 	env.adjustment_saturation=.968-golden*.042-rain*.051
 	env.adjustment_contrast=1.01-golden*.025
 	if atlas:
-		env.fog_density=(.0065 if quality==0 else .0026)+rain*.002
+		env.fog_density=(.0056 if quality==0 else .00168)+rain*.0021+night*.0006
+		env.ambient_light_energy=.59-.33*night+.045*golden
+		env.ambient_light_color=Color("aecceb").lerp(Color("849cd5"),night)
+		env.tonemap_exposure=1.03-.055*golden-.11*rain
+		env.adjustment_contrast=1.043
+		env.adjustment_saturation=1.035
+		sun.light_energy=(1.24-.73*rain-.11*golden)*(1.-night)+.13*night
+		sun.shadow_opacity=.86-.27*rain
+		sun.rotation_degrees=Vector3(-48.+golden*21.,-73.+golden*99.,0.)
+		atlas.bazaar.mat.set_shader_parameter("evening",night+.17*golden+.21*rain)
+		atlas.asphalt.set_shader_parameter("evening",night)
 		atlas.asphalt.set_shader_parameter("wetness",rain)
 		warning=""
 	road.show_district(motor.along)
@@ -483,6 +493,7 @@ func weather()->void:
 	atmosphere.set_shader_parameter("dusk",golden+dawn*.29)
 	road.water.set_shader_parameter("sun_dir",sun_dir)
 	road.river_mat.set_shader_parameter("sun_dir",sun_dir)
+	if atlas:atlas.bazaar.mat.set_shader_parameter("sky_tex",pano_ref)
 	for surface in [road.water,road.river_mat,road.g.mats.loggia,road.g.mats.window]:surface.set_shader_parameter("sky_tex",pano_ref)
 	fleet.lighting(pano_ref,1.-.8*night-.5*rain,rain,sun_dir)
 	if is_instance_valid(driver):
@@ -1346,6 +1357,20 @@ func shots()->void:
 	camera.fov=58.
 	await take("yard")
 	city=10
+	world_time=168.
+	enter_world(-1,true)
+	await take("doon")
+	change("photo")
+	camera.position=Atlas.surface(Atlas.CLOCK+Vector2(-34.,34.),3.35)
+	camera.look_at(Atlas.surface(Atlas.CLOCK,10.7))
+	camera.fov=50.
+	await take("ghanta")
+	camera.position=Atlas.surface(Atlas.CLOCK+Vector2(42.,-56.),2.1)
+	camera.look_at(Atlas.surface(Atlas.CLOCK+Vector2(24.,-13.),4.6))
+	camera.fov=58.
+	world_time=572.
+	await take("bazaar_night")
+	world_time=140.
 	enter_world(4,true)
 	await take("ramp_run")
 	city=11
@@ -1373,6 +1398,9 @@ func shots()->void:
 	city=4
 	enter_world(-1,true)
 	await take("low_world")
+	city=10
+	enter_world(-1,true)
+	await take("low_doon")
 	release_audio()
 	# Block briefly so the audio thread finishes dropping every stopped playback before teardown.
 	OS.delay_msec(700)

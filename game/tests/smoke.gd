@@ -219,7 +219,12 @@ func verify()->void:
 		await process_frame
 		game.city=i
 		game.command("travel")
-		check(atlas.chunks.size()==25 and m.car.position.distance_to(atlas.surface(atlas.centre(i)))<100.,"city "+str(i))
+		var target:Vector2=atlas.CLOCK if i==10 else atlas.centre(i)
+		check(atlas.chunks.size()==25 and m.car.position.distance_to(atlas.surface(target))<100.,"city "+str(i))
+		if i==10:
+			var origin:Vector3=m.car.position
+			for j in 180:m.tick(1./60,Vector3(0,1,0),false,false)
+			check(m.car.position.distance_to(origin)>10. and m.hits==0,"clock approach")
 	game.fleet.city_traffic(m,atlas,0.)
 	var other:Node3D=game.fleet.cars[1]
 	var before_flow:Vector3=other.position
