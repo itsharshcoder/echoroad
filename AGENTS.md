@@ -1,5 +1,7 @@
 # Echo Roads
 
+Use filtered RTK commands when supported. Keep raw output for parsing and tests. Keep temporary files, RTK_DB_PATH and RTK_TEE_DIR under D:/GameDevelop/echo_tmp. Search narrowly and report deduplicated errors, measured changes and open risks concisely. Load only relevant skills.
+
 Read SPEC.md, PLAN.md and DECISIONS.md. Release 1 development through Phase 6 is approved together. Only preview screenshots and run tests until the owner explicitly approves an Android export. Keep the original game and unrelated files intact.
 
 - Use Godot 4.8 stable, Compatibility, typed GDScript, text scenes, English translation files and offline data. Runtime paths start in game/.

@@ -13,6 +13,7 @@ const Boundary=preload("res://world/boundary.gd")
 var coast:=Boundary.new()
 const Trips=preload("res://world/trips.gd")
 var trips:=Trips.new()
+var sprint:=preload("res://missions/sprint.gd").new()
 
 func wheel_ground(at:Vector2)->float:
 	if Boundary.margin(at)<120.:

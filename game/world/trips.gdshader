@@ -39,6 +39,11 @@ void fragment(){
 	if(!ridge && abs(loc.y)>455. && abs(loc.y)<513. && across<16.){
 		line=max(line,step(1.4,mod(across,3.2)));
 	}
+	float gate=abs(abs(loc.y)-(ridge?580.:500.));
+	if(gate<1.2 && across<radius-.6){
+		float squares=mod(floor((loc.y+.6)*2.)+floor(loc.x*2.),2.);
+		line=max(line,(1.-smoothstep(.51,.56+aa,gate))*squares);
+	}
 	vec3 paint=mix(vec3(.84,.8,.7),vec3(.97,.62,.18),float(ridge)*divider);
 	float tyre=(1.-smoothstep(.19,.51,abs(across-(ridge?2.4:4.3))))*(ridge?.07:.18);
 	vec3 asphalt=mix(grain*(.64+.18*patch-tyre),paint,max(line,divider)*(.45+.46*grain.r)*smoothstep(9.,12.,junction));

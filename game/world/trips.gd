@@ -110,6 +110,18 @@ func build(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,zone:int)->void:
 		forest.multimesh=grove
 		forest.visibility_range_end=82. if world.low else 164.
 		node.add_child(forest)
+	var finish_z:=(580. if zone==1 else 500.)*signf(q.y-(RIDGE.y if zone==1 else 0.))
+	var gate_x:=route(finish_z+RIDGE.y).x if zone==1 else FIELD.x
+	var gate_z:=finish_z+(RIDGE.y if zone==1 else 0.)
+	if absf(q.x-gate_x)<60. and absf(q.y-gate_z)<60.:
+		for side in [-1.,1.]:
+			var edge:=Vector2(gate_x+side*(7. if zone==1 else 23.),gate_z)
+			var at:Vector3=world.point(edge,level(world,edge))
+			g.rod("metal",at,at+UP*5.,.088,.044,DARK,6)
+			var colour:=Color("ffa72f") if finish_z>0. else Color("36b8b3")
+			g.box("stripe",at+UP*3.3,Vector3(.92,3.25,.051),colour)
+			g.box("stripe",at+UP*2.1,Vector3(.93,.22,.06),IVORY)
+			if side>0.:world.signboard(node,at+UP*5.45,"START" if finish_z>0. else "FINISH")
 	var mesh:MeshInstance3D=g.finish(node,"Reserve")
 	mesh.layers|=4
 

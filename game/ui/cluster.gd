@@ -589,8 +589,10 @@ func atlas_hud(center:Vector2)->void:
 		draw_circle(center+pin,6,GOLD)
 	if a.task<0:
 		if reserve>0 and not a.marker.visible:
-			section(Rect2(W*.5-130,24,260,51),Color("061421cf"),14)
-			label(Vector2(W*.5,57),"Cloud Pass" if reserve==1 else "Raven Field",21,WHITE,true,true,244)
+			section(Rect2(W*.5-194,24,388,51),Color("061421cf"),14)
+			var caption:String="Cloud Pass" if reserve==1 else "Raven Field"
+			if a.sprint.active:caption=a.sprint.status()
+			label(Vector2(W*.5,57),caption,21,WHITE,true,true,368)
 		if a.marker.visible:
 			section(Rect2(W*.5-160,24,320,51),Color("061421cf"),14)
 			label(Vector2(W*.5,57),a.summary(p),21,WHITE,true,true,294)

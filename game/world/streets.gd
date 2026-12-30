@@ -52,7 +52,7 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String,upper_own
 	for j in 3:
 		var pane:=p+b.x*(j-1)*2.72
 		var sill:=.065 if j==entrance else (.55 if kind%2 else .28)
-		g.box("window",pane+UP*(1.39+sill*.5)+b.z*.24,Vector3(2.57,2.78-sill,.06),Color("d6b48c98"),b)
+		g.box("window",pane+UP*(1.39+sill*.5)+b.z*.24,Vector3(2.57,2.78-sill,.06),Color("d6b48c98") if world.low else Color(.95,.59+kind*.058,float(address+1)/19.,.025),b)
 		g.box("wood",pane+UP*sill*.5+b.z*.45,Vector3(2.68,sill,.47),CREAM,b)
 		if world.low or j==entrance:continue
 		# Make the frontage legible from the side. The frame projects beyond the glazing.

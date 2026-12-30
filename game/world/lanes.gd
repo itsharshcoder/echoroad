@@ -230,9 +230,13 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 			g.box("bulb",pole+UP*5.21+face,Vector3(.52,.109,.56),TRIM,frame)
 			world.life.register(c,pole+UP*5.+face)
 			world.block(c,world.flat(pole),Vector2.ONE*.12)
-		if j%2==0:
+		if style in [1,4,5]:
+			world.life.register(c,loc+face*1.73+UP*2.66)
+		if style in [2,4]:
 			world.verge.add("potted",loc+face*2.46-frame.x*3.41+UP*.14,0.,1.32)
 			world.verge.add("basket",loc+face*2.08+frame.x*2.09+UP*.14,0.,.62)
+		elif style in [0,3] and absf(d-start-60.)>12.:
+			world.verge.add("bench",loc+face*1.98-frame.x*2.61+UP*.14,frame.get_euler().y,.87)
 		if j%2==1 and absf(d-start-60.)>10. and n in [0,3,5,6,9,10,11] and side<0.:
 			var last:=loc+UP*5.85
 			for k in 18:

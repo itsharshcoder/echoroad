@@ -392,6 +392,7 @@ func enter_world(job:int,travel:bool=false)->void:
 		for mark in road_marks:mark.visible=false
 		race_started=false
 		chasing=motor.heading
+	atlas.sprint.active=false
 	atlas.choose(city,job,motor.hits)
 	if job in [4,5,6]:atlas.trial_start(self,city)
 	fleet.reset(0.)
@@ -507,6 +508,7 @@ func weather()->void:
 		atlas.asphalt.set_shader_parameter("wetness",rain)
 		atlas.trips.material.set_shader_parameter("wetness",rain)
 		atlas.lanes.mat.set_shader_parameter("wetness",rain)
+		atlas.lanes.mat.set_shader_parameter("evening",night*.92+golden*.25+rain*.21)
 		warning=""
 	road.show_district(motor.along)
 	road.set_weather(rain,night,golden)
@@ -622,11 +624,17 @@ func command(k:String)->void:
 			"travel":enter_world(-1,true);return
 			"route":enter_world(-1);return
 			"restart":
+				var reserve:=Atlas.Trips.kind(Atlas.flat(driver.position))
+				if reserve!=0 and atlas.task<0:
+					go_trip(reserve==1);return
 				if atlas.stunts.contains(Atlas.flat(driver.position)):
 					go_park();return
 				enter_world(atlas.task,true)
 				return
 			"reset","checkpoint","rewind":
+				var reserve:=Atlas.Trips.kind(Atlas.flat(driver.position))
+				if reserve!=0 and atlas.task<0:
+					go_trip(reserve==1);return
 				if atlas.stunts.contains(Atlas.flat(driver.position)):
 					go_park();return
 				if atlas.task==4:
@@ -850,6 +858,7 @@ func step_game(dt:float)->void:
 		atlas.crossing.tick(atlas,self,dt)
 		atlas.life.tick(atlas,driver.position,night,quality,dt)
 		atlas.life.react(self,dt)
+		if atlas.sprint.active:atlas.sprint.tick(self,dt)
 		if atlas.stunts.contains(Atlas.flat(driver.position)):park_events(dt)
 	else:fleet.traffic(motor,dt,run,start_d,benchmark)
 	frames_since_reset+=1
@@ -1000,7 +1009,8 @@ func go_trip(ridge:bool)->void:
 	fleet.city_traffic(motor,atlas,0.)
 	race_started=false
 	follow(1.,true)
-	notify("Cloud Pass • Follow the switchbacks north" if ridge else "Raven Field • 1 km runway",4.)
+	atlas.sprint.arm(self,ridge)
+	notify("Stay on the pass • No crashes" if ridge else "Stay on the runway • Beat your best",3.)
 
 func go_park()->void:
 	city=3
@@ -1149,6 +1159,7 @@ func update_reflection()->void:
 	var river_view:=atlas!=null and absf(xf.origin.x-2580.)<133. and absf(xf.origin.z+4800.)<445.
 	var ocean_view:=atlas==null and quality==2 and not wet and mode in ["drive","photo"] and road.frac(motor.along)<.38
 	var water_view:=river_view or ocean_view
+	refl_cam.far=(94. if quality==2 else 64.) if atlas and not water_view else 185.
 	if water_view:
 		var plane:=Atlas.height(xf.origin.z)-1.94 if river_view else road.sea_y
 		origin=xf.origin
@@ -1164,7 +1175,8 @@ func update_reflection()->void:
 		refl_cam.cull_mask=4
 		refl_cam.fov=camera.fov
 	else:
-		refl_cam.cull_mask=1
+		# The paint capture needs silhouettes, not pavement, UI signs or loose detail.
+		refl_cam.cull_mask=4 if atlas else 1
 		var aim:=-fwd
 		if driver.body=="mustang":
 			# At three-quarter angles the side panel reflects across the street.
@@ -1338,6 +1350,11 @@ func district_checks()->void:
 		for slot in 4:
 			world_time=[105.,205.,610.,415.][slot]
 			await take("street_%02d_%d"%[id,slot])
+		if id==3:
+			get_viewport().scaling_3d_scale=original
+			world_time=620.
+			await take("market_lights")
+			get_viewport().scaling_3d_scale=.52
 	get_viewport().scaling_3d_scale=original
 
 func shots()->void:
@@ -1730,6 +1747,9 @@ func shots()->void:
 	go_trip(false)
 	notice_time=0.
 	await take("runway")
+	for frame in 360:
+		step_game(1./60.)
+	await take("runway_speed")
 	go_trip(true)
 	change("photo")
 	var bend_site:=Atlas.Trips.route(-3288.)

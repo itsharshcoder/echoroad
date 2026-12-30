@@ -3,6 +3,7 @@ render_mode cull_disabled;
 uniform sampler2D asphalt : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D paving : source_color,repeat_enable,filter_linear_mipmap;
 uniform float wetness;
+uniform float evening;
 #include "res://world/road_surface.gdshaderinc"
 varying vec2 world;
 void vertex(){world=VERTEX.xz;}
@@ -43,4 +44,8 @@ void fragment(){
 	SPECULAR=.24+.26*wetness;
 	asphalt_finish(world*.185,1.-path,wetness,mat3(VIEW_MATRIX),length(VERTEX),NORMAL,ROUGHNESS,ALBEDO);
 	AO=1.-path*.22*smoothstep(2.,4.,edge);
+	// Light falls from shop awnings spaced at twelve-metre bays.
+	float bay=abs(mod(depth,12.)-6.);
+	float spill=exp(-.17*pow(abs(main_dist-width-2.8),2.)-.056*bay*bay);
+	EMISSION=vec3(.92,.53,.24)*spill*evening*(.24+wetness*.26)*(.45+stone.r)*open;
 }

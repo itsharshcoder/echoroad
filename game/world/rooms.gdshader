@@ -13,8 +13,10 @@ float panel(vec2 uv, vec2 center, vec2 half_size) {
 }
 
 void fragment() {
+	bool shop=COLOR.a<.04;
 	float seed = fract(COLOR.g * 32.1 + COLOR.b * 6.3);
 	float power = COLOR.a*evening;
+	vec2 display_uv=UV;
 	vec3 room = vec3(.074,.115,.136);
 	vec3 glow = COLOR.rgb * power;
 	if (interior) {
@@ -30,6 +32,7 @@ void fragment() {
 		float depth = .62+.38*seed;
 		float t = min(depth,min(edge.x,edge.y));
 		vec2 hit = UV+ray*t;
+		display_uv=UV+ray*min(.22,t);
 		float back = step(depth,t);
 		float side = (1.-back)*step(edge.x,edge.y);
 		vec2 wall = vec2(mix(t/depth,hit.x,back),hit.y);
@@ -52,7 +55,25 @@ void fragment() {
 	float rail = min(abs(UV.y-.71),abs(UV.x-.5));
 	float frame = smoothstep(.009,.021,rail);
 	float blinds = 1.-.35*step(.63,seed)*step(.53,fract(UV.y*9.))*step(.53,UV.y);
-	float fresnel = pow(1.-abs(dot(NORMAL,VIEW)),3.);
+	// Display shelving at the back plane moves under the glass as the camera passes.
+	if (shop) {
+		vec2 shelf=display_uv;
+		vec2 cell=shelf*vec2(10.,4.);
+		vec2 item=fract(cell);
+		float variety=fract(dot(floor(cell),vec2(.73,.317))+seed*19.);
+		float bottle=panel(item,vec2(.46,.33),vec2(.31,.16+.31*variety));
+		float stock=(1.-smoothstep(.68,.76,shelf.y))*step(.07,shelf.y);
+		float board=1.-smoothstep(.035,.095,item.y);
+		vec3 lamp=mix(vec3(1.,.48,.17),vec3(.99,.83,.62),seed);
+		vec3 pigment=mix(vec3(.33,.12,.05),vec3(.67,.58,.26),variety);
+		vec3 goods=mix(vec3(.055,.045,.035),pigment,bottle)*stock;
+		float strip=1.-smoothstep(.009,.022,abs(shelf.y-.84));
+		room=goods+lamp*(.105+.13*strip);
+		glow=lamp*(.08+evening)*(.39+strip*1.35+board*.32*stock+goods*.86);
+		drape=0.;
+		blinds=1.;
+	}
+	float fresnel = pow(max(0.,1.-abs(dot(NORMAL,VIEW))),3.);
 	vec3 ray_sky=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
 	vec2 uv_sky=vec2(atan(ray_sky.x,ray_sky.z)*.159155+.5,acos(clamp(ray_sky.y,-1.,1.))*.31831);
 	vec3 sky=(min(textureLod(sky_tex,uv_sky,3.).rgb,vec3(.92))*.41+vec3(.04,.08,.096))*(.38+.62*fresnel)*(1.-evening);

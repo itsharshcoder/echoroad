@@ -106,6 +106,9 @@ Keep the coastal missions on their spline. Open World reuses the tyre model and 
 ### Northern extension and garage
 The atlas now spans 7.2 × 9.6 km with 12 fictional towns. Northern markets, the river and the uphill approach stream with the same 25-cell window. Coast mode remains separate for its existing races. The drag and circuit use a non-contact pace rival. Reverse ramp resets the current leg on contact and awards up to 90 extra coins. No entry costs. The first 90 coins buys one permanent car-specific performance level. Existing saves start with stock parts.
 
+### Timed reserves and shop illumination
+Cloud Pass and Raven Field arm optional standing-start runs on fast travel. The first line starts the clock. Missed lanes and impacts invalidate the attempt, with per-car records and one payout on completion. Reset inside the reserve for another attempt. A drive through the reserve in free roam remains untimed. Store glazing uses the existing window shader and an alpha tag for display bays. The reflection viewport uses the existing building and traffic layer for urban paint, with a shorter range than the coastal camera. Check the same twelve street poses in four lighting conditions and compare rendered primitive counts with 095395f. No added asset dependencies.
+
 ### Regional terrain and QA
 Cloud Pass has a 6 m mesh sampled by both suspension and the road solver. The bend and road width equations in trips.gdshader share the dimensions from trips.gd. Raven Field has a 1 km marked runway. Both reserves connect to the through roads and have travel buttons on the map. The regional checks sample 301 positions along the pass and 141 on the runway. A separate drive starts at the car speed limit. A bounded hidden row prepares tiles as the player approaches a streaming seam. Generation still runs on the main thread.
 

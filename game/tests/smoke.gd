@@ -395,6 +395,24 @@ func verify()->void:
 		m.tick(1./60.,Vector3.UP,false,false)
 		if frame%30==0:await process_frame
 	check(m.car.position.z<200. and absf(m.car.position.x+3300.)<1. and m.car.position.is_finite(),"high speed runway stream")
+	var initial_credit:int=data.coins
+	for ridge:bool in [false,true]:
+		game.go_trip(ridge)
+		var course:RefCounted=atlas.sprint
+		var gates:Array=course.PASS if ridge else course.STRIP
+		for z:float in gates:
+			var test_pos:Vector2=atlas.Trips.route(z-.05) if ridge else Vector2(-3300.,z-.05)
+			m.car.position=atlas.point(test_pos)
+			course.tick(game,5.)
+		var paid:int=data.coins
+		course.tick(game,5.)
+		check(not course.active and course.record>0. and paid==data.coins,"sprint saved and paid once")
+		game.go_trip(ridge)
+		check(course.record>0. and course.gate==0,"personal best restored on retry")
+		m.car.position.x+=45.
+		course.tick(game,.1)
+		check(not course.active and paid==data.coins,"shortcut cancels sprint")
+	check(data.coins==initial_credit+290,"both new course rewards")
 	game.command("coast")
 	check(game.atlas==null and road.visible and m.free_map==null,"return to original route")
 	var path:="user://check.json"
