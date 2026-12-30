@@ -28,6 +28,7 @@ var _yaw:=0.
 var _chain:=0.
 var _bonus:=1
 var _inside:=false
+var _edges:Array=[]
 
 func contains(q:Vector2)->bool:
 	var r:Vector2=(q-CENTER).abs()
@@ -40,22 +41,28 @@ func tile(world:Node3D,node:Node3D,q:Vector2)->bool:
 	var lo:=rel-Vector2.ONE*60.
 	var hi:=rel+Vector2.ONE*60.
 	var g:RefCounted=world.g
-	for x:float in [lo.x,-90.,90.]:
-		if x<lo.x or x>=hi.x:continue
-		var x1:=minf(hi.x,-90. if x< -90. else (90. if x<90. else hi.x))
-		if x1<=x:continue
+	var x0:=lo.x
+	for x1:float in [-112.,-90.,90.,112.,hi.x]:
+		if x1<=x0 or x1>hi.x:continue
 		var z0:=lo.y
-		for z1:float in [clampf(-62.,lo.y,hi.y),clampf(62.,lo.y,hi.y),hi.y]:
-			if z1>z0 and (x1<=-90. or x>=90. or z1<=-62. or z0>=62.):
-				var a:=ORIGIN+Vector3(x,-.02,z0)
+		for z1:float in [-83.,-62.,-51.,-39.,39.,53.,62.,83.,hi.y]:
+			if z1<=z0 or z1>hi.y:continue
+			if x1<=-90. or x0>=90. or z1<=-62. or z0>=62.:
+				var a:=ORIGIN+Vector3(x0,-.02,z0)
 				var b:=ORIGIN+Vector3(x1,-.02,z1)
-				g.quad("avenue",a,Vector3(a.x,a.y,b.z),b,Vector3(b.x,b.y,a.z),Color(1.,1.,0.))
+				# Continue the rural shader's actual through roads into the site.
+				var apron:=x0>=-112. and x1<=112. and z0>=-83. and z1<=83.
+				var lane:=(x1<=-112. and z0>=-51. and z1<=-39.) or (x0>=112. and z0>=39. and z1<=53.)
+				var tint:=Color(0.,1.,0.) if apron or lane else Color.BLACK
+				g.quad("avenue",a,Vector3(a.x,a.y,b.z),b,Vector3(b.x,b.y,a.z),tint)
 			z0=z1
+		x0=x1
 	if rel==Vector2.ZERO:
 		var path:="res://assets/stunts/arena_mobile.glb" if world.low else "res://assets/stunts/arena.glb"
 		var arena:Node3D=(load(path) as PackedScene).instantiate()
 		arena.position=ORIGIN
 		node.add_child(arena)
+		_perimeter(world,node)
 		for x in [-86.,86.]:
 			for z in [-58.,58.]:world.life.register(world.tile(q),ORIGIN+Vector3(x,11.8,z))
 		world.signboard(node,ORIGIN+Vector3(-34.,5.15,-45.),"LOOP   %d+ km/h"%ceili(LOOP_ENTRY*3.9),-PI*.5)
@@ -69,6 +76,43 @@ func tile(world:Node3D,node:Node3D,q:Vector2)->bool:
 			world.signboard(node,ORIGIN+Vector3(-103.,2.28,-50.),"STUNT PARK",-PI*.5)
 		g.finish(node,"Stunt apron")
 	return true
+
+func _perimeter(world:Node3D,node:Node3D)->void:
+	# The centre stays resident anywhere in the park. Batch its entire perimeter
+	# once, leaving the runway, landing field and the two rural lanes clear.
+	var g:RefCounted=world.g
+	_edges.clear()
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=8534
+	var grove:=MultiMesh.new()
+	grove.transform_format=MultiMesh.TRANSFORM_3D
+	grove.mesh=world.palm
+	var count:=9 if world.low else 18
+	grove.instance_count=count*2
+	var index:=0
+	for side:float in [-1.,1.]:
+		for i in count:
+			var x:float=-153.+(i+.5)*304./count+rng.randf_range(-4.,4.)
+			if absf(x-60.)<10.:x=49.
+			var z:=side*rng.randf_range(90.,125.)
+			var size:=rng.randf_range(.8,1.65)
+			var trunk:=Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size)
+			grove.set_instance_transform(index,Transform3D(trunk,ORIGIN+Vector3(x,-.13,z)))
+			_edges.append(Vector4(x-.27,z-.27,x+.27,z+.27))
+			index+=1
+		for x:float in [-96.,-50.,-4.,88.]:
+			var z:=side*82.4
+			for j in 8:
+				var base:=ORIGIN+Vector3(x+2.*j,.34,z)
+				var tint:=Color("a53123") if j%2 else Color("e7deca")
+				g.box("stripe",base,Vector3(1.99,.72,.4),tint)
+				g.box("stripe",base-UP*.21,Vector3(1.99,.29,.72),tint)
+			_edges.append(Vector4(x-1.,z-.36,x+15.,z+.36))
+	var trees:=MultiMeshInstance3D.new()
+	trees.multimesh=grove
+	trees.layers|=4
+	node.add_child(trees)
+	g.finish(node,"Circuit boundary")
 
 func reset()->void:
 	score=0
@@ -313,8 +357,9 @@ func drive(m:RefCounted,predicted:Vector3,dt:float,input:Vector3)->Vector3:
 	return ORIGIN+_ground(m,old,p,dt)
 
 func _resolve(m:RefCounted,p:Vector3,old:Vector3)->Vector3:
-	for bounds:Vector4 in Data.OBSTACLES:
-		if absf(p.x-bounds.x)>10. or absf(p.z-bounds.y)>10.:continue
+	var outside:=absf(p.z)>70.
+	for bounds:Vector4 in (_edges if outside else Data.OBSTACLES):
+		if p.x<bounds.x-1.1 or p.x>bounds.z+1.1 or p.z<bounds.y-1.1 or p.z>bounds.w+1.1:continue
 		var closest:=Vector3(clampf(p.x,bounds.x,bounds.z),p.y,clampf(p.z,bounds.y,bounds.w))
 		var diff:=p-closest
 		if diff.length_squared()<1.1:
@@ -327,7 +372,7 @@ func _resolve(m:RefCounted,p:Vector3,old:Vector3)->Vector3:
 func preview_loop(m:RefCounted)->void:
 	spawn(m)
 	_begin(Data.LOOP,Data.RADIUS,1.,true)
-	_arc=PI*.79
+	_arc=PI*.96
 	m.velocity=Vector3.RIGHT*19.
 	m.car.position=ORIGIN+_on_arc(m,Data.LOOP,0.)
 	m.car.reset_physics_interpolation()

@@ -110,6 +110,34 @@ var phase_m:=38.
 var town_specs:Dictionary={}
 var extras:Array[Node3D]=[]
 var busy:=false
+var delay:=PackedFloat32Array()
+var flow:=PackedFloat32Array()
+
+# Per-car following distance. Through traffic gets priority over side streets.
+func approach(index:int,driver:Vector2,dt:float)->void:
+	var vehicle:=street_pool[index]
+	if not vehicle.visible or dt<=0.:return
+	var here:=Vector2(vehicle.position.x,vehicle.position.z)
+	var axis:=Vector2(-vehicle.basis.z.x,-vehicle.basis.z.z).normalized()
+	var gap:=32.
+	var delta:=driver-here
+	if absf(delta.cross(axis))<2.16 and delta.dot(axis)>0.:
+		gap=delta.dot(axis)
+	for other in street_pool:
+		if other==vehicle or not other.visible:continue
+		var diff:=Vector2(other.position.x,other.position.z)-here
+		if diff.length_squared()>1024. or diff.dot(axis)<=0.:continue
+		var facing:=Vector2(-other.basis.z.x,-other.basis.z.z)
+		if absf(facing.dot(axis))<.55 and absf(axis.x)>.76:
+			# Yield when crossing traffic will reach this lane first.
+			var crossing:=diff.dot(axis)/maxf(4.,flow[index])
+			var predicted:=diff+facing*12.*crossing
+			if absf(predicted.cross(axis))<4.6:gap=minf(gap,diff.dot(axis))
+		if absf(diff.cross(axis))<2.1:gap=minf(gap,diff.dot(axis))
+	var target:=minf(12.,maxf(0.,gap-5.9)*.94)
+	flow[index]=move_toward(flow[index],target,dt*(9. if target<flow[index] else 3.1))
+	delay[index]=fposmod(delay[index]+(12.-flow[index])*dt,300.)
+
 
 func populate()->void:
 	if not extras.is_empty():return
@@ -129,6 +157,10 @@ func enter_district(city:int)->void:
 		street_pool.assign(cars)
 		street_pool.append(police)
 		street_pool.append(van)
+	delay.resize(16)
+	flow.resize(16)
+	delay.fill(0.)
+	flow.fill(12.)
 	phase_m=18.+posmod(city*29,62)
 func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 	gate.visible=false
@@ -158,6 +190,9 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 		if i>=8:
 			phase=phase_m+float([126.,-48.,34.,-22.,-73.,104.,-97.,78.][i-8])
 			lane=(hub if i<10 or i in [12,13] else hub-Vector2(0.,120.)).dot(side)-2.
+		if not parked:
+			approach(i,driver,dt)
+			phase-=delay[i]
 		var q:=axis*(phase+snappedf(along-phase,300.))+side*lane
 		var depth:=hub.y-q.y
 		var x:=q.x-hub.x
@@ -170,17 +205,20 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 			if centre==Vector2(-2400,0) and driver.y>205.:
 				q=centre+(Vector2(-6.98,280.) if i==4 else Vector2(6.98,316.))
 				if i==5:axis=Vector2.DOWN
+			if centre==Vector2(-2400,0) and driver.y>475. and driver.y<830.:
+				q=Vector2(-2374.65 if i==4 else -2368.45,650.)
+				axis=Vector2.UP
 		var diff:=driver-q
 		var dist:=diff.length()
 		var was_visible:=car.visible
 		car.visible=(parked or world.task not in [4,5,6]) and (i<6 or (downtown if i>=8 else driver.distance_squared_to(centre)<250000.)) and dist<(64. if world.low else 139.) and (not world.low or i<2)
 		if not car.visible:continue
-		var v:=0. if parked else 12.
+		var v:=0. if parked else flow[i]
 		var direction:=Vector3(axis.x,0,axis.y)
 		car.position=world.surface(q,.008)
 		car.rotation=Vector3(atan(world.height(q.y+axis.y)-world.height(q.y)),atan2(-axis.x,-axis.y),0.)
 		if not was_visible:car.reset_physics_interpolation()
-		if dist<72.:car.animate(v,0,false,dt)
+		if dist<72.:car.animate(v,0,not parked and v<10.,dt)
 		for wheel in car.wheels:wheel.visible=dist<72. or i in [6,7]
 		if dt==0.:continue
 		# A parked chassis is solid, but makes no passing engine noise.

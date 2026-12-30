@@ -180,17 +180,36 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 			g.box("stripe",loc+UP*2.89+face*.92,Vector3(9.,.32,1.81),TRIM,frame)
 			g.box("stripe",loc+UP*1.51+face*.21,Vector3(7.71,2.22,.12),IRON,frame)
 			continue
-		world.streets.shopfront(node,loc+UP*.116,frame,j+n,word)
-		if j%3!=1:
+		var style:=posmod(word.hash()+c.x*13+j*3,7)
+		var tall:=style not in [1,5]
+		world.streets.shopfront(node,loc+UP*.116,frame,j+n,word,tall)
+		if tall:
 			var upper:=store+UP*6.55
 			if n in [0,5,9,10]:
-				var ridge:=upper+UP*4.6
+				var ridge:=upper+UP*(4.08+.27*float(style%4))
 				var r:=frame.x*4.82
 				for sign_z in [-1.,1.]:
 					var e:Vector3=upper+UP*3.+face*sign_z*2.81
 					g.quad("roof",e-r,e+r,ridge+r,ridge-r,Color("8b4933") if n in [5,9] else Color("475949"))
+				# Close the gable ends under the projecting eaves.
+				for edge:float in [-1.,1.]:
+					var offset:=frame.x*edge*4.39
+					var foot:=upper+offset+UP*2.95
+					g.tri("wood",foot-face*2.81*edge,foot+face*2.81*edge,ridge+offset,TRIM)
 			var wall:="japanese_cedar_planks" if n in [0,9] else ("brick" if n in [2,10] else "plaster")
-			g.box(wall,upper,Vector3(8.8,5.57,4.21),tone.lerp(TRIM,.28),frame)
+			g.box(wall,upper,Vector3(8.8,5.88,4.21),tone.lerp(TRIM,.19+.055*style),frame)
+			for edge:float in [-1.,1.]:
+				var flank:=upper+frame.x*edge*4.42
+				g.box("metal",flank-face*1.84,Vector3(.124,5.9,.115),IRON,frame)
+				var casement:=flank+UP*.81+face*.37
+				g.box("wood",casement,Vector3(.15,2.23,2.04),IRON,frame)
+				g.box("window",casement+frame.x*edge*.086,Vector3(.05,2.,1.86),Color("adc7d498"),frame)
+				g.box("kerb",casement+UP*1.21,Vector3(.78,.135,2.36),TRIM,frame)
+				g.box("metal",casement+frame.x*edge*.13,Vector3(.055,2.09,.066),IRON,frame)
+				if style%2==0:
+					var unit:=flank-UP*1.29+frame.x*edge*.19
+					g.box("metal",unit,Vector3(.39,.68,.99),TRIM,frame)
+					g.rod("metal",unit,unit+frame.x*edge*.215,.253,.253,IRON,10)
 			g.box("metal",upper+UP*2.91,Vector3(9.41,.23,5.01),IRON,frame)
 			for k in 3:
 				var pane:=upper+frame.x*(k-1)*2.69+face*2.17+UP*.92

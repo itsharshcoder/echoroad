@@ -11,6 +11,8 @@ static func vacant(world:Node3D,c:Vector2i,q:Vector2,r:Vector2)->bool:
 	var site:=Rect2(q-r,r*2.)
 	for box:Rect2 in world.obstacles[c]:
 		if box.intersects(site):return false
+	for pavement:Rect2 in world.forecourts[c]:
+		if pavement.intersects(site):return false
 	return true
 
 static func tree_count(c:Vector2i,n:int,low:bool)->int:
@@ -130,6 +132,72 @@ static func roadside(world:Node3D,c:Vector2i,q:Vector2)->void:
 					last=end
 		previous=top
 
+static func paving(world:Node3D,c:Vector2i,center:Vector3,width:float,depth:float,tone:Color)->void:
+	world.g.box("cobble",center+UP*.008,Vector3(width,.046,depth),tone)
+	var span:=Vector2(width,depth)
+	world.forecourts[c].append(Rect2(world.flat(center)-span*.5,span))
+
+static func shops(world:Node3D,c:Vector2i,market:Vector3,q:Vector2,store:bool)->void:
+	var g:RefCounted=world.g
+	var lot:=Vector3(q.x-30.,market.y,q.y-10.)
+	paving(world,c,lot,20.8,13.14,Color("786f64"))
+	for i in 5:
+		var stripe:=lot+Vector3(-6.2+i*3.1,.043,0.)
+		g.box("stripe",stripe,Vector3(.097,.01,5.36),LIGHT)
+		if i<4:
+			var stop:=stripe+Vector3(1.55,.04,-2.28)
+			g.box("kerb",stop,Vector3(1.66,.12,.24),Color("c3ad76"))
+	for side in [-1.,1.]:
+		var bed:Vector3=lot+Vector3.RIGHT*side*9.7
+		g.box("kerb",bed+UP*.11,Vector3(1.4,.22,12.7),Color("887966"))
+		g.box("brown_mud_leaves_01",bed+UP*.218,Vector3(1.12,.065,12.43))
+		for j in 4:world.verge.add("shrub",bed+Vector3(0.,.17,(j-1.5)*2.78),j*.77,.96+j*.14)
+		world.block(c,world.flat(bed),Vector2(.7,6.35))
+		if not store:
+			var seat:Vector3=lot+Vector3(7.87*side,.03,-3.75)
+			world.verge.add("bistro",seat,side*.57,1.04)
+			world.verge.add("potted",seat+Vector3.BACK*1.78,side,1.18)
+	if not store:
+		g.box("kerb",market+Vector3(0,.049,1.74),Vector3(10.1,.174,4.1),LIGHT)
+		world.verge.add("bench",market+Vector3(.07,.14,1.57),.0,.91)
+
+static func garden(world:Node3D,c:Vector2i,q:Vector2,pos:Vector3,half:Vector2,style:int,house:bool)->void:
+	var g:RefCounted=world.g
+	var side:=signf(pos.z-q.y)
+	var front:=Vector3(pos.x,pos.y,q.y+side*3.45)
+	var length:=absf(pos.z-front.z)-half.y+.48
+	var width:=7.6 if house else 4.72
+	var stone:=Color("988674") if style%2==0 else Color("777167")
+	g.box("dry_river_pebbles",pos+UP*.015,Vector3(half.x*2.+1.61,.058,half.y*2.+1.61))
+	if length<2.:return
+	paving(world,c,front+Vector3.BACK*side*length*.5,width,length,Color("aea28d"))
+	if not house:
+		var entry:=pos-Vector3.BACK*side*half.y
+		g.box("brick",entry+UP*1.59,Vector3(5.64,3.28,.76),LIGHT)
+		g.box("window",entry+UP*1.43-Vector3.BACK*side*.41,Vector3(3.31,2.72,.12),Color("7ba4b8c2"))
+		g.box("stripe",entry+UP*2.94-Vector3.BACK*side*.98,Vector3(5.83,.2,2.28),STEEL)
+		g.box("stripe",entry+UP*1.44-Vector3.BACK*side*.48,Vector3(.1,2.81,.1),STEEL)
+		g.box("kerb",entry+UP*.079-Vector3.BACK*side*.81,Vector3(4.18,.15,1.43),stone)
+	var gate:=front+Vector3.BACK*side*2.61
+	var wall:=minf(10.7,half.x+2.7)-width*.5
+	for direction in [-1.,1.]:
+		var pier:Vector3=gate+Vector3.RIGHT*direction*(width*.5+.29)
+		var center:Vector3=pier+Vector3.RIGHT*direction*wall*.5
+		var high:=.58+(style%3)*.16
+		g.box("brick" if style%2 else "plaster",center+UP*high*.5,Vector3(wall,high,.29),stone)
+		g.box("kerb",center+UP*high,Vector3(wall+.04,.094,.37),LIGHT)
+		g.box("kerb",pier+UP*.63,Vector3(.54,1.31,.51),stone)
+		g.box("bulb",pier+UP*1.37,Vector3(.35,.15,.32),LIGHT)
+		g.box("stripe",pier+UP*1.48,Vector3(.5,.06,.46),STEEL)
+		world.block(c,world.flat(center),Vector2(wall*.5+.2,.23))
+		if style%2:
+			for rail in 2:g.box("stripe",center+UP*(high+.17+rail*.17),Vector3(wall,.102,.081),STEEL)
+			for post in 3:g.box("stripe",center+UP*(high+.2)+Vector3.RIGHT*(post-1)*wall*.48,Vector3(.08,.43,.08),STEEL)
+		var bed:=center-Vector3.BACK*side*1.18
+		g.box("brown_mud_leaves_01",bed,Vector3(wall,.079,1.76))
+		for k in 3:world.verge.add("shrub",bed+Vector3.RIGHT*wall*(k-1)*.31,k+style,.75+.18*((style+k)%4))
+		if house:world.verge.add("potted",front+Vector3(direction*(width*.5+.6),.02,side*(length-1.52)),direction,1.31)
+
 static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:RandomNumberGenerator)->void:
 	var g:RefCounted=world.g
 	var dist:Vector2=(q-q.snapped(Vector2.ONE*600.)).abs()
@@ -140,14 +208,17 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 	var preserve:=not close and not has_access(c,n)
 	var grade:=absf(world.height(q.y+40.)-world.height(q.y-40.))
 	# The hillside is terraced first. Flat sites can take imported houses.
-	var count:=0 if preserve else (5 if close else (4 if highway else 2))
+	var count:=0 if preserve else (6 if close and not world.low else (4 if highway or close else 2))
+	var gardens:Array=[]
+	var shops_at:=Vector3.ZERO
+	if not world.low:world.verge.prepare()
 	if count>0:
 		var a:Vector3=world.surface(q+Vector2(-access_span(q.x,-1.),-3.45),.022)
 		var b:Vector3=world.surface(q+Vector2(access_span(q.x,1.),3.45),.022)
 		g.quad("stripe" if world.low else "cobble",a,Vector3(a.x,b.y,b.z),b,Vector3(b.x,a.y,a.z),Color("887f70"),(b.x-a.x)*.5,3.45)
 	for j in count:
-		var x:float=[-30.,29.,-28.,30.,0.][j]
-		var z:float=[-24.,24.,26.,-25.,-26.][j]
+		var x:float=[-30.,29.,-28.,30.,0.,0.][j]
+		var z:float=[-24.,24.,26.,-25.,-26.,26.][j]
 		var at:=q+Vector2(x+rng.randf_range(-2.,2.),z+rng.randf_range(-2.,2.))
 		var half:=Vector2(rng.randf_range(7.5,11.1),rng.randf_range(7.8,12.2))
 		if not vacant(world,c,at,half+Vector2.ONE*1.4):continue
@@ -158,7 +229,8 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 		if local_grade>.04:g.box("stripe",pos-UP*.16,Vector3(half.x*2.+.68,local_grade+.39,half.y*2.+.68),Color("807767"))
 		var facing:=Basis(UP,0. if z<0. else PI)
 		if j==0 and grade<.15 and not world.low and highway:
-			var market:=pos+facing.z*4.
+			var market:=pos+facing.z*(1. if seed_id%3==0 else 4.)
+			shops_at=market
 			if seed_id%3==0:
 				world.Neighborhood.place(node,"corner_store",market,facing.get_euler().y,125.)
 				world.life.register(c,market+facing.z*6.+UP*3.1)
@@ -169,20 +241,25 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 				world.block(c,world.flat(market-facing.z*2.),Vector2(4.56,2.32))
 			continue
 		var height:=rng.randf_range(5.3,11.5) if not close else rng.randf_range(7.2,17.4)
-		if j==1 and grade<.15 and not world.low and n not in [2,4]:
-			var id:int=world.District.HOME[n][seed_id%2]
+		var house:bool=j in [1,5] and grade<.15 and not world.low and n not in [2,4]
+		if house:
+			var id:int=world.District.HOME[n][(seed_id+int(j==5))%2]
 			var size:Vector3=world.solana.place(node,world.solana.HOUSES[id],pos-UP*.09,facing.get_euler().y,7.6,140.)
-			world.block(c,at,Vector2(size.x,size.z)*.48)
+			half=Vector2(size.x,size.z)*.50
+			world.block(c,at,half)
 		else:
 			world.tower(level,half,height,n,rng.randi_range(0,3))
 			world.block(c,at,half)
 		if not world.low and grade<.15:
-			var length:=absf(at.y-q.y)-3.45
-			var path:=Vector3(pos.x,pos.y+.018,at.y-signf(z)*length*.5)
-			g.box("cobble",path,Vector3(4.8,.028,length),Color("b4a99a"))
+			g.box("kerb",pos,Vector3(half.x*2.+.46,.22,half.y*2.+.46),Color("777167"))
+			gardens.append([pos,half,j+seed_id,house])
 	if not world.low:
 		if highway:roadside(world,c,q)
-		world.verge.prepare()
+		if not gardens.is_empty():
+			var buildings:MeshInstance3D=g.finish(node,"Rural skyline")
+			buildings.layers|=4
+			if shops_at!=Vector3.ZERO:shops(world,c,shops_at,q,seed_id%3==0)
+			for plot:Array in gardens:garden(world,c,q,plot[0],plot[1],plot[2],plot[3])
 		world.verge.reach=56.
 		for k in (14 if preserve else 7):
 			var site:=q+Vector2(rng.randf_range(-43.,43.),rng.randf_range(-43.,43.))

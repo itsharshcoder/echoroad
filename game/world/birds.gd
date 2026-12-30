@@ -19,6 +19,7 @@ func _ready()->void:
 		m.mesh=mesh
 		m.instance_count=counts[f]
 		var n:=MultiMeshInstance3D.new()
+		n.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 		n.multimesh=m
 		n.material_override=mat
 		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

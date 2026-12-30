@@ -13,11 +13,11 @@ func init(owner:Node3D)->void:
 	world=owner
 	g=owner.g
 
-func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String)->void:
+func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String,upper_owned:bool=false)->void:
 	var kind:=posmod(word.hash(),5)
 	var palette:=["a54e36","2e6561","9c6a39","434661","967054","853d58","385669","59643d","9d775d","865139"]
 	var tone:=Color(palette[posmod(word.hash()+roundi(p.x+p.z),palette.size())])
-	var raised:=kind==3 or kind==4
+	var raised:=not upper_owned and kind in [3,4]
 	if raised:
 		var floor_at:=p+UP*4.82-b.z*1.98
 		g.box("market",floor_at,Vector3(8.68,2.72,4.39),Color(tone.lerp(CREAM,.57),.1),b)
@@ -36,6 +36,23 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String)->void:
 		var pane:=p+b.x*(j-1)*2.72
 		g.box("window",pane+UP*1.44+b.z*.24,Vector3(2.57,2.66,.06),Color("d6b48c98"),b)
 		g.box("wood",pane+UP*.19+b.z*.45,Vector3(2.68,.22,.47),CREAM,b)
+	# The return walls are the first faces visible from the driver's seat.
+	if not world.low:
+		for side:float in [-1.,1.]:
+			var corner:=p+b.x*side*4.37-b.z*2.
+			var trim:=tone.darkened(.44)
+			g.box("kerb",corner+UP*.22,Vector3(.16,.44,4.47),trim,b)
+			g.box("metal",corner-b.z*1.96+UP*1.73,Vector3(.13,3.46,.12),IRON,b)
+			var pane:=corner+b.z*.82+UP*1.56
+			g.box("wood",pane,Vector3(.12,2.08,2.39),TIMBER,b)
+			g.box("window",pane+b.x*side*.07,Vector3(.04,1.89,2.21),Color("9daca59a"),b)
+			g.box("metal",pane+b.x*side*.105,Vector3(.05,1.96,.062),IRON,b)
+			g.box("kerb",pane-UP*1.04,Vector3(.42,.13,2.51),CREAM,b)
+		var door:=p+UP*1.44+b.z*.32
+		g.box("metal",door,Vector3(.063,2.48,.065),IRON,b)
+		g.box("metal",door+b.x*.16+UP*.02,Vector3(.043,.61,.08),CREAM,b)
+		for side:float in [-1.,1.]:
+			g.box("wood",door+b.x*side*1.345,Vector3(.112,2.6,.14),TIMBER,b)
 	var lip:=p+UP*2.69+b.z*1.63
 	var top:=p+UP*3.17+b.z*.22
 	if kind==2 or kind==4:

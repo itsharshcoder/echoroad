@@ -31,6 +31,7 @@ var streets:=preload("res://world/streets.gd").new()
 var g:=Geo.new()
 var chunks:Dictionary={}
 var obstacles:Dictionary={}
+var forecourts:Dictionary={}
 var palm:Mesh
 var tree:Mesh
 var station:Mesh
@@ -147,6 +148,7 @@ func set_detail(reduced:bool,q:Vector2)->void:
 	chunks.clear()
 	life.anchors.clear()
 	obstacles.clear()
+	forecourts.clear()
 	last=Vector2i(999,999)
 	stream(q)
 
@@ -161,6 +163,7 @@ func stream(q:Vector2)->void:
 			chunks.erase(c)
 			life.anchors.erase(c)
 			obstacles.erase(c)
+			forecourts.erase(c)
 	for x in range(-radius,radius+1):
 		for z in range(-radius,radius+1):
 			var c:=key+Vector2i(x,z)
@@ -263,6 +266,7 @@ func build(c:Vector2i)->void:
 	add_child(node)
 	chunks[c]=node
 	obstacles[c]=[]
+	forecourts[c]=[]
 	var q:=Vector2(c)*CELL+Vector2(60,60)
 	if stunts.tile(self,node,q):return
 	var p:=surface(q)
@@ -329,7 +333,7 @@ func build(c:Vector2i)->void:
 		Settlements.rural(self,node,c,q,n,rng)
 	var mesh:MeshInstance3D=g.finish(node,"District")
 	mesh.layers|=4
-	if city and not (low or lot or residential or old_town or river):
+	if (city and not (low or lot or residential or old_town or river)) or node.has_node("Rural skyline"):
 		mesh.visibility_range_end=132.
 		mesh.visibility_range_end_margin=12.
 	if river or garden_lane:return
@@ -376,6 +380,8 @@ func grass(q:Vector2)->bool:
 	var lane:Vector2=(q-q.snapped(Vector2.ONE*240.)).abs()
 	if maxf(rel.x,rel.y)<=radius(nearest(q))+9. or minf(road.x,road.y)<=10. or minf(lane.x,lane.y)<=4.4:return false
 	var c:=tile(q)
+	for pavement:Rect2 in forecourts.get(c,[]):
+		if pavement.has_point(q):return false
 	var parcel:=Vector2(c)*CELL+Vector2(60,60)
 	var local:=q-parcel
 	if absf(local.y)>3.45 or absf(local.x)>Settlements.access_span(parcel.x,local.x):return true

@@ -525,7 +525,7 @@ func weather()->void:
 		pano_ref=load(want)
 	var sun_dir:=sun.global_transform.basis.z.normalized()
 	atmosphere.set_shader_parameter("sun_dir",sun_dir)
-	atmosphere.set_shader_parameter("foothills",smoothstep(2800.,4350.,-camera.position.z) if atlas else 0.)
+	atmosphere.set_shader_parameter("foothills",lerpf(.48,1.,smoothstep(2800.,4350.,-camera.position.z)) if atlas else 0.)
 	atmosphere.set_shader_parameter("dark",night)
 	atmosphere.set_shader_parameter("night_sky",preload(HDR_NIGHT))
 	if night>0.:env.background_energy_multiplier=lerpf(1.17-.67*rain-.58*golden-.16*dawn,.79,night)
@@ -1632,14 +1632,14 @@ func shots()->void:
 	world_time=124.
 	go_park()
 	change("photo")
-	camera.position=Vector3(-1597,92,767)
-	camera.look_at(Vector3(-1500,0,900))
-	camera.fov=65.
+	camera.position=Vector3(-1546,114,809)
+	camera.look_at(Vector3(-1500,0,893))
+	camera.fov=55.
 	await take("stunt_park")
 	atlas.stunts.preview_loop(motor)
-	camera.position=Vector3(-1524,8,826)
-	camera.look_at(Vector3(-1524,7,855))
-	camera.fov=48.
+	camera.position=Vector3(-1534,6,827)
+	camera.look_at(Vector3(-1524,7.6,855))
+	camera.fov=40.
 	await take("stunt_loop")
 	atlas.stunts.reset()
 	city=3
@@ -1648,13 +1648,13 @@ func shots()->void:
 	driver.position=Vector3(-2396.5,.004,662)
 	atlas.stream(Atlas.flat(driver.position))
 	fleet.city_traffic(motor,atlas,0.)
-	camera.position=Vector3(-2406,13,686)
-	camera.look_at(Vector3(-2361,3,641))
-	camera.fov=58.
-	await take("lemon_grove")
-	camera.position=Vector3(-2338,5,651)
-	camera.look_at(Vector3(-2311,3,684))
+	camera.position=Vector3(-2392,3.4,665)
+	camera.look_at(Vector3(-2364,2.3,646))
 	camera.fov=52.
+	await take("lemon_grove")
+	camera.position=Vector3(-2329,2.6,658)
+	camera.look_at(Vector3(-2311,2.8,682))
+	camera.fov=48.
 	await take("suburb")
 	world_time=85.
 	enter_world(7,true)

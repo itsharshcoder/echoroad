@@ -342,6 +342,19 @@ func verify()->void:
 	check(game.profile.install(0) and game.profile.install(0) and not game.profile.install(0) and data.coins==0,"upgrade cap")
 	game.go_park()
 	check(atlas.stunts.self_test(m),"stunt loop, drop and flight")
+	for frame in 720:
+		m.tick(1./60.,Vector3.UP,false,false)
+		if atlas.stunts.score>=500:break
+	check(atlas.stunts.score>=500 and not atlas.stunts.air,"loop completed from park spawn on throttle")
+	game.park_events(.016)
+	var earned:int=data.coins
+	game.park_events(.016)
+	check(earned>=50 and earned==data.coins,"loop paid once")
+	var traffic_car:Node3D=game.fleet.street_pool[0]
+	traffic_car.transform=Transform3D.IDENTITY
+	traffic_car.visible=true
+	for frame in 100:game.fleet.approach(0,Vector2(0,-5.),1./60.)
+	check(game.fleet.flow[0]<.01,"traffic stops behind driver")
 	game.command("coast")
 	check(game.atlas==null and road.visible and m.free_map==null,"return to original route")
 	var path:="user://check.json"
