@@ -199,6 +199,11 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 			g.box("kerb",upper-UP*.37+face*2.65,Vector3(9.,.19,1.3),TRIM,frame)
 			g.box("metal",upper+UP*.58+face*3.26,Vector3(8.91,.07,.09),IRON,frame)
 			for k in 14:g.box("metal",upper+UP*.08+face*3.26+frame.x*(k-6.5)*.67,Vector3(.059,.97,.06),IRON,frame)
+		if j in [1,6] and side!=branch(n,d):
+			var garden:=loc+frame.x*4.79+face*2.85
+			g.box("kerb",garden,Vector3(.99,.78,1.),TRIM,frame)
+			world.Neighborhood.place(node,"tree_oak",garden+UP*.35,d,83.,.58)
+			world.block(c,world.flat(garden),Vector2.ONE*.42)
 		var pole:=loc+face*3.96+frame.x*2.42
 		if j%3==0:
 			g.rod("metal",pole,pole+UP*5.1,.083,.054,IRON,7)

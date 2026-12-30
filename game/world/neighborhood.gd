@@ -51,6 +51,16 @@ static func home(world:Node3D,c:Vector2i,site:Vector3,face:Basis,modern:bool)->v
 	place(node,"mailbox",mail,yaw,43.)
 	world.block(c,world.flat(mail),Vector2.ONE*.2)
 	for sign_x in [-1.,1.]:
+		var boundary:Vector3=site+face.x*sign_x*10.35+face.z*1.65
+		world.g.box("brick",boundary+UP*.26,Vector3(.32,.54,20.25),Color("aa8971"),face)
+		for row in 4:
+			world.g.box("japanese_cedar_planks",boundary+UP*(.68+row*.179),Vector3(.094,.148,20.19),Color.WHITE,face)
+		for j in 6:
+			world.g.box("metal",boundary+face.z*(j-2.5)*4.+UP*.69,Vector3(.18,1.42,.16),Color("353638"),face)
+		world.block(c,world.flat(boundary),Vector2(10.1,.16))
+		var trunk:Vector3=site+face.x*sign_x*8.65+face.z*(7.87 if sign_x>0. else -2.)
+		place(node,"tree_oak" if modern else "tree_pine",trunk,yaw+sign_x,102.,.88)
+		world.block(c,world.flat(trunk),Vector2.ONE*.24)
 		var bed:Vector3=site+face.x*sign_x*8.63+face.z*4.8
 		world.g.box("brown_mud_leaves_01",bed,Vector3(1.77,.14,13.8),Color.WHITE,face)
 		world.g.box("kerb",bed+face.x*sign_x*.94,Vector3(.16,.22,13.84),Color("a89884"),face)

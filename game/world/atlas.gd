@@ -63,9 +63,9 @@ static func surface(q:Vector2,offset:float=0.)->Vector3:
 func land_strip(a:Vector2,b:Vector2,tint:Color)->void:
 	g.quad("avenue",surface(a),surface(Vector2(a.x,b.y)),surface(b),surface(Vector2(b.x,a.y)),tint)
 
-func ground(q:Vector2,city:bool,lot:bool,river:bool)->void:
+func ground(q:Vector2,city:bool,lot:bool,river:bool,gardens:bool=false)->void:
 	var corner:=q-Vector2(60,60)
-	var tint:=Color(float(city),float(lot),0)
+	var tint:=Color(float(city),float(lot),float(gardens))
 	if river:
 		land_strip(corner,corner+Vector2(120,10),tint)
 		land_strip(corner+Vector2(0,110),corner+Vector2(120,120),tint)
@@ -279,7 +279,7 @@ func build(c:Vector2i)->void:
 	var residential:=city and not river and not low and not old_town and not lot and (absf(rel.y)==300. or (absf(rel.x)>=180. and posmod(c.x*7+c.y,3)==1))
 	var garden_lane:=residential and absf(rel.x)==60. and rel.y==300. and n in [1,3,5,6,7,8]
 	if garden_lane:verge.prepare()
-	elif not low:verge.dress(self,node,c,p,city,river,lot)
+	elif not low:verge.dress(self,node,c,p,city,river,lot,residential)
 	if old_town:bazaar.block(self,node,c,p)
 	elif city and not river and not low and not residential:
 		streets.streets(c,node,p,n,lot)
@@ -288,7 +288,7 @@ func build(c:Vector2i)->void:
 		front.visibility_range_end=125.
 		front.visibility_range_end_margin=10.
 	if city and not (low or old_town or garden_lane or river or lot):streets.pavement(p)
-	ground(q,city,lot,river)
+	ground(q,city,lot,river,residential)
 	if river:
 		# Keep the sampling surface out of its own reflection capture.
 		var bank:=g.finish(node,"Waterline")
@@ -335,6 +335,7 @@ func build(c:Vector2i)->void:
 		if old_town:
 			loc=Vector2((-50. if j%2 else 50.),(-30. if j%4<2 else 30.)*(1.-(j/4)*.45))
 			if absf(q.x+q.y+4920.)<.1:loc.y=signf(loc.x)*absf(loc.y)*(.63 if j%4<2 else 1.28)
+		if residential and not garden_lane and j<8:loc.y=signf(loc.y)*(10.4 if j>=4 else 42.)
 		var tr:=q+loc
 		var size:=rng.randf_range(.73,1.27)*(1.24 if n in [0,9] else (.77 if n in [2,5] else 1.))
 		grove.set_instance_transform(j,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),surface(tr,-.11)))

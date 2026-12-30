@@ -108,7 +108,7 @@ func tick(world:Node3D,game:Node,dt:float)->void:
 		for part in item.parts:part[0].set_instance_transform(item.index,pose*part[1])
 
 
-func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lot:bool)->void:
+func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lot:bool,residential:bool=false)->void:
 	prepare()
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=2117*c.x+c.y*113
@@ -125,7 +125,7 @@ func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lo
 	elif city:
 		var town:int=world.nearest(Vector2(p.x,p.z))
 		var paved:=not lot and not (town==10 and absf(p.x)<480. and absf(p.z+4800.)<480.)
-		var shops:=paved and absf(p.x-world.centre(town).x)<120.
+		var shops:=not residential and paved and absf(p.x-world.centre(town).x)<120.
 		if shops:
 			reach=49.
 			for s in [-1.,1.]:
@@ -143,6 +143,7 @@ func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lo
 			var b:=Basis(UP,i*PI*.5)
 			for j in 4:
 				var pos:=p+b.z*48.65+b.x*((j-1.5)*19.8+rng.randf_range(-2.,2.))
+				if residential and i%2==1:continue
 				if diagonal and absf(pos.x+pos.z+4920.)<32.:continue
 				pos.y=world.height(pos.z)+(.118 if i%2==1 and paved else 0.)
 				var id:String=["trough","potted","service","bench","hydrant","shrub","bin","ceramic"][rng.randi_range(0,7)]

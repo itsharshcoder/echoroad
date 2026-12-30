@@ -44,10 +44,12 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String)->void:
 		for side in [-1.,1.]:
 			g.box("wood",p+b.x*side*4.22+UP*1.44+b.z*.45,Vector3(.3,2.91,.53),TIMBER,b)
 	elif kind==1:
-		for j in 7:
-			var pos:=p+b.x*(j-3)*1.24+UP*2.44+b.z*.49
-			g.rod("stripe",pos,pos+b.z*.85,.55,.55,tone.lightened(.16),12)
-			g.rod("gold",pos+b.z*.86,pos+b.z*.9,.46,.46,CREAM,12)
+		g.box("japanese_cedar_planks",p+UP*2.87+b.z*.87,Vector3(9.1,.21,1.7),TIMBER,b)
+		for j in 3:
+			var pos:=p+b.x*(j-1)*2.72+UP*2.76+b.z*1.35
+			g.rod("metal",pos,pos-UP*.21,.018,.018,IRON,5)
+			g.rod("metal",pos-UP*.19,pos-UP*.36,.055,.215,IRON,8)
+			g.rod("bulb",pos-UP*.36,pos-UP*.4,.155,.123,CREAM,8)
 	for i in (0 if kind in [1,2,4] else 12):
 		var a:=b.x*(i-6)*.75
 		var end:=a+b.x*.75
