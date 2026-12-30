@@ -4,6 +4,7 @@ uniform sampler2D pavement : source_color, repeat_enable, filter_linear_mipmap_a
 uniform sampler2D field : source_color, repeat_enable, filter_linear_mipmap;
 uniform float wetness;
 uniform float evening;
+#include "res://world/road_surface.gdshaderinc"
 varying vec2 p;
 void vertex(){p=VERTEX.xz;}
 void fragment(){
@@ -58,4 +59,5 @@ void fragment(){
 	ALBEDO*=1.-market*(edge_ao*.57+stain*.16);
 	EMISSION+=vec3(.35,.18,.065)*market*lamps*evening;
 	ROUGHNESS=mix(.72+patch*.21-.48*wetness,.94,curb);
+	asphalt_finish(p*.18,1.-curb,wetness,mat3(VIEW_MATRIX),length(VERTEX),NORMAL,ROUGHNESS,ALBEDO);
 }

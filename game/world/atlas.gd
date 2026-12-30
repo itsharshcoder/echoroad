@@ -1,6 +1,7 @@
 extends Node3D
 # The atlas is independent of the race spline. Tiles share materials, never collision state.
 const District=preload("res://world/districts.gd")
+const Neighborhood=preload("res://world/neighborhood.gd")
 const Lanes=preload("res://world/lanes.gd")
 var lanes:=Lanes.new()
 const Geo=preload("res://core/geometry.gd")
@@ -120,6 +121,10 @@ func setup(road:Node3D)->void:
 	asphalt.set_shader_parameter("pavement",load("res://assets/tex/asphalt_02_diff_1k.jpg"))
 	asphalt.set_shader_parameter("field",load("res://assets/tex/leafy_grass_diff_1k.jpg"))
 	g.mats["avenue"]=asphalt
+	for surface_mat in [asphalt,lanes.mat]:
+		surface_mat.set_shader_parameter("road_detail",not low)
+		surface_mat.set_shader_parameter("grain_normal",preload("res://assets/tex/asphalt_02_nor_gl_1k.jpg"))
+		surface_mat.set_shader_parameter("grain_rough",preload("res://assets/tex/asphalt_02_rough_1k.jpg"))
 	g.mat("stripe","e6dfcb",.77)
 	g.mat("gold","f4ab45",.5,0,.52)
 	for j in 56:
@@ -132,6 +137,7 @@ func setup(road:Node3D)->void:
 func set_detail(reduced:bool,q:Vector2)->void:
 	if reduced==low:return
 	low=reduced
+	for surface_mat in [asphalt,lanes.mat]:surface_mat.set_shader_parameter("road_detail",not low)
 	for node in chunks.values():
 		node.visible=false
 		node.queue_free()
@@ -194,6 +200,16 @@ func court(c:Vector2i,p:Vector3,parent:Node3D,n:int)->void:
 	var base:=p+Vector3(39,0,-22)
 	var height:float=[12.,37.,22.,15.,54.,27.,11.,20.,43.,14.,23.,13.][n]
 	tower(base,Vector2(7.,11.),height,n,2+n%3)
+	if not low:
+		var stop:=p+Vector3(-47.2,.025,22.)
+		Neighborhood.place(parent,"bus_stop_shelter",stop,-PI*.5,68.)
+		block(c,flat(stop),Vector2(1.26,2.62))
+		Neighborhood.place(parent,"park_bench",stop-Vector3.BACK*6.,-PI*.5,47.)
+		block(c,flat(stop)-Vector2(0,6.),Vector2(.42,.92))
+		for j in 3:
+			var tyres:=p+Vector3(46.,.013,3.+j*1.08)
+			Neighborhood.place(parent,"tire_stack",tyres,0.,54.)
+			block(c,flat(tyres),Vector2.ONE*.38)
 	if n!=10:streets.spire(base+UP*height,n)
 	block(c,flat(base),Vector2(7.,11.))
 	signboard(parent,base+Vector3(-7.18,4.,0),PLACES[n],-PI*.5)
@@ -309,6 +325,8 @@ func build(c:Vector2i)->void:
 	var grove:=MultiMesh.new()
 	grove.transform_format=MultiMesh.TRANSFORM_3D
 	grove.mesh=palm if n in [3,4,6,7] else tree
+	if not low and not lot and (not city or posmod(c.x*3+c.y,4)!=0):
+		grove.mesh=Neighborhood.mesh("tree_pine" if n in [0,1,9] else "tree_oak")
 	grove.instance_count=4 if lot else ((16 if not low and n in [0,6,9] else 8) if city else 16)
 	for j in grove.instance_count:
 		var loc:=Vector2(rng.randf_range(-44,44),rng.randf_range(-44,44))

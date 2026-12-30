@@ -1450,6 +1450,20 @@ func shots()->void:
 		atlas.stream(Atlas.flat(driver.position))
 		camera.fov=64.
 		await take(scene[1])
+		if city in [0,4]:
+			var yard:=root-Vector2(0.,300.)
+			driver.position=Atlas.surface(yard+Vector2(-3.,31.),.004)
+			atlas.stream(Atlas.flat(driver.position))
+			camera.position=Atlas.surface(yard+Vector2(4.,12.),2.34)
+			camera.look_at(Atlas.surface(yard+Vector2(27.,0.),3.55))
+			camera.fov=48.
+			world_time=112. if city==0 else 175.
+			await take("cedar_house" if city==0 else "modern_home")
+		if city==3:
+			camera.position=Atlas.surface(root+Vector2(78.,-62.),2.7)
+			camera.look_at(Atlas.surface(root+Vector2(89.,-38.),2.28))
+			camera.fov=52.
+			await take("grocer")
 	world_time=140.
 	city=4
 	enter_world(1,true)

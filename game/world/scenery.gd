@@ -184,7 +184,7 @@ func foliage_meshes()->void:
 		if x<0. and (absf(d-25.)<3. or absf(d-44.)<3. or absf(d-94.)<3. or absf(d-113.)<3.):continue
 		bushy.append(Transform3D(axes,p-Vector3.UP*.16))
 	instances(palms,palm_mesh,160.0)
-	instances(trees,tree_mesh,190.0)
+	instances(trees,tree_mesh,190.0,true)
 	instances(bushy,bush_mesh,90.0)
 	instances(tufts,grass_mesh,62.0)
 	instances(blooms,flower_mesh,58.0)
@@ -215,7 +215,7 @@ func cedar_groves()->void:
 			stands.append(Transform3D(axes,p-Vector3.UP*(size+.49)))
 	instances(stands,tree.mesh,329.)
 
-func instances(transforms:Array[Transform3D],mesh:Mesh,reach:float)->void:
+func instances(transforms:Array[Transform3D],mesh:Mesh,reach:float,mixed:bool=false)->void:
 	var bins:Dictionary={}
 	for xf in transforms:
 		var span:=160. if reach>300. else 80.
@@ -229,6 +229,8 @@ func instances(transforms:Array[Transform3D],mesh:Mesh,reach:float)->void:
 		m.transform_format=MultiMesh.TRANSFORM_3D
 		m.use_colors=true
 		m.mesh=mesh
+		if mixed and posmod(cell.x+cell.y,3)!=0:
+			m.mesh=preload("res://world/neighborhood.gd").mesh("tree_oak" if posmod(cell.x,2)==0 else "tree_pine")
 		m.instance_count=list.size()
 		for i in m.instance_count:
 			m.set_instance_transform(i,list[i])

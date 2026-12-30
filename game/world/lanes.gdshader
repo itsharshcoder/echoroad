@@ -3,6 +3,7 @@ render_mode cull_disabled;
 uniform sampler2D asphalt : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D paving : source_color,repeat_enable,filter_linear_mipmap;
 uniform float wetness;
+#include "res://world/road_surface.gdshaderinc"
 varying vec2 world;
 void vertex(){world=VERTEX.xz;}
 void fragment(){
@@ -40,5 +41,6 @@ void fragment(){
 	ALBEDO=mix(road*(1.-wetness*.34),stone*vec3(.76,.68,.59),path);
 	ROUGHNESS=mix(.78-.49*wetness+.14*dust,.84,path);
 	SPECULAR=.24+.26*wetness;
+	asphalt_finish(world*.185,1.-path,wetness,mat3(VIEW_MATRIX),length(VERTEX),NORMAL,ROUGHNESS,ALBEDO);
 	AO=1.-path*.22*smoothstep(2.,4.,edge);
 }

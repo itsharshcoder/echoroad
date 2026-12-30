@@ -103,13 +103,15 @@ func district(world:Node3D,c:Vector2i,p:Vector3,n:int)->void:
 			var villa:=rich if k!=1 else not rich
 			base=p+b.z*39.+b.x*(k-1)*31.
 			base.y=world.height(base.z)
+			if k==1 and absf(world.height(base.z+10.)-world.height(base.z-10.))<.17:
+				world.Neighborhood.home(world,c,base-b.z*6.,b,n in [1,3,4,6,7,8])
+				continue
 			house(villa,n)
 			world.block(c,world.flat(base-b.z*4.),Vector2(8.3,11.2 if villa else 6.3))
 			for end in [-1.,1.]:world.block(c,world.flat(base+b.z*6.35+b.x*end*8.4),Vector2(.24,3.92))
 	# Shared rear gardens and a service lane between the two rows.
 	for j in 4:
 		var pos:=p+Vector3(13. if j%2 else -13.,0.,-24. if j<2 else 24.)
-		pos.y=world.height(pos.z)
 		pos.y=world.height(pos.z)
 		if j%2==0 and absf(world.height(pos.z-9.)-world.height(pos.z+9.))<.28:
 			var id:int=world.District.HOME[n][j/2]

@@ -106,6 +106,9 @@ Keep the coastal missions on their spline. Open World reuses the tyre model and 
 ### Northern extension and garage
 The atlas now spans 7.2 × 9.6 km with 12 fictional towns. Northern markets, the river and the uphill approach stream with the same 25-cell window. Coast mode remains separate for its existing races. The drag and circuit use a non-contact pace rival. Reverse ramp resets the current leg on contact and awards up to 90 extra coins. No entry costs. The first 90 coins buys one permanent car-specific performance level. Existing saves start with stock parts.
 
+### Driftline assets
+From the supplied Driftline Neighborhood & Stunt Asset Pack 1.0. Its README grants unrestricted use of the generated assets. Geometry is transformed to Y up and combined per model. Embedded textures are capped at 256 or 512 pixels. The new house, shop and furniture meshes are loaded on demand for higher detail tiers. Eighty-metre coastal tree batches use mixed species. Low skips close-range asphalt normals and the extra street furniture. Vehicle navigation remains on the native road network. Stunt structures without driving physics were excluded.
+
 ### Market road network
 
 Each town has a 240 m curved approach, a central junction, two T streets and two narrow parallel lanes. Doonpur keeps its historical diagonal and places the new market 600 m east. Road geometry, race path, traffic and minimap use metres from the same entrance. The drag race starts beyond the bends. Low skips the expanded vehicle pool, pedestrians and detailed street furniture.

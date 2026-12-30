@@ -110,7 +110,7 @@ func courtyards(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,side:float
 		world.block(c,world.flat(tree_pos),Vector2.ONE*.23)
 	var grove:=MultiMesh.new()
 	grove.transform_format=MultiMesh.TRANSFORM_3D
-	grove.mesh=world.palm if n in [3,6,7] else world.tree
+	grove.mesh=world.palm if n in [3,6,7] else world.Neighborhood.mesh("tree_pine" if n in [0,1,9] else "tree_oak")
 	grove.instance_count=plantings.size()
 	for k in plantings.size():
 		var size:=rng.randf_range(.94,1.59)
@@ -137,9 +137,24 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 			if room<7.:continue
 			var size:=Vector2(14. if row==0 else minf(room,9.8),9.84)
 			var site:Vector3=world.surface(hub+Vector2(x,-d))
+			if row==0 and j==1 and side==branch(n,d) and not world.low:
+				var market:Vector3=world.surface(hub+Vector2(x,-start-38.),.032)
+				world.Neighborhood.place(node,"corner_store",market,PI,132.)
+				world.block(c,world.flat(market),Vector2(7.16,5.2))
+				world.life.register(c,market+Vector3(0,3.,-6.3))
+				for k in 2:world.Neighborhood.place(node,"traffic_cone",market+Vector3(k*15.-7.5,.135,-12.8),0.,47.)
+				continue
 			var h:=rng.randf_range(7.,maxf(9.,Profile.HEIGHT[n]))*(.66 if row else 1.)
 			world.tower(site,size,h,n,rng.randi_range(0,4))
 			world.block(c,world.flat(site),size)
+	if not world.low:
+		var stop:Vector3=world.surface(hub+Vector2(side*13.,-start-11.3),.025)
+		world.Neighborhood.place(node,"bus_stop_shelter",stop,0.,66.)
+		world.block(c,world.flat(stop),Vector2(2.62,1.23))
+		var mast:Vector3=world.surface(hub+Vector2(side*11.5,-start-107.4))
+		world.Neighborhood.place(node,"street_lamp",mast,PI if side>0. else 0.,82.)
+		world.life.register(c,mast+Vector3(-side*3.06,8.32,0))
+		world.block(c,world.flat(mast),Vector2.ONE*.22)
 	var base:MeshInstance3D=g.finish(node,"Market blocks")
 	base.layers|=4
 	if not world.low:
