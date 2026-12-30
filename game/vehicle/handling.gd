@@ -249,7 +249,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 		lean=lerpf(lean,clampf(-side_force*.005,-.063,.063),dt*8.)
 		if not free_map.stunts.oriented:car.rotation.y=heading
 		car.shell.rotation=Vector3(pitch,0,lean)
-		car.shell.position.y=.009-.048*clampf(free_map.stunts.landing,0.,1.)
+		map_suspension(dt)
 		car.animate(speed,-wheel_angle,braking,dt)
 		engine_rpm=lerpf(engine_rpm,clampf(.18+vr*5.5-(gear-1)*.9+throttle*.06,.14,1.),dt*10.)
 		return
@@ -320,6 +320,29 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	car.animate(speed,-wheel_angle,braking,dt)
 	engine_rpm=lerpf(engine_rpm,clampf(.18+vr*5.5-(gear-1)*.9+throttle*.06,.14,1.0),dt*10)
 	if recover>3:place(along)
+
+func map_suspension(dt:float)->void:
+	# Sample the streamed height field at each hub without four physics queries.
+	# The stunt solver and parking decks already provide their own contact frame.
+	var flight:bool=free_map.stunts.air
+	var terrain:bool=not flight and not free_map.stunts.oriented and free_map.task!=4
+	var rest:=wheel_y()
+	var total:=0.
+	var force:=clampf(1300./float(spec.mass),.76,1.24)
+	for i in 4:
+		var hub:Node3D=car.wheels[i]
+		var travel:=hub.position.y-rest
+		var target:=-.078 if flight else 0.
+		if terrain:
+			var foot:Vector3=car.transform*Vector3(hub.position.x,0.,hub.position.z)
+			target=clampf(float(free_map.height(foot.z))+.004-foot.y,-.09,.09)
+		var opposite:Node3D=car.wheels[i^1]
+		var bar:float=(opposite.position.y-hub.position.y)*38.
+		spring[i]+=((target-travel)*268.*force+bar-spring[i]*27.)*dt
+		hub.position.y=rest+clampf(travel+spring[i]*dt,-.092,.073)
+		total+=hub.position.y-rest
+	compression=lerpf(compression,0. if flight else total*.25,minf(dt*13.,1.))
+	car.shell.position.y=.009+compression-.038*clampf(free_map.stunts.landing,0.,1.)
 
 func wheel_y()->float:
 	return car.wheel_y

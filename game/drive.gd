@@ -608,6 +608,8 @@ func command(k:String)->void:
 			"travel":enter_world(-1,true);return
 			"route":enter_world(-1);return
 			"restart":
+				if atlas.stunts.contains(Atlas.flat(driver.position)):
+					go_park();return
 				enter_world(atlas.task,true)
 				return
 			"reset","checkpoint","rewind":
@@ -732,8 +734,12 @@ func replace_car()->void:
 	load_car()
 	motor.place(d,lane)
 	if atlas:
-		driver.transform=old_pose
-		motor.heading=driver.rotation.y
+		if atlas.stunts.oriented:
+			atlas.stunts.spawn(motor)
+			stunt_paid=0
+		else:
+			driver.transform=old_pose
+			motor.heading=driver.rotation.y
 		fleet.visible=false
 	if run.index>=0:
 		start(run.index,false,run.storm)
@@ -1011,12 +1017,12 @@ func follow(dt:float,snap:bool=false)->void:
 		if atlas and atlas.task==4:
 			var side:=1. if atlas.stage==0 else -1.
 			target=p+rear*(6.1*side)+Vector3.UP*3.15
-		if atlas and not atlas.stunts.contains(Atlas.flat(p)):
+		if atlas and atlas.obstacles.has(atlas.tile(Atlas.flat(p))) and not atlas.stunts.contains(Atlas.flat(p)):
 			var pivot:=p+Vector3.UP*(1.26+extra)
 			var walls:Array=atlas.nearby_blocks(Atlas.flat(p))
 			var end:=Atlas.flat(target)
 			if atlas.tile(end)!=atlas.tile(Atlas.flat(p)) and atlas.obstacles.has(atlas.tile(end)):
-				walls+=atlas.nearby_blocks(end)
+				walls=walls+atlas.nearby_blocks(end)
 			var sweep:=Rect2(Atlas.flat(p),end-Atlas.flat(p)).abs().grow(.25)
 			for wall:Rect2 in walls:
 				if not wall.intersects(sweep):continue

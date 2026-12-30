@@ -263,7 +263,7 @@ func _ground(m:RefCounted,old:Vector3,p:Vector3,dt:float)->Vector3:
 		var u:=clampf(t,.02,.98)
 		var slope:=(_ramp_height(row,u+.02)-_ramp_height(row,u-.02))/(len_x*.04)
 		if before and not inside and previous>.04:
-			var v:=Vector3(vx,slope*vx,m.velocity.z).normalized()*m.velocity.length()
+			var v:Vector3=Vector3(vx,slope*vx,m.velocity.z).normalized()*m.velocity.length()
 			_launch(m,v,atan(absf(slope)))
 			p.y=old.y+v.y*dt
 			return p
