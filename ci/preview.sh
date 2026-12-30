@@ -18,10 +18,11 @@ done < <(find . -name '*.gd' -not -path './.godot/*' | sort)
 if grep -nE 'SCRIPT ERROR|Parse Error|Compile Error' ../out/parse.log; then exit 1; fi
 if grep -E 'SCRIPT ERROR|Parse Error' ../out/import.log; then exit 1; fi
 export LIBGL_ALWAYS_SOFTWARE=1
-timeout 840 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --verbose --audio-driver Dummy --fixed-fps 60 --quit-after 400 -- --review > ../out/drive.log 2>&1
+timeout 1140 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --verbose --audio-driver Dummy --fixed-fps 60 --quit-after 620 -- --review > ../out/drive.log 2>&1
 tail -30 ../out/drive.log
 if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi
-for name in low_shore outer_sea sinking sedan suv exotic luxury pickup trail coupe utility stunt_park stunt_loop suburb lemon_grove cedar_house modern_home grocer low_curve solana_curve pinecrest bellavista ironbridge aurelia red_mesa laguna port_azure kingswell devgarh low_market low_coast low_echo low_valley open_world regions yard ramp_run bridge river_lights hill homes crossing garden_drive garden_mobile garden_night vip race tuning low_world doon ghanta bazaar_night rajpur low_doon mustang fastback mustang_coast palm_row mustang_dusk terrace rescue utilities fuel pump hatch rally waterfront promenade daybreak pass_by coast highway market shops arcade monsoon speed rematch storm rain beach valley river night hero rear drift garage settings map controls; do test -s "../out/$name.png"; done
+test "$(find ../out -name 'street_*.png' | wc -l)" -eq 48
+for name in ridge runway low_shore outer_sea sinking sedan suv exotic luxury pickup trail coupe utility stunt_park stunt_loop suburb lemon_grove cedar_house modern_home grocer low_curve solana_curve pinecrest bellavista ironbridge aurelia red_mesa laguna port_azure kingswell devgarh low_market low_coast low_echo low_valley open_world regions yard ramp_run bridge river_lights hill homes crossing garden_drive garden_mobile garden_night vip race tuning low_world doon ghanta bazaar_night rajpur low_doon mustang fastback mustang_coast palm_row mustang_dusk terrace rescue utilities fuel pump hatch rally waterfront promenade daybreak pass_by coast highway market shops arcade monsoon speed rematch storm rain beach valley river night hero rear drift garage settings map controls; do test -s "../out/$name.png"; done
 timeout 240 "$g" --headless --verbose --script res://tests/smoke.gd >> ../out/drive.log 2>&1
 tail -30 ../out/drive.log
 grep -q 'RESULT PASS' ../out/drive.log

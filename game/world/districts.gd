@@ -52,6 +52,28 @@ static func terrace(g:RefCounted,top:Vector3,s:Vector2,key:int,tone:Color,detail
 	for j in 7:
 		g.box("stripe",shade+Vector3((j-3)*size.x*.154,2.95,1.36),Vector3(.27,.16,3.61),tone)
 
+static func clerestory(g:RefCounted,top:Vector3,s:Vector2,key:int,tone:Color)->void:
+	# A glazed roof lantern with two oversailing eaves on a stepped plinth.
+	var turn:=Basis(UP,PI*.5 if s.y>s.x else 0.)
+	var x:=maxf(s.x,s.y)*.66
+	var z:=minf(s.x,s.y)*.46
+	var base:=top+turn.x*x*(.24 if key%2 else -.24)
+	g.box("stripe",base+UP*.42,Vector3(2.*x+.62,.92,2.*z+.62),tone,turn)
+	g.box("window",base+UP*1.94,Vector3(2.*x,2.19,2.*z),Color("a1bac8a8"),turn)
+	g.box("stripe",base+UP*3.06,Vector3(2.*x+1.44,.23,2.*z+1.23),IRON,turn)
+	for side:float in [-1.,1.]:
+		var line:=base+turn.z*side*(z+.12)
+		for k in 5:
+			g.box("stripe",line+turn.x*(k-2)*x*.5+UP*1.94,Vector3(.14,2.21,.31),TRIM,turn)
+		var ridge:=base+UP*4.54
+		var edge:=base+UP*3.14+turn.z*side*(z+.53)
+		var half:=turn.x*(x+.64)*side
+		g.quad("metal",edge-half,edge+half,ridge+half,ridge-half,IRON)
+		var end:=base+turn.x*(x+.64)*side
+		var eave:=end+UP*3.14
+		var depth:=turn.z*(z+.53)*side
+		g.tri("stripe",eave+depth,eave-depth,end+UP*4.54,tone)
+
 static func crown(world:Node3D,p:Vector3,s:Vector2,h:float,n:int,style:int,tone:Color)->void:
 	var g:RefCounted=world.g
 	var top:=p+UP*h
@@ -59,6 +81,9 @@ static func crown(world:Node3D,p:Vector3,s:Vector2,h:float,n:int,style:int,tone:
 	var wide:=Vector3(s.x*1.94,.31,s.y*1.94)
 	var detail:bool=not world.low
 	var key:=posmod(roundi(p.x*11.+p.z*23.+h*19.)+style,11)
+	if detail and n in [1,3,4,6,7,8] and key in [2,7,10]:
+		clerestory(g,top,s,key,tone)
+		return
 	if detail and n in [0,1,3,6,7,8,9,10,11] and key in [1,4,8]:
 		var tile:=Color("904833") if n in [3,6,10,11] else Color("485451")
 		hip(g,top,s,span*(.23+.026*key),tile.lerp(tone,.19))

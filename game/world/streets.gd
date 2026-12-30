@@ -23,12 +23,16 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String,upper_own
 		var floor_at:=p+UP*4.82-b.z*1.98
 		g.box("market",floor_at,Vector3(8.68,2.72,4.39),Color(tone.lerp(CREAM,.57),.1),b)
 		g.box("stripe",floor_at+UP*1.44,Vector3(9.05,.22,4.81),CREAM,b)
-		var bays:=2+address%3
+		var screened:=not world.low and address%4==0
+		var bays:=3 if screened else 2+address%3
 		var step:=8./bays
 		for j in bays:
 			var glass:=floor_at+b.z*2.24+b.x*((j+.5)*step-4.)
 			g.box("market",glass,Vector3(step-.48,1.65,.11),Color("425867",.3),b)
-			g.box("stripe",glass+UP*.94+b.z*.13,Vector3(step-.15,.11,.42),CREAM,b)
+			if screened and j==1:
+				world.Neighborhood.place(parent,"jali_bay",glass-UP*1.07+b.z*.068,b.get_euler().y,57.,.72)
+			else:
+				g.box("stripe",glass+UP*.94+b.z*.13,Vector3(step-.15,.11,.42),CREAM,b)
 		if kind==3:
 			g.rod("stripe",floor_at+UP*1.49,floor_at+UP*2.82,1.14,1.02,IRON,10)
 		else:
@@ -50,6 +54,22 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String,upper_own
 		var sill:=.065 if j==entrance else (.55 if kind%2 else .28)
 		g.box("window",pane+UP*(1.39+sill*.5)+b.z*.24,Vector3(2.57,2.78-sill,.06),Color("d6b48c98"),b)
 		g.box("wood",pane+UP*sill*.5+b.z*.45,Vector3(2.68,sill,.47),CREAM,b)
+		if world.low or j==entrance:continue
+		# Make the frontage legible from the side. The frame projects beyond the glazing.
+		var reveal:=pane+b.z*.34
+		if kind==3:
+			var spring:=reveal+UP*1.94
+			for k in 8:
+				var t:=PI*k/8.
+				var u:=PI*(k+1)/8.
+				var a:=b.x*cos(t)*1.28+UP*sin(t)*.72
+				var end:=b.x*cos(u)*1.28+UP*sin(u)*.72
+				g.quad("wood",spring+a,spring+end,spring+end*1.09,spring+a*1.09,CREAM)
+			g.box("wood",spring,Vector3(2.6,.089,.12),TIMBER,b)
+		elif kind==4:
+			for divider in [-.46,.46]:
+				g.box("metal",reveal+b.x*divider+UP*1.57,Vector3(.052,2.31,.074),IRON,b)
+			g.box("metal",reveal+UP*2.19,Vector3(2.55,.061,.096),IRON,b)
 	# The return walls are the first faces visible from the driver's seat.
 	if not world.low:
 		for side:float in [-1.,1.]:
@@ -97,7 +117,12 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String,upper_own
 		var counter:=pole-UP*1.85-b.x*signf(side)*1.24
 		g.box("wood",counter-UP*.47,Vector3(2.12,.95,.69),CREAM,b)
 		for k in 5:
-			g.ball("stripe",counter+b.x*(k-2)*.34+UP*.09,.173,Color("e39738") if k%2 else Color("9ea333"),6,4)
+			var item:=counter+b.x*(k-2)*.34+UP*.09
+			if not world.low and kind==1:
+				g.rod("metal",item-UP*.079,item+UP*.23,.111,.098,tone,7)
+				g.rod("stripe",item+UP*.194,item+UP*.25,.104,.107,CREAM,7)
+			else:
+				g.ball("stripe",item,.173,Color("e39738") if k%2 else Color("9ea333"),6,4)
 
 func gable(p:Vector3,s:Vector2,h:float,tone:Color)->void:
 	var peak:=p+UP*(h+3.9)

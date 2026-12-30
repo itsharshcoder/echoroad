@@ -185,6 +185,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	# Aerodynamic downforce raises grip with speed squared.
 	var downforce:=clampf(v*v*.00045,0,.16)
 	accel=(force-drag)/mass-9.8*tangent.y*forward.dot(tangent)
+	if free_map and not free_map.stunts.oriented and (v>.25 or throttle>.05):accel-=9.81*sin(car.rotation.x)
 	# Longitudinal weight transfer (RWD squat, brake dive).
 	load_front=lerpf(load_front,clampf(.52-.46*accel/(9.81*float(spec.wheelbase)),.26,.8),dt*9.5)
 	var traction:=grip*(10.7+.0015*v*v)*(1.0+downforce)*wheel_load
@@ -335,7 +336,7 @@ func map_suspension(dt:float)->void:
 		var target:=-.078 if flight else 0.
 		if terrain:
 			var foot:Vector3=car.transform*Vector3(hub.position.x,0.,hub.position.z)
-			target=clampf(float(free_map.height(foot.z))+.004-foot.y,-.09,.09)
+			target=clampf(float(free_map.wheel_ground(Vector2(foot.x,foot.z)))+.004-foot.y,-.09,.09)
 		var opposite:Node3D=car.wheels[i^1]
 		var bar:float=(opposite.position.y-hub.position.y)*38.
 		spring[i]+=((target-travel)*268.*force+bar-spring[i]*27.)*dt

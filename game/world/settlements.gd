@@ -35,11 +35,13 @@ static func has_access(c:Vector2i,n:int)->bool:
 
 static func plant_site(world:Node3D,c:Vector2i,q:Vector2,rng:RandomNumberGenerator,j:int)->Vector2:
 	# Cluster near the perimeter but retain a clear central service lane.
-	for attempt in 6:
+	var grove_id:=posmod(c.x*31+c.y*13+j/4,4)
+	for attempt in 9:
 		var x:=rng.randf_range(-45.,45.)
 		var z:=rng.randf_range(-45.,45.)
-		if attempt<2 and j%3!=0:
-			x=(1. if j%2 else -1.)*rng.randf_range(35.,45.)
+		if attempt<4 and j%5!=0:
+			x=(1. if grove_id%2 else -1.)*rng.randf_range(30.,45.)
+			z=(1. if grove_id<2 else -1.)*rng.randf_range(29.,45.)
 		var site:=q+Vector2(x,z)
 		if absf(z)<6.5 or not vacant(world,c,site,Vector2.ONE*2.9):continue
 		return site
@@ -80,7 +82,12 @@ static func podium(world:Node3D,c:Vector2i,site:Vector3,s:Vector2,h:float,corner
 		var pane:=wing+Vector3(-corner.x*1.96,2.09,(i-1)*span*.61)
 		g.box("window",pane,Vector3(.11,1.74,span*.44),Color("a9bfcaab"))
 		g.box("stripe",pane+UP*.99,Vector3(.63,.12,span*.5),LIGHT)
-	if n in [1,3,4,6,8] and h>9.:
+	if n in [5,9,10,11] and h>7.4:
+		# The rear face of each screen sits flush against the tangent of the wall.
+		var pane:=door+UP*3.77
+		g.box("window",pane+UP*1.4,Vector3(3.12,2.47,.085),Color("aebdacb2"),frame)
+		world.Neighborhood.place(world.chunks[c],"jali_bay",pane+frame.z*.047,frame.get_euler().y,79.)
+	elif n in [1,3,4,6,8] and h>9.:
 		for f in mini(4,floori((h-5.8)/3.37)+1):
 			var shift:float=(-.38 if f%2 else .38) if variant>3 else 0.
 			var span_x:=w*(1.02 if variant>3 else 1.81)
@@ -105,6 +112,11 @@ static func courtyard(world:Node3D,c:Vector2i,p:Vector3,n:int)->void:
 	site.y=world.height(site.z)
 	var key:=posmod(c.x*17+c.y*41+n,4)
 	if key==0:
+		if n not in [2,4,7] and absf(world.height(site.z+2.)-world.height(site.z-2.))<.04:
+			paving(world,c,site,6.1,4.82,Color("998475"))
+			world.Neighborhood.place(world.chunks[c],"garden_arbour",site+UP*.035,0. if side>0. else PI,85.)
+			world.block(c,world.flat(site),Vector2(2.4,1.73))
+			return
 		g.rod("kerb",site-UP*.29,site+UP*.28,4.4,4.4,LIGHT,16)
 		g.rod("metal",site+UP*.26,site+UP*2.95,1.02,.47,STEEL,10)
 		g.ball("stripe",site+UP*3.21,1.42,Color("ae7241"),12,7,Vector3(1.,1.21,1.))
@@ -205,6 +217,31 @@ static func garden(world:Node3D,c:Vector2i,q:Vector2,pos:Vector3,half:Vector2,st
 		for k in 3:world.verge.add("shrub",bed+Vector3.RIGHT*wall*(k-1)*.31,k+style,.75+.18*((style+k)%4))
 		if house:world.verge.add("potted",front+Vector3(direction*(width*.5+.6),.02,side*(length-1.52)),direction,1.31)
 
+static func side_yard(world:Node3D,c:Vector2i,q:Vector2,site:Vector3,half:Vector2,style:int,house:bool)->void:
+	# Test both side setbacks after every foundation and driveway has been reserved.
+	var center:Vector2=world.flat(site)
+	var side:=signf(center.y-q.y)
+	var direction:=1. if style%2 else -1.
+	for sign_x:float in [direction,-direction]:
+		var yard:=center+Vector2(sign_x*(half.x+4.64),side*1.94)
+		var local:=(yard-q).abs()
+		if local.x>41.8 or local.y>42. or local.y<13.:continue
+		if not vacant(world,c,yard,Vector2(3.8,4.3)):continue
+		var pad:Vector3=world.surface(yard)
+		paving(world,c,pad,5.8,4.34,Color("94877b") if style%2 else Color("907963"))
+		if house or style%3==0:
+			world.Neighborhood.place(world.chunks[c],"garden_arbour",pad+UP*.035,PI if side>0. else 0.,66.)
+			world.block(c,yard,Vector2(2.4,1.73))
+		else:
+			world.verge.add("bistro",pad+UP*.036,style*.44,1.07)
+			world.block(c,yard,Vector2.ONE*1.12)
+		for j in 4:
+			world.verge.add("shrub",pad+Vector3((j-1.5)*1.52,-.09,side*3.02),j*.72,1.34+.21*((style+j)%3))
+		var bed:=pad+Vector3.BACK*side*3.02
+		world.g.box("brown_mud_leaves_01",bed,Vector3(6.5,.074,1.45))
+		world.block(c,world.flat(bed),Vector2(3.25,.74))
+		return
+
 static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:RandomNumberGenerator)->void:
 	var g:RefCounted=world.g
 	var dist:Vector2=(q-q.snapped(Vector2.ONE*600.)).abs()
@@ -248,10 +285,11 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 				world.block(c,world.flat(market-facing.z*2.),Vector2(4.56,2.32))
 			continue
 		var height:=rng.randf_range(5.3,11.5) if not close else rng.randf_range(7.2,17.4)
-		var house:bool=j in [1,5] and grade<.15 and not world.low and n not in [2,4]
+		var house:bool=(j in [1,5] or (j==2 and close and seed_id%2==0)) and grade<.15 and not world.low and n not in [2,4]
 		if house:
 			var id:int=world.District.HOME[n][(seed_id+int(j==5))%2]
 			if j==5 and seed_id%3==0:id=(id+1+n%4)%6
+			if j==2:id=(id+3)%6
 			var size:Vector3=world.solana.place(node,world.solana.HOUSES[id],pos-UP*.09,facing.get_euler().y,7.6,140.)
 			half=Vector2(size.x,size.z)*.50
 			world.block(c,at,half)
@@ -268,6 +306,8 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 			buildings.layers|=4
 			if shops_at!=Vector3.ZERO:shops(world,c,shops_at,q,seed_id%3==0)
 			for plot:Array in gardens:garden(world,c,q,plot[0],plot[1],plot[2],plot[3])
+			for plot:Array in gardens:
+				if plot[3] or plot[2]%4==0:side_yard(world,c,q,plot[0],plot[1],plot[2],plot[3])
 		world.verge.reach=56.
 		for k in (14 if preserve else 7):
 			var site:=q+Vector2(rng.randf_range(-43.,43.),rng.randf_range(-43.,43.))

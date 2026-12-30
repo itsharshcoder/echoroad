@@ -2,10 +2,25 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D pavement : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D field : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D grass_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D grass_rough : repeat_enable, filter_linear_mipmap;
+uniform sampler2D grass_ao : repeat_enable, filter_linear_mipmap;
 uniform float wetness;
 uniform float evening;
 #include "res://world/road_surface.gdshaderinc"
 varying vec2 p;
+// Large patches follow the land rather than resetting at streaming seams.
+float patch_hash(vec2 v){
+	vec3 f=fract(v.xyx*vec3(.1031,.11369,.13787));
+	f+=dot(f,f.yzx+19.19);
+	return fract((f.x+f.y)*f.z);
+}
+float meadow(vec2 v){
+	vec2 i=floor(v),f=fract(v);
+	f=f*f*(3.-2.*f);
+	return mix(mix(patch_hash(i),patch_hash(i+vec2(1.,0.)),f.x),
+		mix(patch_hash(i+vec2(0.,1.)),patch_hash(i+vec2(1.)),f.x),f.y);
+}
 void vertex(){p=VERTEX.xz;}
 void fragment(){
 	vec2 dist=abs(mod(p+60.,120.)-60.);
@@ -37,7 +52,9 @@ void fragment(){
 	float link=(1.-COLOR.r)*(1.-smoothstep(4.2,4.5,side_dist));
 	float boundary=(1.-COLOR.r)*(1.-smoothstep(9.,9.2,ring_dist));
 	curb*=1.-max(link,boundary);
-	vec3 ground=mix(texture(field,p*.096).rgb*vec3(.56,.65,.44),vec3(.33,.305,.27)*(.6+grain.r),COLOR.r);
+	vec2 turf_uv=mat2(vec2(.8,.6),vec2(-.6,.8))*p*.296;
+	vec3 grass=texture(field,turf_uv).rgb;
+	vec3 ground=mix(grass*vec3(.65,.75,.53),vec3(.33,.305,.27)*(.6+grain.r),COLOR.r);
 	float edge=1.-smoothstep(.066,.076+aa,abs(d-8.25));
 	float stripe=1.-smoothstep(.055,.061+aa,abs(d-.15));
 	float lane=(1.-smoothstep(.051,.067+aa,abs(d-4.2)))*step(3.8,mod(s,8.));
@@ -64,9 +81,32 @@ void fragment(){
 	curb*=1.-max(diagonal,ring);
 	vec2 sol=p-vec2(-2400.,300.);
 	float garden=(1.-smoothstep(44.,48.,abs(sol.y)))*smoothstep(11.5,12.5,abs(sol.x))*(1.-smoothstep(47.,49.,abs(sol.x)));
-	vec3 turf=texture(field,p*.21).rgb*vec3(.49,.64,.34)*(.86+.42*patch);
+	vec3 turf=texture(field,p*.182).rgb*vec3(.56,.72,.45)*(.86+.42*patch);
 	float lawn=COLOR.b*smoothstep(12.7,14.,axes.x)*smoothstep(10.,13.,axes.y);
-	ground=mix(ground,turf,max(garden,lawn));
+	float planted=max(garden,lawn);
+	float green=curb*max(1.-COLOR.r,planted);
+	ground=mix(ground,turf,planted);
+	float ao=1.;
+	float rough=.94;
+	vec2 grad_x=dFdx(turf_uv),grad_y=dFdy(turf_uv);
+	if(green>.001){
+		float damp=meadow(p*.033)*.77+patch*.23;
+		vec3 loam=vec3(.3,.211,.136)*(.62+grain.r);
+		float shoulder=min(d-9.2,side_dist-4.4);
+		float verge=(1.-smoothstep(.0,1.75,shoulder))*(1.-COLOR.r);
+		float earth=clamp(.38*(1.-smoothstep(.11,.39,damp))+verge*(.38+.56*patch),0.,1.);
+		ground*=mix(vec3(1.13,.96,.69),vec3(.67,.87,.77),damp);
+		ground=mix(ground,loam,earth);
+		float detail=green*(1.-smoothstep(19.,56.,length(VERTEX)));
+		if(road_detail && detail>.01){
+			vec2 slope=textureGrad(grass_normal,turf_uv,grad_x,grad_y).rg*2.-1.;
+			slope=mat2(vec2(.8,-.6),vec2(.6,.8))*slope;
+			NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(slope.x,0.,-slope.y)*detail*.46);
+			rough=mix(rough,.51+.43*textureGrad(grass_rough,turf_uv,grad_x,grad_y).r,detail);
+			ao=mix(1.,textureGrad(grass_ao,turf_uv,grad_x,grad_y).r,detail*.72);
+		}
+		rough-=wetness*(.08+.17*earth);
+	}
 	float shade=smoothstep(8.,15.,d)*smoothstep(7.,13.,diag)*COLOR.r*(1.-yard);
 	ALBEDO=mix(road*(1.-wetness*.31),ground,curb)*(1.-.36*shade);
 	vec2 light_grid=abs(mod(p+20.,40.)-20.);
@@ -78,6 +118,8 @@ void fragment(){
 	float stain=smoothstep(.22,.7,texture(field,p*.24).r);
 	ALBEDO*=1.-market*(edge_ao*.57+stain*.16);
 	EMISSION+=vec3(.35,.18,.065)*market*lamps*evening;
-	ROUGHNESS=mix(.72+patch*.21-.48*wetness,.94,curb);
+	ROUGHNESS=mix(.72+patch*.21-.48*wetness,rough,curb);
+	AO=clamp(ao*(1.-.23*shade),.34,1.);
+	AO_LIGHT_AFFECT=.19;
 	asphalt_finish(p*.18,1.-curb,wetness,mat3(VIEW_MATRIX),length(VERTEX),NORMAL,ROUGHNESS,ALBEDO);
 }

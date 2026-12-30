@@ -19,6 +19,12 @@ uniform float rain = 0.;
 
 uniform float flash = 0.0;
 
+vec3 glow_sample(vec2 coord){
+	vec3 rgb=textureLod(screen_tex,coord,0.).rgb;
+	float peak=max(rgb.r,max(rgb.g,rgb.b));
+	return rgb*smoothstep(.69,.99,peak);
+}
+
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	if (haze > 0.001) {
@@ -61,18 +67,32 @@ void fragment() {
 
 	// God rays: bright sky pixels smeared toward the sun.
 	vec2 to_sun = sun_uv - uv;
-	float falloff = 1. - smoothstep(.14,.82,length(to_sun*vec2(SCREEN_PIXEL_SIZE.y/SCREEN_PIXEL_SIZE.x,1.)));
+	float radius=length(to_sun*vec2(SCREEN_PIXEL_SIZE.y/SCREEN_PIXEL_SIZE.x,1.));
+	float falloff = 1. - smoothstep(.14,.82,radius);
 	if (sun_amount * rays * falloff > .0001) {
 		vec3 shaft = vec3(0.0);
 		for (int i = 1; i <= 7; i++) {
 			float t = float(i) / 7.0;
-			vec2 p = clamp(uv + to_sun * t * 0.8, vec2(0.001), vec2(0.999));
+			vec2 p = uv + to_sun * t * 0.8;
+			vec2 border=min(p,1.-p);
 			vec3 s = textureLod(screen_tex, p, 0.0).rgb;
 			float lum = dot(s, vec3(0.3, 0.6, 0.1));
-			float k = smoothstep(0.68, 1.12, lum) * (1.0 - t * 0.72);
+			float k = smoothstep(0.68, 1.12, lum) * (1.0 - t * 0.72)*smoothstep(.0,.025,min(border.x,border.y));
 			shaft += s * k;
 		}
-		col += shaft * (2.4 / 7.) * sun_amount * rays * falloff;
+		// A thin sun-facing veil builds in damp air. Radial source samples
+		// occlude the veil behind buildings and tall roadside foliage.
+		float veil=exp(-radius*5.)*(.38+1.2*rain+.51*warmth);
+		col += shaft * ((2.4+veil) / 7.) * sun_amount * rays * falloff;
+	}
+	// Narrow optical spread for signs and headlamps on the mobile renderer.
+	// Restrict to twilight so this cost replaces the daylight shaft pass.
+	if(night>.18 && sun_amount<.05){
+		vec2 texel=SCREEN_PIXEL_SIZE*clamp(.0023/SCREEN_PIXEL_SIZE.y,1.15,3.4);
+		vec3 halo=glow_sample(uv+texel)+glow_sample(uv-texel);
+		texel.x=-texel.x;
+		halo+=glow_sample(uv+texel)+glow_sample(uv-texel);
+		col+=halo*max(vec3(0.),1.-col)*.058*smoothstep(.18,.72,night);
 	}
 
 	float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));

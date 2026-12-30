@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded,cull_disabled,fog_disabled;
 uniform sampler2D ripples : hint_normal,repeat_enable,filter_linear_mipmap;
 uniform sampler2D sky_map : source_color,repeat_enable,filter_linear_mipmap;
+uniform sampler2D seabed : source_color,repeat_enable,filter_linear_mipmap;
 uniform vec3 sun_vec=vec3(0.0,1.0,0.0);
 uniform float daylight=1.;
 uniform float storm=0.;
@@ -9,6 +10,12 @@ uniform bool lite=false;
 uniform vec3 impact=vec3(0.);
 uniform float age=0.;
 varying vec3 ocean;
+
+// Shared inlet profile with Boundary.shoreline(). Varying both axes makes
+// the same foam follow the shore at the four corners.
+float inlet(float t){
+	return 27.+11.*sin(t*.025)+5.*sin(t*.071)+2.*cos(t*.19);
+}
 
 // Nonlinear grid concentrates vertices near the vehicle. The sky and distant
 // water meet at grazing angles without extending the world camera's far plane.
@@ -31,12 +38,9 @@ void fragment(){
 	vec2 uv=ocean.xz*.071;
 	vec2 wave=texture(ripples,uv+TIME*vec2(.021,.017)).xy-.5;
 	if(!lite)wave+=.62*(texture(ripples,uv.yx*2.43+TIME*vec2(.008,-.029)).xy-.5);
-	float coast=min(4200.-abs(ocean.x),5400.-abs(ocean.z+1200.));
+	float coast=min(4200.-abs(ocean.x)-inlet(ocean.z),5400.-abs(ocean.z+1200.)-inlet(ocean.x));
 	float ring=0.;
 	float lace=smoothstep(.017,.135,abs(wave.x-.62*wave.y));
-	float longshore=abs(ocean.x)>4188.?ocean.z:ocean.x;
-	float shoals=smoothstep(8.,25.,abs(mod(longshore+300.,600.)-300.));
-	coast+=shoals*(3.6+1.95*sin(longshore*.14)+.85*sin(longshore*.52));
 	if(impact.z>0.){
 		vec2 d=ocean.xz-impact.xy;
 		float r=length(d)-age*4.2+dot(wave,vec2(.91,1.17));
@@ -51,6 +55,11 @@ void fragment(){
 	vec2 pano=vec2(atan(refl.x,-refl.z)/6.283185+.5,acos(clamp(abs(refl.y),0.,1.))/3.141593);
 	vec3 sky=textureLod(sky_map,pano,lite?4.:2.8).rgb;
 	vec3 water=mix(vec3(.026,.26,.29),vec3(.009,.072,.116),smoothstep(0.,21.,-coast+wave.x*3.));
+	float shallow=1.-smoothstep(0.,10.,-coast);
+	if(shallow>.01){
+		vec3 bed=texture(seabed,ocean.xz*.29+wave*.14).rgb;
+		water=mix(water,bed*vec3(.51,.77,.75),shallow*.66);
+	}
 	float white=1.-smoothstep(.02,1.85,abs(coast+wave.y*2.+sin(TIME*1.6+ocean.x*.51+ocean.z*.58)*.46));
 	float sun=pow(max(0.,dot(refl,sun_vec)),168.)*(1.-storm);
 	vec3 tint=mix(water,sky/(1.+sky*.4),fres)+vec3(1.,.77,.51)*sun;

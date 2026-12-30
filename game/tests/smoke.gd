@@ -367,6 +367,17 @@ func verify()->void:
 		check(went_under and not atlas.coast.falling and atlas.Boundary.margin(atlas.flat(m.car.position))>15.,"shore recovery "+str(shore))
 	atlas.spawn(m,3)
 	check(not atlas.coast.visible,"no inland sea draw")
+	game.command("ridge_run")
+	for sample in 301:
+		var route_site:Vector2=atlas.Trips.route(-3000.-sample*4.)
+		var expected_y:float=atlas.wheel_ground(route_site)
+		var driven:Vector3=atlas.drive(m,atlas.point(route_site,expected_y))
+		check(atlas.flat(driven).distance_to(route_site)<.02 and absf(driven.y-expected_y)<.01 and not atlas.grass(route_site),"unbroken ridge lane")
+	game.command("airstrip")
+	for sample in 141:
+		var runway_site:=Vector2(-3300.,560.-8.*sample)
+		var here:Vector3=atlas.drive(m,atlas.point(runway_site))
+		check(atlas.flat(here).distance_to(runway_site)<.01 and not atlas.grass(runway_site),"clear runway")
 	game.command("coast")
 	check(game.atlas==null and road.visible and m.free_map==null,"return to original route")
 	var path:="user://check.json"

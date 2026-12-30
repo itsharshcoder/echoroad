@@ -505,6 +505,7 @@ func weather()->void:
 		atlas.bazaar.mat.set_shader_parameter("evening",night+.17*golden+.21*rain)
 		atlas.asphalt.set_shader_parameter("evening",night)
 		atlas.asphalt.set_shader_parameter("wetness",rain)
+		atlas.trips.material.set_shader_parameter("wetness",rain)
 		atlas.lanes.mat.set_shader_parameter("wetness",rain)
 		warning=""
 	road.show_district(motor.along)
@@ -532,6 +533,7 @@ func weather()->void:
 	atmosphere.set_shader_parameter("night_sky",preload(HDR_NIGHT))
 	if night>0.:env.background_energy_multiplier=lerpf(1.17-.67*rain-.58*golden-.16*dawn,.79,night)
 	atmosphere.set_shader_parameter("cloud",rain)
+	atmosphere.set_shader_parameter("ridge_offset",Vector2(camera.position.x,camera.position.z) if atlas else Vector2.ZERO)
 	atmosphere.set_shader_parameter("wind_phase",.026*sin(Time.get_ticks_msec()*.000023))
 	atmosphere.set_shader_parameter("dusk",golden+dawn*.29)
 	road.water.set_shader_parameter("sun_dir",sun_dir)
@@ -583,6 +585,9 @@ func command(k:String)->void:
 	if k in ["next_class","prev_class"]:
 		garage_page=posmod(garage_page+(1 if k=="next_class" else -1),3)
 		hud.queue_redraw()
+		return
+	if k in ["ridge_run","airstrip"]:
+		go_trip(k=="ridge_run")
 		return
 	if k=="stunt_park":
 		go_park()
@@ -980,6 +985,21 @@ func memory(c:int,s:int,j:int,h:int)->void:
 		elif note=="BLOCK":voice.say("block")
 	if not review:profile.save()
 
+func go_trip(ridge:bool)->void:
+	city=2 if ridge else 3
+	enter_world(-1,true)
+	var point:=Vector2(3300.,-3008.) if ridge else Vector2(-3300.,515.)
+	driver.transform=Transform3D(Basis.IDENTITY,Atlas.point(point,atlas.wheel_ground(point)+.004))
+	motor.heading=0.
+	chasing=0.
+	driver.reset_physics_interpolation()
+	atlas.stream(point)
+	atlas.marker.visible=false
+	fleet.city_traffic(motor,atlas,0.)
+	race_started=false
+	follow(1.,true)
+	notify("Cloud Pass • Follow the switchbacks north" if ridge else "Raven Field • 1 km runway",4.)
+
 func go_park()->void:
 	city=3
 	enter_world(-1,true)
@@ -1298,6 +1318,25 @@ func release_audio()->void:
 
 func _exit_tree()->void:
 	release_audio()
+
+func district_checks()->void:
+	var original:=get_viewport().scaling_3d_scale
+	get_viewport().scaling_3d_scale=.52
+	for id in 12:
+		city=id
+		enter_world(-1,true)
+		change("photo")
+		var root:=Atlas.Lanes.origin(atlas,id)
+		var pose:=root+Atlas.Lanes.lane_point(id,32.,1.9)
+		driver.position=Atlas.surface(pose,.004)
+		atlas.stream(pose)
+		camera.position=Atlas.surface(root+Atlas.Lanes.lane_point(id,37.,1.9),1.63)
+		camera.look_at(Atlas.surface(root+Atlas.Lanes.lane_point(id,57.,1.9),2.85))
+		camera.fov=59.
+		for slot in 4:
+			world_time=[105.,205.,610.,415.][slot]
+			await take("street_%02d_%d"%[id,slot])
+	get_viewport().scaling_3d_scale=original
 
 func shots()->void:
 	for folder in ["res://world/","res://vehicle/"]:
@@ -1686,12 +1725,31 @@ func shots()->void:
 	camera.look_at(Vector3(-2311,2.8,682))
 	camera.fov=48.
 	await take("suburb")
-	driver.transform=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(4195.,.004,600.))
+	go_trip(false)
+	await take("runway")
+	go_trip(true)
+	change("photo")
+	var bend_site:=Atlas.Trips.route(-3288.)
+	var ahead_site:=Atlas.Trips.route(-3306.)
+	driver.position=Atlas.point(bend_site,atlas.wheel_ground(bend_site)+.004)
+	driver.look_at(Atlas.point(ahead_site,atlas.wheel_ground(ahead_site)+.004))
+	atlas.stream(bend_site)
+	var viewpoint:=Atlas.Trips.route(-3285.)
+	camera.position=Atlas.point(viewpoint,atlas.wheel_ground(viewpoint)+3.25)
+	camera.look_at(Atlas.point(ahead_site,atlas.wheel_ground(ahead_site)+1.9))
+	camera.fov=61.
+	await take("ridge")
+	await district_checks()
+	city=3
+	world_time=124.
+	enter_world(-1,true)
+	change("photo")
+	driver.transform=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(4184.,.244,600.))
 	motor.heading=-PI*.5
 	atlas.stream(Atlas.flat(driver.position))
-	camera.position=Vector3(4187.,3.3,596.)
-	camera.look_at(Vector3(4198.,.92,600.))
-	camera.fov=52.
+	camera.position=Vector3(4170.,5.1,593.)
+	camera.look_at(Vector3(4187.,1.,601.))
+	camera.fov=54.
 	await take("outer_sea")
 	motor.velocity=Vector3.RIGHT*15.
 	driver.position=atlas.drive(motor,Vector3(4200.1,.004,600.))
@@ -1705,7 +1763,7 @@ func shots()->void:
 	motor.velocity=Vector3.ZERO
 	change("drive")
 	apply_quality(0)
-	driver.transform=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(4191.,.004,600.))
+	driver.transform=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(4189.,.244,600.))
 	atlas.stream(Atlas.flat(driver.position))
 	await take("low_shore")
 	apply_quality(2)
@@ -1770,4 +1828,5 @@ func take(id:String)->void:
 	if quality==0 and (not hud.targets.has("gas") or not fleet.visible or hud.panel.targets.is_empty()):
 		push_error("Low controls or traffic missing")
 	var im:=get_viewport().get_texture().get_image()
+	if id.begins_with("street_"):im.resize(480,270,Image.INTERPOLATE_BILINEAR)
 	im.save_png(ProjectSettings.globalize_path("res://../out/"+id+".png"))

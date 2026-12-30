@@ -11,6 +11,14 @@ const CELL:=120.
 const EDGE:=4200.
 const Boundary=preload("res://world/boundary.gd")
 var coast:=Boundary.new()
+const Trips=preload("res://world/trips.gd")
+var trips:=Trips.new()
+
+func wheel_ground(at:Vector2)->float:
+	if Boundary.margin(at)<120.:
+		if Boundary.pier(at):return .24*clampf((at.x-4134.)/6.,0.,1.)
+		return Boundary.altitude(self,at)
+	return Trips.level(self,at)
 const CLOCK:=Vector2(-120.,-4800.)
 var solana:=preload("res://world/solana.gd").new()
 var homes:=preload("res://world/residences.gd").new()
@@ -130,6 +138,9 @@ func setup(road:Node3D)->void:
 	asphalt.set_shader_parameter("pavement",load("res://assets/tex/asphalt_02_diff_1k.jpg"))
 	asphalt.set_shader_parameter("field",load("res://assets/tex/leafy_grass_diff_1k.jpg"))
 	g.mats["avenue"]=asphalt
+	for pair in [["grass_normal","nor_gl"],["grass_rough","rough"],["grass_ao","ao"]]:
+		asphalt.set_shader_parameter(pair[0],load("res://assets/tex/leafy_grass_"+pair[1]+"_1k.jpg"))
+	trips.setup(g)
 	for surface_mat in [asphalt,lanes.mat]:
 		surface_mat.set_shader_parameter("road_detail",not low)
 		surface_mat.set_shader_parameter("grain_normal",preload("res://assets/tex/asphalt_02_nor_gl_1k.jpg"))
@@ -277,10 +288,13 @@ func build(c:Vector2i)->void:
 	var shore:=Boundary.margin(q)
 	if shore<0.:return
 	if shore<120.:
-		ground(q,false,false,false)
 		coast.cliff(self,node,q)
 		return
 	if stunts.tile(self,node,q):return
+	var zone:=Trips.kind(q)
+	if zone!=0:
+		trips.build(self,node,c,q,zone)
+		return
 	var p:=surface(q)
 	var n:=nearest(q)
 	var rel:=q-centre(n)
@@ -387,6 +401,8 @@ func build(c:Vector2i)->void:
 
 func grass(q:Vector2)->bool:
 	if stunts.contains(q):return false
+	if Trips.kind(q)!=0:return not Trips.road(q)
+	if Boundary.margin(q)<120.:return not Boundary.pier(q) and Boundary.shoreline(q)<35.
 	var rel:Vector2=(q-centre(nearest(q))).abs()
 	var road:Vector2=(q-q.snapped(Vector2.ONE*600.)).abs()
 	var lane:Vector2=(q-q.snapped(Vector2.ONE*240.)).abs()
@@ -415,9 +431,7 @@ func nearby_blocks(at:Vector2)->Array:
 func drive(m:RefCounted,p:Vector3)->Vector3:
 	var pos:=flat(p)
 	stream(pos)
-	if Boundary.margin(pos)<0.:
-		coast.begin(m,pos)
-		return point(pos,height(pos.y)+.004)
+	if Boundary.margin(pos)<0.:return coast.drive(self,m,pos)
 	var axis:=Vector2(sin(m.heading),cos(m.heading))
 	# Three discs follow the chassis, including the front and rear overhang.
 	for t in [0.,1.42,-1.42]:
@@ -433,6 +447,14 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 			var n:=diff.normalized()
 			pos+=n-diff
 			m.crash(point(n),absf(flat(m.velocity).dot(n)))
+	if Boundary.margin(pos)<120.:return coast.drive(self,m,pos)
+	if Trips.kind(pos)==1:
+		var side:=Vector2(axis.y,-axis.x)
+		var pitch:float=(Trips.level(self,pos-axis)-Trips.level(self,pos+axis))*.5
+		var bank:float=(Trips.level(self,pos+side)-Trips.level(self,pos-side))*.5
+		m.car.rotation.x=atan(pitch)
+		m.car.rotation.z=atan(bank)
+		return point(pos,Trips.level(self,pos)+.004)
 	var y:=height(pos.y)
 	var slope:float=(height(pos.y-1.)-height(pos.y+1.))*.5
 	if task==4 and trial:

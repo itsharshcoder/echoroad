@@ -1,0 +1,150 @@
+extends RefCounted
+# Two 600 x 1200 m reserves with exits on the surrounding through roads.
+const RIDGE:=Vector2(3300.,-3600.)
+const FIELD:=Vector2(-3300.,0.)
+const UP:=Vector3.UP
+const STEP:=6.
+const DARK:=Color("3c4547")
+const IVORY:=Color("dad6c6")
+var material:=ShaderMaterial.new()
+
+static func kind(q:Vector2)->int:
+	var d:=(q-RIDGE).abs()
+	if d.x<300. and d.y<600.:return 1
+	d=(q-FIELD).abs()
+	return 2 if d.x<300. and d.y<600. else 0
+
+static func bend(z:float)->float:
+	var t:=clampf((-z-3000.)/1200.,0.,1.)
+	return sin(t*TAU*3.)*161.*smoothstep(0.,.15,t)*smoothstep(0.,.15,1.-t)
+
+static func route(z:float)->Vector2:
+	return Vector2(RIDGE.x+bend(z),z)
+
+static func lateral(p:Vector2)->float:
+	var slope:=(bend(p.y+1.)-bend(p.y-1.))*.5
+	return (p.x-RIDGE.x-bend(p.y))/sqrt(1.+slope*slope)
+
+static func raised(p:Vector2)->float:
+	var d:=(p-RIDGE).abs()
+	var edge:=smoothstep(12.,115.,minf(300.-d.x,600.-d.y))
+	if edge==0.:return 0.
+	var strip:=absf(lateral(p))
+	var mass:=30.+14.*sin(p.x*.041+p.y*.014)+8.*cos(p.y*.087)+3.*sin(p.x*.136-p.y*.081)
+	var crest:=46.*sin(PI*clampf((-p.y-3000.)/1200.,0.,1.))
+	var bank:=sin((p.y+3000.)*.015708)*clampf(lateral(p),-10.,10.)*.03
+	return edge*(crest+bank+mass*smoothstep(12.,76.,strip))
+
+static func level(world:Node3D,p:Vector2)->float:
+	if kind(p)!=1:return world.height(p.y)
+	# Follow the identical triangle split used by Geometry.quad.
+	var a:Vector2=(p/STEP).floor()*STEP
+	var f:Vector2=(p-a)/STEP
+	var b:=a+Vector2.ONE*STEP
+	var c:=Vector2(b.x,a.y) if f.x>f.y else Vector2(a.x,b.y)
+	var relief:=raised(a)*(1.-maxf(f.x,f.y))+raised(b)*minf(f.x,f.y)+raised(c)*absf(f.x-f.y)
+	return world.height(p.y)+relief
+
+static func road(p:Vector2)->bool:
+	if kind(p)==1:
+		var rel:=(p-RIDGE).abs()
+		return absf(lateral(p))<6. or rel.x>291. or rel.y>591.
+	return absf(p.x-FIELD.x)<21. or absf(p.y)<10. or absf(p.y)>590. or absf(p.x-FIELD.x)>290.
+
+func setup(g:RefCounted)->void:
+	material.shader=preload("res://world/trips.gdshader")
+	for key in ["pavement","field"]:
+		material.set_shader_parameter(key,g.mats.avenue.get_shader_parameter(key))
+	material.set_shader_parameter("crags",preload("res://assets/tex/coast_land_rocks_01_diff_1k.jpg"))
+	g.mats["trips"]=material
+
+func build(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,zone:int)->void:
+	var g:RefCounted=world.g
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=78191+c.x*1229+c.y*17
+	if zone==2:
+		airfield(world,node,c,q)
+	else:
+		# Reuse grid vertices within each streamed patch. Edges are integer-aligned.
+		var rows:=PackedVector3Array()
+		for z in 21:
+			for x in 21:
+				var at:=q-Vector2.ONE*60.+Vector2(x,z)*STEP
+				rows.append(world.surface(at,raised(at)))
+		for z in 20:
+			for x in 20:
+				var i:=z*21+x
+				g.quad("trips",rows[i],rows[i+21],rows[i+22],rows[i+1])
+		for j in 15:
+			var z:=q.y-56.+j*8.
+			var pos:=route(z)
+			if absf(pos.x-q.x)>=60. or absf(z-RIDGE.y)>570.:continue
+			var slope:=(bend(z+1.)-bend(z-1.))*.5
+			for side in [-1.,1.]:
+				var edge:=pos+Vector2(side*7.2*sqrt(1.+slope*slope),0.)
+				var foot:Vector3=world.point(edge,level(world,edge))
+				g.box("stripe",foot+UP*.43,Vector3(.14,.92,.14),IVORY)
+				g.box("stripe",foot+UP*.75,Vector3(.15,.19,.15),DARK)
+				if j==6 and absf(slope)<.5 and side*bend(z)>0.:
+					world.signboard(node,foot+UP*1.8,"‹ ‹ ‹" if side>0. else "› › ›",0.)
+					g.rod("metal",foot,foot+UP*1.8,.053,.053,DARK,5)
+		var grove:=MultiMesh.new()
+		grove.transform_format=MultiMesh.TRANSFORM_3D
+		grove.mesh=world.tree if world.low else world.Neighborhood.mesh("tree_pine")
+		grove.instance_count=8 if world.low else 26
+		var used:=0
+		for j in grove.instance_count:
+			var at:=q+Vector2(rng.randf_range(-56.,56.),rng.randf_range(-56.,56.))
+			if absf(lateral(at))<11. or absf(at.x-RIDGE.x)>286. or absf(at.y-RIDGE.y)>586.:continue
+			var foot:Vector3=world.point(at,level(world,at)-.32)
+			if j%5==0:
+				g.ball("gravel",foot,rng.randf_range(2.1,4.3),Color("96877b"),7,4,Vector3(1.,1.3,1.))
+				world.block(c,at,Vector2.ONE*2.2)
+			else:
+				var size:=rng.randf_range(.83,1.93)
+				grove.set_instance_transform(used,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),foot))
+				world.block(c,at,Vector2.ONE*.31)
+				used+=1
+		grove.visible_instance_count=used
+		var forest:=MultiMeshInstance3D.new()
+		forest.multimesh=grove
+		forest.visibility_range_end=82. if world.low else 164.
+		node.add_child(forest)
+	var mesh:MeshInstance3D=g.finish(node,"Reserve")
+	mesh.layers|=4
+
+func airfield(world:Node3D,node:Node3D,c:Vector2i,q:Vector2)->void:
+	var g:RefCounted=world.g
+	var a:Vector3=world.surface(q-Vector2.ONE*60.)
+	var b:Vector3=world.surface(q+Vector2.ONE*60.)
+	g.quad("trips",a,Vector3(a.x,0.,b.z),b,Vector3(b.x,0.,a.z))
+	var rel:=q-FIELD
+	if absf(rel.x)<1.:
+		for j in 6:
+			for side in [-1.,1.]:
+				var foot:Vector3=world.surface(q+Vector2(side*22.,j*20.-50.))
+				if absf(foot.z)<13.:continue
+				g.box("metal",foot+UP*.09,Vector3(.34,.18,.34),DARK)
+				g.ball("bulb",foot+UP*.21,.13,IVORY,6,3)
+		if absf(q.y)==540.:
+			world.signboard(node,world.surface(q+Vector2(26.,0.),2.),"RAVEN FIELD   •   1 KM",PI if q.y<0. else 0.)
+			g.rod("metal",world.surface(q+Vector2(26.,0.)),world.surface(q+Vector2(26.,0.),2.),.08,.08,DARK,6)
+	if absf(rel.x)!=120. or posmod(c.y,3)!=1:return
+	var facing:=Basis(UP,-signf(rel.x)*PI*.5)
+	var anchor:Vector3=world.surface(q)
+	g.box("metal",anchor+UP*5.,Vector3(42.,10.,36.),Color("828b8d"),facing)
+	world.block(c,q,Vector2(18.,21.))
+	for j in 12:
+		var angle:=j*PI/12.
+		var v:=Vector3(cos(angle)*21.,sin(angle)*8.,0.)
+		var w:=Vector3(cos(angle+PI/12.)*21.,sin(angle+PI/12.)*8.,0.)
+		var peak:=anchor+UP*10.
+		var e:=facing.z*18.3
+		g.quad("metal",peak+facing*v+e,peak+facing*w+e,peak+facing*w-e,peak+facing*v-e,IVORY)
+		for s in [-1.,1.]:g.tri("metal",peak+e*s,peak+facing*v+e*s,peak+facing*w+e*s,IVORY)
+	var front:=anchor+facing.z*18.1
+	for k in 8:
+		var door:=front+facing.x*(k-3.5)*4.4
+		g.box("metal",door+UP*4.64,Vector3(4.32,9.3,.17),DARK,facing)
+		g.box("window",door+UP*7.+facing.z*.1,Vector3(4.1,1.2,.12),Color("96abcd98"),facing)
+	world.signboard(node,front+UP*11.6+facing.z*.4,"HANGAR   %02d"%posmod(c.y+11,20),facing.get_euler().y)

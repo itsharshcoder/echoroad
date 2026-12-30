@@ -132,15 +132,21 @@ void fragment() {
 	float rough;
 	float ao;
 	vec3 wn = gn;
-	// Roads and authored UVs only need a single projection.
-	if (roadway || use_uv) {
-		vec2 coord = uy + delta;
+	// Axis-aligned and nearly flat walls share the single-projection path.
+	// Curved features retain full triplanar blending at silhouette changes.
+	bool planar=roadway || use_uv || max(bw.x,max(bw.y,bw.z))>.999;
+	if (planar) {
+		bool face_x=bw.x>.999 && !use_uv && !roadway;
+		bool face_z=bw.z>.999 && !use_uv && !roadway;
+		vec2 coord = (face_x?ux:(face_z?uz:uy)) + delta;
 		alb = texture(albedo_tex,coord).rgb;
 		rough = texture(rough_tex,coord).r;
 		ao = texture(ao_tex,coord).r;
 		if (use_normal) {
 			vec2 n = texture(normal_tex,coord).xy * 2. - 1.;
 			vec3 offset = vec3(n.x,0.,n.y);
+			if(face_x)offset=vec3(0.,n.y,n.x);
+			if(face_z)offset=vec3(n,0.);
 			if (use_uv) offset = mat3(INV_VIEW_MATRIX)*(TANGENT*n.x+BINORMAL*n.y);
 			wn = normalize(gn + offset * normal_strength);
 		}
@@ -149,7 +155,7 @@ void fragment() {
 		rough = texture(rough_tex, ux + delta).r * bw.x + texture(rough_tex, uy + delta).r * bw.y + texture(rough_tex, uz + delta).r * bw.z;
 		ao = texture(ao_tex, ux + delta).r * bw.x + texture(ao_tex, uy + delta).r * bw.y + texture(ao_tex, uz + delta).r * bw.z;
 	}
-	if (use_normal && !roadway && !use_uv) {
+	if (use_normal && !planar) {
 		vec3 nx = texture(normal_tex, ux + delta).xyz * 2.0 - 1.0;
 		vec3 ny = texture(normal_tex, uy + delta).xyz * 2.0 - 1.0;
 		vec3 nz = texture(normal_tex, uz + delta).xyz * 2.0 - 1.0;
@@ -166,7 +172,11 @@ void fragment() {
 	float r = clamp(rough * roughness_mul, 0.04, 1.0);
 
 	// Weathering: dirt, grime and faded sun-bleached variation.
-	float noise = texture(ao_tex, uy * 0.19 + vec2(0.17, 0.41)).r;
+	// On vertical faces the floor projection is constant in height. Use
+	// wall coordinates for downward streaks instead of repeating stripes.
+	vec2 weather_uv=mix(ux,uz,step(an.x,an.z))*vec2(.28,.071);
+	weather_uv=mix(weather_uv,uy*.19,smoothstep(.32,.82,an.y));
+	float noise = texture(ao_tex, weather_uv + vec2(0.17, 0.41)).r;
 	float grime = clamp(weathering, 0.0, 1.0) * (1.0 - smoothstep(0.0, dirt_base + 0.5, wpos.y - 0.2)) * (0.45 + 0.55 * noise);
 	float streaks = smoothstep(0.62, 0.9, noise) * clamp(weathering, 0.0, 1.0) * 0.25;
 	float dm = clamp(grime + streaks, 0.0, 0.85);
@@ -222,7 +232,7 @@ void fragment() {
 	ROUGHNESS = r;
 	METALLIC = metalness;
 	SPECULAR = specular;
-	AO = clamp(mix(ao,ao*ao,.36) * COLOR.a, .15, 1.0);
+	AO = clamp(mix(ao,ao*ao,.36) * COLOR.a*(1.-.19*grime), .15, 1.0);
 	AO_LIGHT_AFFECT = 0.3;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	if (emission_energy > 0.0) {

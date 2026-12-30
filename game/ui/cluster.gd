@@ -428,6 +428,9 @@ func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 		label(at+Vector2(0,-19),Region.NAMES[i],17,INK if i==id else WHITE,true,true,111.)
 		draw_circle(at,7.,INK)
 		draw_circle(at,4.,GOLD if i==id else WHITE)
+	for j in 60:
+		draw_line(zero+Region.Trips.route(-3000.-j*20.)*scale_map,zero+Region.Trips.route(-3020.-j*20.)*scale_map,GOLD,1.6,true)
+	draw_line(zero+Vector2(-3300.,-520.)*scale_map,zero+Vector2(-3300.,520.)*scale_map,GOLD,4.)
 	var park:=zero+Park.CENTER*scale_map
 	targets["park_symbol"]=Rect2(park-Vector2(14,17),Vector2(80,25))
 	section(Rect2(park-Vector2(12,11),Vector2(75,22)),Color("12212e"),6)
@@ -450,7 +453,9 @@ func atlas_menu(x:float,y:float)->void:
 	section(Rect2(left-24,y+28,1100,658),Color("071822f6"),24)
 	label(Vector2(left,y+96),"OPEN WORLD",43,WHITE,true)
 	action("back","RESUME",x+332,y+54,192,55)
-	action("stunt_park","STUNT PARK",x+58,y+54,252,55,true)
+	action("ridge_run","CLOUD PASS",x-222,y+54,167,55)
+	action("airstrip","AIRFIELD",x-45,y+54,142,55)
+	action("stunt_park","STUNT PARK",x+107,y+54,203,55,true)
 	atlas_chart(Vector2(left,y+125),a,pos,id)
 	draw_circle(Vector2(left+8,y+570),5.,BLUE)
 	label(Vector2(left+21,y+577),"You  /  "+("Stunt Park" if a.stunts.contains(pos) else Region.NAMES[Region.nearest(pos)]),17,BLUE,true,false,193.)
@@ -575,6 +580,15 @@ func atlas_hud(center:Vector2)->void:
 	var origin:=Vector2(W*.5-232,24)
 	section(Rect2(origin,Vector2(464,86)),Color("071826e6"))
 	var title:String=Region.TASKS[a.task] if a.task>=0 else Region.NAMES[Region.nearest(p)]
+	var reserve:=Region.Trips.kind(p)
+	if reserve>0:
+		if a.task<0:title="Cloud Pass" if reserve==1 else "Raven Field"
+		for j in 150:
+			var z:=-3000.-8.*j
+			var site:=Region.Trips.route(z) if reserve==1 else Vector2(-3300.,z+3600.)
+			if site.distance_squared_to(p)>320000.:continue
+			var next:=Region.Trips.route(z-8.) if reserve==1 else site-Vector2(0.,8.)
+			street_segment(center,orientation*(site-p),orientation*(next-p),3.8)
 	if a.task==3 and a.stage>0:title+="   %ds   %d hits left"%[ceili(a.clock),3-game.motor.hits+a.damage]
 	label(origin+Vector2(232,35),title,24,GOLD,true,true,434)
 	label(origin+Vector2(232,66),a.summary(p),19,WHITE,false,true,438)
