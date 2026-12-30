@@ -1,4 +1,5 @@
 extends RefCounted
+const UP:=Vector3.UP
 # One imported, metre-scale mesh per design. All streamed blocks share it.
 static var library:Dictionary={}
 
