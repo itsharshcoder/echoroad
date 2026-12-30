@@ -136,10 +136,13 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 		base=Vector2(snappedf(q.x,120.),floorf(q.y/120.)*120.+60.)
 		if town==10 and absf(base.x)<480. and absf(base.y+4800.)<480.:lift=.01
 		if town==3 and base.y==300.:width=9.84
-	var count:=((12 if quality==2 else 6) if night<.72 else (6 if quality==2 else 3)) if active_city else 0
+	var market:=curved or town==10
+	var count:=((14 if market else 9) if quality==2 else (7 if market else 5)) if night<.72 else (7 if market else 4)
+	if not active_city:count=0
 	pedestrian_count=count
 	for i in maxi(count,walkers.size()):
-		var t:=fposmod(elapsed*(1.23-.09*(i%3))+span*(.37+i*.69),span*4.)
+		var pace:=1.04+.054*posmod(i*5+3,8)
+		var t:=fposmod(elapsed*pace+span*(.37+i*.69),span*4.)
 		var side:=1. if i%2==0 else -1.
 		var dir:=axis if t<span*2. else -axis
 		var route:=base
@@ -164,11 +167,12 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 			var packed:=load("res://assets/lane/"+PEOPLE[i%3]+".glb") as PackedScene
 			var person:=packed.instantiate() as Node3D
 			add_child(person)
+			person.scale*=.94+.021*posmod(i*5+2,7)
 			var anim:=person.find_child("*AnimationPlayer*",true,false) as AnimationPlayer
 			if anim and anim.has_animation("Walk"):
 				anim.get_animation("Walk").loop_mode=Animation.LOOP_LINEAR
 				anim.play("Walk")
-				anim.speed_scale=.96-.07*(i%3)
+				anim.speed_scale=pace/1.28
 				anim.seek(.16*i,true)
 			players.append(anim)
 			offsets.append(Vector3.ZERO)

@@ -23,7 +23,7 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String,upper_own
 		var floor_at:=p+UP*4.82-b.z*1.98
 		g.box("market",floor_at,Vector3(8.68,2.72,4.39),Color(tone.lerp(CREAM,.57),.1),b)
 		g.box("stripe",floor_at+UP*1.44,Vector3(9.05,.22,4.81),CREAM,b)
-		var screened:=not world.low and address%4==0
+		var screened:bool=not world.low and address%4==0
 		var bays:=3 if screened else 2+address%3
 		var step:=8./bays
 		for j in bays:

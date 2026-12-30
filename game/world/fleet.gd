@@ -177,7 +177,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 	if downtown and not world.low:populate()
 	for i in street_pool.size():
 		var car:=street_pool[i]
-		if i>=12 and (not busy or town not in [2,3,4,6,7,8,10,11]):
+		if i>=12 and (not busy or not downtown):
 			car.visible=false
 			continue
 		var parked:=i==4 or i==5
@@ -211,7 +211,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 		var diff:=driver-q
 		var dist:=diff.length()
 		var was_visible:=car.visible
-		car.visible=world.Boundary.margin(q)>10. and (parked or world.task not in [4,5,6]) and (i<6 or (downtown if i>=8 else driver.distance_squared_to(centre)<250000.)) and dist<(64. if world.low else 139.) and (not world.low or i<2)
+		car.visible=world.Boundary.margin(q)>68. and (parked or world.task not in [4,5,6]) and (i<6 or (downtown if i>=8 else driver.distance_squared_to(centre)<250000.)) and dist<(64. if world.low else 139.) and (not world.low or i<2)
 		if not car.visible:continue
 		var v:=0. if parked else flow[i]
 		var direction:=Vector3(axis.x,0,axis.y)
