@@ -32,6 +32,9 @@ func stream(q:Vector2,low:bool)->void:
 		position=Vector3(q.x,SEA,q.y)
 		surf.set_shader_parameter("lite",low)
 
+func shoal(t:float)->float:
+	return smoothstep(8.,25.,absf(t-snappedf(t,600.)))*(3.6+1.95*sin(t*.14)+.85*sin(t*.52))
+
 func cliff(world:Node3D,node:Node3D,q:Vector2)->void:
 	var g:RefCounted=world.g
 	for side:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
@@ -40,17 +43,36 @@ func cliff(world:Node3D,node:Node3D,q:Vector2)->void:
 		var axis:=-side.orthogonal()
 		var rng:=RandomNumberGenerator.new()
 		rng.seed=int(edge.x*317.+edge.y*718.)
-		for j in 10:
-			var a:=edge+axis*(j*12.-60.)
-			var b:=a+axis*12.
+		var count:=20 if world.low else 40
+		var length_m:=120./float(count)
+		for j in count:
+			var a:=edge+axis*(j*length_m-60.)
+			var b:=a+axis*length_m
 			var p:Vector3=world.surface(a)
 			var r:Vector3=world.surface(b)
 			var floor_a:=Vector3(a.x,SEA-3.,a.y)
 			var floor_b:=Vector3(b.x,SEA-3.,b.y)
-			g.quad("dry_river_pebbles",p,r,floor_b,floor_a,Color("a99985"),3.,(p.y-SEA+3.)/4.)
-			if j%3==0 or world.low:continue
-			var at:=a.lerp(b,.5)+side*rng.randf_range(2.,6.)
-			g.ball("dry_river_pebbles",Vector3(at.x,SEA-.7,at.y),rng.randf_range(.68,1.67),Color("887e6e"),7,4,Vector3(1.6,1.,1.23))
+			g.quad("gravel",p,r,floor_b,floor_a,Color("a99985"),length_m/4.,(p.y-SEA+3.)/4.)
+			var t:=a.y if side.x!=0. else a.x
+			var u:=b.y if side.x!=0. else b.x
+			var width:=shoal(t)
+			var next_width:=shoal(u)
+			var outward:=Vector3(side.x,0.,side.y)
+			var toe_a:=Vector3(a.x,SEA+.04,a.y)+outward*(width+.1)
+			var toe_b:=Vector3(b.x,SEA+.04,b.y)+outward*(next_width+.1)
+			var ledge_a:=Vector3(a.x,SEA+.47,a.y)
+			var ledge_b:=Vector3(b.x,SEA+.47,b.y)
+			g.quad("sand",ledge_a,ledge_b,toe_b,toe_a,Color("d9c0a1"))
+			g.quad("gravel",toe_a,toe_b,floor_b+outward*(next_width+4.),floor_a+outward*(width+4.),Color("79695e"))
+			if absf(t-snappedf(t,600.))<9.:continue
+			var at:=a.lerp(b,.5)+side*(width+rng.randf_range(-.2,2.))
+			if j%3==0 or width>3.9:
+				var stone_size:=rng.randf_range(.65,1.68)
+				g.ball("gravel",Vector3(at.x,SEA-.31,at.y),stone_size,Color("978674"),7,4,Vector3(1.32,.79,1.54))
+			if not world.low and width>3.:
+				var base:=p-outward*1.45
+				g.ball("gravel",base-Vector3.UP*.42,1.,Color("aba091"),8,4,Vector3(1.39,.91,1.39))
+				world.block(world.tile(q),world.flat(base),Vector2.ONE*.89)
 	g.finish(node,"Rock shelf")
 
 func clear_fall(m:RefCounted)->void:
@@ -90,7 +112,7 @@ func tick(game:Node,dt:float)->void:
 			surf.set_shader_parameter("impact",Vector3(p.x,p.z,.001))
 	else:
 		depth_time+=dt
-		drift*=exp(-4.8*dt)
+		drift*=exp(-5.5*dt)
 		p.y=SEA-depth_time*1.23
 		car.rotation.x=move_toward(car.rotation.x,-.68,dt*.44)
 		car.rotation.z=move_toward(car.rotation.z,.19,dt*.16)

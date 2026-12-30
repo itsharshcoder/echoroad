@@ -804,6 +804,7 @@ func _physics_process(dt:float)->void:
 
 func step_game(dt:float)->void:
 	if atlas and atlas.coast.falling:
+		flash=move_toward(flash,0.,dt*2.4)
 		notice_time-=dt
 		atlas.coast.tick(self,dt)
 		return
@@ -1108,7 +1109,14 @@ func clear_water_capture()->void:
 
 func update_reflection()->void:
 	if not refl_on or not is_instance_valid(driver):return
-	if not review and (mode not in ["garage","drive","home","photo"] or Engine.get_process_frames()%2!=0):return
+	if not review:
+		if mode not in ["garage","drive","home","photo"]:return
+		var interval:=2
+		if OS.has_feature("android"):
+			# Avoid doubling capture work on a high-refresh display.
+			interval=clampi(roundi(Engine.max_fps/(20. if quality==1 else 30.)),1,6)
+			if mode=="drive" and absf(motor.speed)<.5:interval=mini(interval*2,12)
+		if Engine.get_process_frames()%interval!=0:return
 	# Reuse the paint camera for puddles during rain. Never bind the
 	# viewport texture to a surface visible to its own camera.
 	var wet:=atlas==null and (rain>.18 or dawn>.06) and mode in ["drive","photo"]
@@ -1687,11 +1695,14 @@ func shots()->void:
 	await take("outer_sea")
 	motor.velocity=Vector3.RIGHT*15.
 	driver.position=atlas.drive(motor,Vector3(4200.1,.004,600.))
-	for i in 51:atlas.coast.tick(self,1./60.)
+	for i in 64:atlas.coast.tick(self,1./60.)
 	camera.position=driver.position+Vector3(-6.8,3.56,5.)
 	camera.look_at(driver.position+Vector3.UP*.38)
 	await take("sinking")
 	atlas.coast.clear_fall(motor)
+	notice_time=0.
+	motor.speed=0.
+	motor.velocity=Vector3.ZERO
 	change("drive")
 	apply_quality(0)
 	driver.transform=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(4191.,.004,600.))

@@ -33,9 +33,16 @@ void fragment(){
 	if(!lite)wave+=.62*(texture(ripples,uv.yx*2.43+TIME*vec2(.008,-.029)).xy-.5);
 	float coast=min(4200.-abs(ocean.x),5400.-abs(ocean.z+1200.));
 	float ring=0.;
+	float lace=smoothstep(.017,.135,abs(wave.x-.62*wave.y));
+	float longshore=abs(ocean.x)>4188.?ocean.z:ocean.x;
+	float shoals=smoothstep(8.,25.,abs(mod(longshore+300.,600.)-300.));
+	coast+=shoals*(3.6+1.95*sin(longshore*.14)+.85*sin(longshore*.52));
 	if(impact.z>0.){
-		float r=length(ocean.xz-impact.xy)-age*3.6;
-		ring=(1.-smoothstep(.0,.65,abs(r)))*(1.-smoothstep(.3,2.2,age));
+		vec2 d=ocean.xz-impact.xy;
+		float r=length(d)-age*4.2+dot(wave,vec2(.91,1.17));
+		float crest=1.-smoothstep(.03,.47,abs(r));
+		float wake=(1.-smoothstep(.1,1.8,abs(r+.98)))*.42;
+		ring=(crest*.4+wake)*(.18+.82*lace)*(1.-smoothstep(.18,1.68,age));
 	}
 	vec3 n=normalize(vec3(wave.x,.79,wave.y));
 	float angle=clamp(1.+dot(ray,n),0.,1.);
@@ -47,6 +54,6 @@ void fragment(){
 	float white=1.-smoothstep(.02,1.85,abs(coast+wave.y*2.+sin(TIME*1.6+ocean.x*.51+ocean.z*.58)*.46));
 	float sun=pow(max(0.,dot(refl,sun_vec)),168.)*(1.-storm);
 	vec3 tint=mix(water,sky/(1.+sky*.4),fres)+vec3(1.,.77,.51)*sun;
-	tint=mix(tint,vec3(.77,.85,.81),clamp(white*.64+ring,0.,1.));
-	ALBEDO=mix(tint,vec3(.39,.54,.61),smoothstep(120.,2500.,dist)*.72)*daylight;
+	tint=mix(tint,vec3(.77,.85,.81),clamp(white*(.19+.66*lace)+ring,0.,1.));
+	ALBEDO=mix(tint,vec3(.32,.43,.52),smoothstep(120.,2500.,dist)*.72)*daylight;
 }
