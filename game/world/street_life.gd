@@ -2,6 +2,69 @@ extends Node3D
 # Keep animation and lighting budgets independent of streamed district size.
 const PEOPLE:=["woman-in-denim-jacket","man-in-hoodie","older-man-in-cardigan"]
 var walkers:Array[Node3D]=[]
+var horn_time:=0.
+var players:Array[AnimationPlayer]=[]
+var offsets:Array[Vector3]=[]
+var panic:Array[float]=[]
+var impacts:Dictionary={}
+var pedestrian_count:=0
+
+func react(game:Node,dt:float)->void:
+	horn_time=maxf(0.,horn_time-dt)
+	if not visible:return
+	var car:Node3D=game.driver
+	var motor:RefCounted=game.motor
+	var speed:float=motor.velocity.length()
+	var heading:Vector3=-car.basis.z
+	for i in walkers.size():
+		var person:=walkers[i]
+		if impacts.has(i):
+			var state:Dictionary=impacts[i]
+			state.age+=dt
+			state.velocity*=exp(-dt*4.)
+			state.origin+=state.velocity*dt
+			person.position=state.origin+Vector3.UP*(.16*sin(clampf(state.age*6.,0.,PI))+.19*smoothstep(0.,.46,state.age))
+			person.rotation=Vector3(-PI*.49*smoothstep(0.,.46,state.age),state.angle,0.)
+			person.visible=state.age<6.
+			if state.age>12. and car.position.distance_squared_to(person.position)>625.:
+				impacts.erase(i)
+				person.rotation.x=0.
+				if players[i]:players[i].play("Walk")
+			continue
+		if not person.visible:continue
+		var diff:=person.position+offsets[i]-car.position
+		if absf(diff.y)>1.65:continue
+		diff.y=0.
+		var ahead:=diff.dot(heading)*signf(motor.speed)
+		var lateral:=diff.dot(car.basis.x)
+		if absf(lateral)<1.12 and absf(ahead)<2.32 and speed>2.5:
+			if players[i]:players[i].pause()
+			impacts[i]={"age":0.,"velocity":motor.velocity.normalized()*minf(speed*.55,12.),"origin":person.position+offsets[i],"angle":motor.heading}
+			offsets[i]=Vector3.ZERO
+			motor.velocity*=.74
+			motor.hits+=1
+			motor.shake=.63
+			if game.atlas.task>=0:game.atlas.finish_job(game,false,"Pedestrian hit • Job cancelled")
+			else:game.notify("Pedestrian hit • Drive carefully",2.)
+			continue
+		var warning:=speed>3. and ahead>0. and ahead<minf(20.,speed*.86+3.) and absf(lateral)<3.
+		if warning or (horn_time>0. and diff.length_squared()<132.):
+			panic[i]=1.5
+		panic[i]=maxf(0.,panic[i]-dt)
+		var evading:=panic[i]>0.
+		var target:=Vector3.ZERO
+		if evading:
+			target=car.basis.x*(1.5 if lateral>=0. else -1.5)
+			if not warning:target=offsets[i].normalized()*1.5 if offsets[i].length_squared()>.01 else diff.normalized()
+			if target.length_squared()>.01:person.rotation.y=atan2(target.x,target.z)
+		offsets[i]=offsets[i].move_toward(target,dt*(3.45 if evading else .91))
+		person.position+=offsets[i]
+		var clip:="Run" if evading or game.rain>.56 else "Walk"
+		var anim:=players[i]
+		if anim and anim.current_animation!=clip and anim.has_animation(clip):
+			anim.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
+			anim.play(clip,.15)
+
 var blocks:Array[Vector2]=[]
 var lamps:Array[OmniLight3D]=[]
 var anchors:Dictionary={}
@@ -73,7 +136,8 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 		base=Vector2(snappedf(q.x,120.),floorf(q.y/120.)*120.+60.)
 		if town==10 and absf(base.x)<480. and absf(base.y+4800.)<480.:lift=.01
 		if town==3 and base.y==300.:width=9.84
-	var count:=(8 if quality==2 else 4) if active_city else 0
+	var count:=((12 if quality==2 else 6) if night<.72 else (6 if quality==2 else 3)) if active_city else 0
+	pedestrian_count=count
 	for i in maxi(count,walkers.size()):
 		var t:=fposmod(elapsed*(1.23-.09*(i%3))+span*(.37+i*.69),span*4.)
 		var side:=1. if i%2==0 else -1.
@@ -106,10 +170,14 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 				anim.play("Walk")
 				anim.speed_scale=.96-.07*(i%3)
 				anim.seek(.16*i,true)
+			players.append(anim)
+			offsets.append(Vector3.ZERO)
+			panic.append(0.)
 			walkers.append(person)
 			blocks.append(base)
 		blocks[i]=route
 		var walker:=walkers[i]
+		if impacts.has(i):continue
 		walker.visible=active
 		walker.process_mode=Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
 		if active:

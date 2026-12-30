@@ -37,6 +37,11 @@ var sfx:=SfxBank.new()
 var ambience:=AmbienceBed.new()
 var mode:="drive"
 var last_menu:="pause"
+const CATALOG:=["sport","hatch","rally","mustang","sedan","suv","exotic","luxury","pickup","trail","coupe","utility"]
+var garage_page:=0
+var stunt_paid:=0
+var stunt_stuck:=0.
+var ultra:=false
 var specs:Dictionary={}
 var colors:=["df0622","0b6499","ff9e19","043a32","312b43","ebddc7"]
 var benchmark:bool
@@ -112,7 +117,7 @@ var birds:Node3D
 func _ready()->void:
 	TranslationServer.set_locale("en")
 	if not review:profile.load_profile()
-	for name_id in ["sport","hatch","rally","mustang"]:
+	for name_id in CATALOG:
 		specs[name_id]=JSON.parse_string(FileAccess.get_file_as_string("res://data/"+name_id+".json"))
 	lighting()
 	add_child(road)
@@ -311,7 +316,8 @@ func tune_android(dt:float)->void:
 		viewport.scaling_3d_scale=minf(ceiling,viewport.scaling_3d_scale+.035)
 
 func apply_quality(override_tier:int=-1)->void:
-	quality=int(profile.data.quality)
+	ultra=int(profile.data.quality)==3 and override_tier<0
+	quality=mini(2,int(profile.data.quality))
 	if quality<0:quality=0 if OS.has_feature("android") and OS.get_processor_count()<8 else 1
 	if review and profile.data.quality<0:quality=2
 	if override_tier>=0:quality=override_tier
@@ -319,10 +325,10 @@ func apply_quality(override_tier:int=-1)->void:
 	driver.set_detail(quality)
 	get_viewport().mesh_lod_threshold=[4.,2.1,1.25][quality]
 	get_viewport().scaling_3d_scale=[.79,.9,1.0][quality]
-	get_viewport().msaa_3d=Viewport.MSAA_2X if quality==2 else Viewport.MSAA_DISABLED
+	get_viewport().msaa_3d=Viewport.MSAA_4X if ultra else (Viewport.MSAA_2X if quality==2 else Viewport.MSAA_DISABLED)
 	sun.shadow_enabled=quality>0
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if quality==2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance=118.0 if quality==2 else 60.0
+	sun.directional_shadow_max_distance=146. if ultra else (118.0 if quality==2 else 60.0)
 	if env:
 		env.ssao_enabled=quality==2
 		env.glow_enabled=quality>=1
@@ -333,7 +339,7 @@ func apply_quality(override_tier:int=-1)->void:
 	road.route_road.set_shader_parameter("mirror_tex",null)
 	clear_water_capture()
 	refl_on=quality>=1
-	refl_viewport.size=Vector2i(480,270) if quality==2 else Vector2i(192,108)
+	refl_viewport.size=Vector2i(800,450) if ultra else (Vector2i(480,270) if quality==2 else Vector2i(192,108))
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	for m in driver.coatings:m.set_shader_parameter("use_planar",false)
 	fleet.reach=118.0 if quality==0 else 200.0
@@ -529,9 +535,11 @@ func weather()->void:
 	road.river_mat.set_shader_parameter("sun_dir",sun_dir)
 	if atlas:atlas.bazaar.mat.set_shader_parameter("sky_tex",pano_ref)
 	for surface in [road.water,road.river_mat,road.g.mats.loggia,road.g.mats.window]:surface.set_shader_parameter("sky_tex",pano_ref)
+	fleet.busy=quality>=1 and night<.82 and rain<.85
 	fleet.lighting(pano_ref,1.-.8*night-.5*rain,rain,sun_dir)
 	if is_instance_valid(driver):
 		for mat in driver.coatings:
+			mat.set_shader_parameter("damage",minf(1.,motor.hits*.17))
 			mat.set_shader_parameter("scenery",pano_ref)
 			mat.set_shader_parameter("daylight",1.0-.8*night-.5*rain)
 			mat.set_shader_parameter("dirt",dirt)
@@ -560,7 +568,16 @@ func _notification(what:int)->void:
 
 var garage_note:=""
 func command(k:String)->void:
-	if k=="garage":garage_note=""
+	if k=="garage":
+		garage_note=""
+		garage_page=maxi(0,CATALOG.find(profile.data.car))/4
+	if k in ["next_class","prev_class"]:
+		garage_page=posmod(garage_page+(1 if k=="next_class" else -1),3)
+		hud.queue_redraw()
+		return
+	if k=="stunt_park":
+		go_park()
+		return
 	if k.begins_with("fit_") and mode=="garage":
 		var part:=k.get_slice("_",1).to_int()
 		if profile.install(part):
@@ -594,6 +611,8 @@ func command(k:String)->void:
 				enter_world(atlas.task,true)
 				return
 			"reset","checkpoint","rewind":
+				if atlas.stunts.contains(Atlas.flat(driver.position)):
+					go_park();return
 				if atlas.task==4:
 					atlas.trial.reset_car(motor)
 					command("resume");return
@@ -604,7 +623,9 @@ func command(k:String)->void:
 				if mode=="atlas":command("resume");return
 	if mode=="result" and k=="reset":return
 	if k=="horn":
-		if mode=="drive":sfx.play("horn",-3.0)
+		if mode=="drive":
+			sfx.play("horn",-3.0)
+			if atlas:atlas.life.horn_time=1.6
 		return
 	if k=="layout":sfx.play("click",-6.0);change("layout");return
 	if k=="defaults":profile.data.layout={};hud.queue_redraw();return
@@ -672,9 +693,9 @@ func command(k:String)->void:
 		"benchmark":
 			benchmark=true;timings.clear();start(-1);race_started=true;return
 		"copy":DisplayServer.clipboard_set("\n".join(report));return
-		"quality":data.quality=(int(data.quality)+2)%4-1;apply_quality()
+		"quality":data.quality=(int(data.quality)+2)%5-1;apply_quality()
 		"camera":
-			data.camera=(int(data.camera)+1)%3
+			data.camera=(int(data.camera)+1)%4
 			if mode=="drive":follow(1,true)
 		"opacity":data.opacity=[.4,.6,.8,1.][(roundi(data.opacity*5.)-1)%4]
 		"frame_cap":
@@ -684,7 +705,9 @@ func command(k:String)->void:
 		"size":data.size=1.12 if data.size==1.0 else (.85 if data.size>1 else 1.0)
 		"difficulty":data.difficulty=(int(data.difficulty)+1)%3
 		"debug":debug=not debug
-		"sport","rally","hatch","mustang":
+		"steering":data.steering=1.25 if data.steering==1. else (.75 if data.steering>1. else 1.)
+		"fov_gain":data.fov_gain=1.25 if data.fov_gain==1. else (.5 if data.fov_gain>1. else 1.)
+		var id when id in CATALOG:
 			garage_note=""
 			data.car=k;data.paint=""
 			replace_car()
@@ -721,9 +744,10 @@ func preference(k:String)->String:
 	var n:int=int(profile.data.get(k,0))
 	match k:
 		"debug":return tr("ON" if debug else "OFF")
-		"camera":return tr(["CHASE","HOOD","AERIAL"][n])
-		"quality":return tr(["ON","LOW","MEDIUM","HIGH"][n+1]) if n>=0 else "Auto"
+		"camera":return tr(["CHASE","HOOD","AERIAL","BUMPER"][n])
+		"quality":return tr(["ON","LOW","MEDIUM","HIGH","ULTRA"][n+1]) if n>=0 else "Auto"
 		"frame_cap":return "Auto" if int(profile.data.frame_cap)==0 else str(int(profile.data.frame_cap))
+		"steering","fov_gain":return str(roundi(profile.data[k]*100))+"%"
 		"opacity":return str(roundi(profile.data.opacity*100))+"%"
 		"size":return str(roundi(profile.data.size*100))+"%"
 		"difficulty":return tr(["EASY","NORMAL","HARD"][n])
@@ -788,12 +812,15 @@ func step_game(dt:float)->void:
 		if run.elapsed>=60:finish_benchmark();return
 	else:
 		motor.assist=.62 if profile.data.assist else 0.0
+		motor.steering_gain=profile.data.steering
 		motor.tick(dt,Vector3(input_x,float((gas or auto_drive) and not stop),float(stop)),drift,boost)
 	if atlas:
 		fleet.city_traffic(motor,atlas,dt)
 		atlas.verge.tick(atlas,self,dt)
 		atlas.crossing.tick(atlas,self,dt)
 		atlas.life.tick(atlas,driver.position,night,quality,dt)
+		atlas.life.react(self,dt)
+		if atlas.stunts.contains(Atlas.flat(driver.position)):park_events(dt)
 	else:fleet.traffic(motor,dt,run,start_d,benchmark)
 	frames_since_reset+=1
 	world_time+=dt
@@ -930,21 +957,73 @@ func memory(c:int,s:int,j:int,h:int)->void:
 		elif note=="BLOCK":voice.say("block")
 	if not review:profile.save()
 
+func go_park()->void:
+	city=3
+	enter_world(-1,true)
+	atlas.marker.visible=false
+	atlas.stunts.spawn(motor)
+	atlas.stream(Atlas.flat(driver.position))
+	stunt_paid=0
+	stunt_stuck=0.
+	chasing=motor.heading
+	fleet.city_traffic(motor,atlas,0.)
+	race_started=false
+	follow(1.,true)
+	notify("Stunt Park • Accelerate straight into the loop",4.)
+
+func park_events(dt:float)->void:
+	var park:Node3D=atlas.stunts
+	if park.score>stunt_paid:
+		var reward:=maxi(1,roundi((park.score-stunt_paid)*.1))
+		stunt_paid=park.score
+		profile.data.coins+=reward
+		profile.data.stunt_best=maxi(profile.data.stunt_best,park.score)
+		hud.popup("+%d COINS"%reward)
+		sfx.play("chime",-6.)
+		if not review:profile.save()
+	elif park.score<stunt_paid:stunt_paid=park.score
+	if motor.throttle>.84 and absf(motor.speed)<.45 and not park.air and not motor.braking:
+		stunt_stuck+=dt
+		if stunt_stuck>4.:go_park()
+	else:stunt_stuck=0.
+
 func follow(dt:float,snap:bool=false)->void:
 	var cam:int=profile.data.camera
-	driver.visible=cam!=1
+	driver.visible=cam!=1 and cam!=3
 	chasing=lerp_angle(chasing,motor.heading,1.0 if snap else 1.0-exp(-dt*6.5))
 	var rear:=Basis(Vector3.UP,chasing).z
 	var p:=driver.position
 	var sp:=absf(motor.speed)
-	var target_fov:=(54. if cam==0 else 60.)+clampf(sp/maxf(1.0,motor.speed_limit),0.0,1.0)*19.0+(6.0 if motor.boosting else 0.0)
+	var target_fov:=(54. if cam==0 else 60.)+clampf(sp/maxf(1.0,motor.speed_limit),0.0,1.0)*19.0*float(profile.data.fov_gain)+(6.0 if motor.boosting else 0.0)
 	camera.fov=lerpf(camera.fov,minf(82.0,target_fov),minf(1.0,dt*5.0))
+	if atlas and atlas.stunts.oriented:
+		var rig:=driver.basis.orthonormalized()
+		var seat:=Vector3(0,1.13,-.64) if cam==1 else Vector3(0,2.1,5.44)
+		if cam==3:seat=Vector3(0,.51,-2.2)
+		camera.position=p+rig*seat
+		camera.look_at(p+rig*Vector3(0,.82,-3.7),rig.y)
+		if snap:camera.reset_physics_interpolation()
+		return
+	var extra:=.32 if profile.data.car in ["suv","trail","pickup","utility"] else 0.
 	if cam==0:
-		var dist:=5.83+clampf(sp*.024,0.,1.13)
-		var target:=p+rear*dist+Vector3.UP*(1.93+motor.pitch*-1.0+motor.compression*.4)
+		var dist:=5.83+extra+clampf(sp*.024,0.,1.13)
+		var target:=p+rear*dist+Vector3.UP*(1.93+extra+motor.pitch*-1.0+motor.compression*.4)
 		if atlas and atlas.task==4:
 			var side:=1. if atlas.stage==0 else -1.
 			target=p+rear*(6.1*side)+Vector3.UP*3.15
+		if atlas and not atlas.stunts.contains(Atlas.flat(p)):
+			var pivot:=p+Vector3.UP*(1.26+extra)
+			var walls:Array=atlas.nearby_blocks(Atlas.flat(p))
+			var end:=Atlas.flat(target)
+			if atlas.tile(end)!=atlas.tile(Atlas.flat(p)) and atlas.obstacles.has(atlas.tile(end)):
+				walls+=atlas.nearby_blocks(end)
+			var sweep:=Rect2(Atlas.flat(p),end-Atlas.flat(p)).abs().grow(.25)
+			for wall:Rect2 in walls:
+				if not wall.intersects(sweep):continue
+				for step in range(1,19):
+					if wall.grow(.24).has_point(Atlas.flat(pivot.lerp(target,step/18.))):
+						target=pivot.lerp(target,(step-1.)/18.)
+						break
 		camera.position=target
 		var look:Vector3=p-rear*2.8+Vector3.UP*(.97+motor.pitch*5.2)+(-rear if atlas else road.tangent(motor.along+12))*.4
 		if atlas and atlas.task==4:look=p+Vector3.UP*.58-rear*(3. if atlas.stage==0 else -3.)
@@ -952,8 +1031,11 @@ func follow(dt:float,snap:bool=false)->void:
 		if profile.data.shake:look+=Vector3(rng.randf_range(-.2,.2),rng.randf_range(-.15,.15),0)*sh*.55
 		camera.look_at(look)
 	elif cam==1:
-		camera.position=p-rear*.62+Vector3.UP*(1.18+motor.compression)
+		camera.position=p-rear*.62+Vector3.UP*(1.18+extra+motor.compression)
 		camera.look_at(camera.position-rear*10+Vector3.UP*(motor.pitch*9-.78))
+	elif cam==3:
+		camera.position=p-rear*2.2+Vector3.UP*(.51+motor.compression)
+		camera.look_at(camera.position-rear*10+Vector3.UP*motor.pitch*9.)
 	else:
 		camera.position=p+Vector3.UP*21+rear*6.5
 		camera.look_at(p-rear*6)
@@ -1059,6 +1141,9 @@ func _process(dt:float)->void:
 		tune_android(dt)
 		if benchmark:timings.append(dt)
 		if profile.data.audio:
+			motor_audio.vehicle_class=motor.spec.body
+			motor_audio.gear=motor.gear
+			motor_audio.interior=profile.data.camera==1
 			motor_audio.volume_db=-6.0
 			motor_audio.update(motor.engine_rpm,motor.spec.pitch,motor.throttle,motor.drift,rain,motor.sand,fleet.pass_by,motor.nitro_flame,motor.squeal,clampf(absf(motor.speed)/55.0,0.0,1.0))
 			var river_amt:float=0.0
@@ -1340,13 +1425,13 @@ func shots()->void:
 	await take("pump")
 	world_time=140
 	motor.place(road.length*.018)
-	for id in ["hatch","rally","sport"]:
+	for id in ["hatch","rally","sedan","suv","exotic","luxury","pickup","trail","coupe","utility","sport"]:
 		profile.data.car=id
 		profile.data.paint=specs[id].color
 		driver.visible=false
 		replace_car()
 		if id=="sport":break
-		camera.position=driver.position+driver.basis*Vector3(3.76,1.53,-4.89 if id=="hatch" else 4.89)
+		camera.position=driver.position+driver.basis*Vector3(4.05,1.73,-5.39 if id in ["hatch","sedan","suv","exotic","luxury","utility"] else 5.39)
 		camera.look_at(driver.position+Vector3.UP*.71)
 		camera.fov=39.
 		await take(id)
@@ -1538,6 +1623,33 @@ func shots()->void:
 	apply_quality(2)
 	world_time=600.
 	await take("garden_night")
+	world_time=124.
+	go_park()
+	change("photo")
+	camera.position=Vector3(-1597,92,767)
+	camera.look_at(Vector3(-1500,0,900))
+	camera.fov=65.
+	await take("stunt_park")
+	atlas.stunts.preview_loop(motor)
+	camera.position=Vector3(-1524,8,826)
+	camera.look_at(Vector3(-1524,7,855))
+	camera.fov=48.
+	await take("stunt_loop")
+	atlas.stunts.reset()
+	city=3
+	enter_world(-1,true)
+	change("photo")
+	driver.position=Vector3(-2396.5,.004,662)
+	atlas.stream(Atlas.flat(driver.position))
+	fleet.city_traffic(motor,atlas,0.)
+	camera.position=Vector3(-2406,13,686)
+	camera.look_at(Vector3(-2361,3,641))
+	camera.fov=58.
+	await take("lemon_grove")
+	camera.position=Vector3(-2338,5,651)
+	camera.look_at(Vector3(-2311,3,684))
+	camera.fov=52.
+	await take("suburb")
 	world_time=85.
 	enter_world(7,true)
 	await take("vip")

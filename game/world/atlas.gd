@@ -1,6 +1,8 @@
 extends Node3D
 # The atlas is independent of the race spline. Tiles share materials, never collision state.
 const District=preload("res://world/districts.gd")
+const Settlements=preload("res://world/settlements.gd")
+var stunts:=preload("res://world/stunts.gd").new()
 const Neighborhood=preload("res://world/neighborhood.gd")
 const Lanes=preload("res://world/lanes.gd")
 var lanes:=Lanes.new()
@@ -90,6 +92,7 @@ static func flat(q:Vector3)->Vector2:return Vector2(q.x,q.z)
 static func point(q:Vector2,h:float=0.)->Vector3:return Vector3(q.x,h,q.y)
 
 func setup(road:Node3D)->void:
+	add_child(stunts)
 	g.mats=road.g.mats.duplicate()
 	g.mats["current"]=road.river_mat
 	for id in ["dry_river_pebbles","brown_mud_leaves_01","japanese_cedar_planks"]:
@@ -261,6 +264,7 @@ func build(c:Vector2i)->void:
 	chunks[c]=node
 	obstacles[c]=[]
 	var q:=Vector2(c)*CELL+Vector2(60,60)
+	if stunts.tile(self,node,q):return
 	var p:=surface(q)
 	var n:=nearest(q)
 	var rel:=q-centre(n)
@@ -279,7 +283,7 @@ func build(c:Vector2i)->void:
 	var residential:=city and not river and not low and not old_town and not lot and (absf(rel.y)==300. or (absf(rel.x)>=180. and posmod(c.x*7+c.y,3)==1))
 	var garden_lane:=residential and absf(rel.x)==60. and rel.y==300. and n in [1,3,5,6,7,8]
 	if garden_lane:verge.prepare()
-	elif not low:verge.dress(self,node,c,p,city,river,lot,residential)
+	elif not low and (city or river):verge.dress(self,node,c,p,city,river,lot,residential)
 	if old_town:bazaar.block(self,node,c,p)
 	elif city and not river and not low and not residential:
 		streets.streets(c,node,p,n,lot)
@@ -300,10 +304,11 @@ func build(c:Vector2i)->void:
 	elif old_town:
 		pass
 	elif city and not river:
+		var entries:Array=[]
 		for x in [-1.,1.]:
 			for z in [-1.,1.]:
 				var pos:=p+Vector3(x*25.,0.,z*25.)
-				var s:=Vector2(rng.randf_range(12.,19.),rng.randf_range(12.,19.))
+				var s:=Vector2(rng.randf_range(9.,13.6),rng.randf_range(10.,13.8))
 				var high:float=District.HEIGHT[n]
 				pos.y=height(pos.z)
 				var h:=rng.randf_range(8.,high)
@@ -311,24 +316,32 @@ func build(c:Vector2i)->void:
 					g.box("kerb",pos-UP*1.22,Vector3(s.x*2.,3.5,s.y*2.))
 				tower(pos,s,h,n,rng.randi_range(0,4))
 				block(c,flat(pos),s)
+				if not low:entries.append([pos,s,h,Vector2(x,z)])
 				if low and z>0 and x<0:signboard(node,pos+Vector3(0,2.1,s.y+.21),streets.SHOPS[n])
-		for j in 10:line(p+Vector3((j-4.5)*3.6,.016,1),.108,5.7)
+		if not low:
+			# Keep the skyline and road visible beyond the ground-floor detail.
+			var skyline:=g.finish(node,"Skyline")
+			skyline.layers|=4
+			for entry:Array in entries:
+				Settlements.podium(self,c,entry[0],entry[1],entry[2],entry[3],n)
+		Settlements.courtyard(self,c,p,n)
 	elif not river:
-		for j in 4:
-			var base:=p+Vector3(rng.randf_range(-34,34),0,rng.randf_range(-34,34))
-			var size:=rng.randf_range(4.,13.)
-			g.ball("boulder",base-UP*2.,size,Color("968572"),10,6,Vector3(1.,rng.randf_range(.53,1.48),1.))
-			block(c,flat(base),Vector2.ONE*size*.86)
+		Settlements.rural(self,node,c,q,n,rng)
 	var mesh:MeshInstance3D=g.finish(node,"District")
 	mesh.layers|=4
+	if city and not (low or lot or residential or old_town or river):
+		mesh.visibility_range_end=132.
+		mesh.visibility_range_end_margin=12.
 	if river or garden_lane:return
 	var grove:=MultiMesh.new()
 	grove.transform_format=MultiMesh.TRANSFORM_3D
 	grove.mesh=palm if n in [3,4,6,7] else tree
 	if not low and not lot and (not city or posmod(c.x*3+c.y,4)!=0):
 		grove.mesh=Neighborhood.mesh("tree_pine" if n in [0,1,9] else "tree_oak")
-	grove.instance_count=4 if lot else ((16 if not low and n in [0,6,9] else 8) if city else 16)
-	for j in grove.instance_count:
+	var amount:=4 if lot else ((16 if not low and n in [0,6,9] else 8) if city else Settlements.tree_count(c,n,low))
+	grove.instance_count=amount
+	var planted:=0
+	for j in amount:
 		var loc:=Vector2(rng.randf_range(-44,44),rng.randf_range(-44,44))
 		if city:loc=Vector2((-47 if j%2 else 47),(-41. if j%4<2 else 41.)-signf(-41. if j%4<2 else 41.)*(j/4)*18.)
 		if j>=8 and city:loc=Vector2((-46. if j%2 else 46.)-(j/12)*18.*signf(-46. if j%2 else 46.),-47. if j%4<2 else 47.)
@@ -340,10 +353,16 @@ func build(c:Vector2i)->void:
 			var along:float=[43.,14.5,44.,42.][j/4]
 			loc=Vector2(setback*(-1. if j%2 else 1.),along*(-1. if j%4<2 else 1.))
 		var tr:=q+loc
+		if city and not Settlements.vacant(self,c,tr,Vector2.ONE*.74):continue
+		if not city:
+			tr=Settlements.plant_site(self,c,q,rng,j)
+			if tr==Vector2.INF:continue
 		var size:=rng.randf_range(.73,1.27)*(1.24 if n in [0,9] else (.77 if n in [2,5] else 1.))
 		if residential:size*=.76
-		grove.set_instance_transform(j,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),surface(tr,-.11)))
+		grove.set_instance_transform(planted,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),surface(tr,-.11)))
+		planted+=1
 		block(c,tr,Vector2.ONE*.18)
+	grove.visible_instance_count=planted
 	var trees:=MultiMeshInstance3D.new()
 	trees.multimesh=grove
 	trees.layers|=4
@@ -351,9 +370,18 @@ func build(c:Vector2i)->void:
 	node.add_child(trees)
 
 func grass(q:Vector2)->bool:
+	if stunts.contains(q):return false
 	var rel:Vector2=(q-centre(nearest(q))).abs()
 	var road:Vector2=(q-q.snapped(Vector2.ONE*600.)).abs()
-	return maxf(rel.x,rel.y)>radius(nearest(q)) and minf(road.x,road.y)>10.
+	var lane:Vector2=(q-q.snapped(Vector2.ONE*240.)).abs()
+	if maxf(rel.x,rel.y)<=radius(nearest(q))+9. or minf(road.x,road.y)<=10. or minf(lane.x,lane.y)<=4.4:return false
+	var c:=tile(q)
+	var parcel:=Vector2(c)*CELL+Vector2(60,60)
+	var local:=q-parcel
+	if absf(local.y)>3.45 or absf(local.x)>Settlements.access_span(parcel.x,local.x):return true
+	var n:=nearest(parcel)
+	var suburb:=(parcel-centre(n)).abs()
+	return maxf(suburb.x,suburb.y)>=radius(n)+250. and not Settlements.has_access(c,n)
 
 func nearby_blocks(at:Vector2)->Array:
 	var key:=tile(at)
@@ -401,6 +429,7 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 	return point(pos,y+.004)
 
 func spawn(m:RefCounted,i:int)->void:
+	stunts.reset()
 	crossing.clear()
 	m.place(0)
 	var pos:=centre(i)+Vector2(3.5,91.)

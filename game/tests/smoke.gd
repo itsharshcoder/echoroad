@@ -340,6 +340,8 @@ func verify()->void:
 	check(not game.profile.install(1) and game.profile.level(1)==0,"insufficient balance")
 	data.coins=520
 	check(game.profile.install(0) and game.profile.install(0) and not game.profile.install(0) and data.coins==0,"upgrade cap")
+	game.go_park()
+	check(atlas.stunts.self_test(m),"stunt loop, drop and flight")
 	game.command("coast")
 	check(game.atlas==null and road.visible and m.free_map==null,"return to original route")
 	var path:="user://check.json"

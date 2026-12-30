@@ -198,6 +198,11 @@ func hud()->void:
 	if run.index<0 and not game.debug and not game.benchmark:
 		action("jobs",tr("JOBS"),map_p.x-84,218,168,44)
 		if not game.atlas:action("explore","OPEN WORLD",map_p.x-84,272,168,44)
+	if game.atlas and game.atlas.stunts.contains(Region.flat(game.driver.position)):
+		var park:Node3D=game.atlas.stunts
+		section(Rect2(W*.5-205,22,410,79),Color("071826de"),16)
+		label(Vector2(W*.5,53),"STUNT PARK     %d    /    BEST %d"%[park.score,game.profile.data.stunt_best],21,GOLD,true,true,385)
+		label(Vector2(W*.5,83),park.notice if not park.notice.is_empty() else "Clean landings earn coins",18,WHITE,false,true,385)
 	# Top centre banner.
 	if game.benchmark:
 		section(Rect2(W*.5-230,28,460,60))
@@ -389,6 +394,7 @@ func atlas_menu(x:float,y:float)->void:
 	section(Rect2(left-24,y+28,1100,658),Color("071822f6"),24)
 	label(Vector2(left,y+96),"OPEN WORLD",43,WHITE,true)
 	action("back","RESUME",x+332,y+54,192,55)
+	action("stunt_park","STUNT PARK",x+58,y+54,252,55,true)
 	label(Vector2(left,y+150),"Choose a city",22,BLUE,true)
 	for j in 3:
 		var mid:=Vector2(left+87+j*184,y+352)
@@ -430,11 +436,20 @@ func atlas_hud(center:Vector2)->void:
 	var district:=Region.centre(Region.nearest(p))
 	var local:=(p-district).abs()
 	var step:=120. if maxf(local.x,local.y)<Region.radius(Region.nearest(p)) else 600.
-	var zoom:=.46 if step<200. else .106
+	var zoom:=.46 if step<200. else .165
 	var town:=Region.nearest(p)
 	var market:=Region.Lanes.origin(a,town)-p
 	var in_view:=step<200. and absf(market.x)<200. and market.y> -190. and market.y<430.
 	var orientation:=Transform2D(game.motor.heading,Vector2.ZERO).scaled(Vector2.ONE*zoom)
+	if step==600.:
+		for i in range(-2,3):
+			for axis in [Vector2.RIGHT,Vector2.DOWN]:
+				var key:=snappedf(p.dot(axis),240.)+i*240.
+				var shift:float=(key-p.dot(axis))*zoom
+				if absf(shift)>82. or is_equal_approx(key,snappedf(key,600.)):continue
+				var normal:Vector2=axis.rotated(game.motor.heading)
+				var across:=normal.orthogonal()*sqrt(82.*82.-shift*shift)
+				draw_line(center+normal*shift-across,center+normal*shift+across,Color("425b65"),2.,true)
 	for i in range(-2,3):
 		for axis in [Vector2.RIGHT,Vector2.DOWN]:
 			var offset:float=(snappedf(p.dot(axis),step)+i*step-p.dot(axis))*zoom
@@ -506,9 +521,9 @@ func menu()->void:
 		c.set_border_width_all(1)
 		draw_style_box(c,Rect2(l-26,y+128,330,300))
 		var spec:Dictionary=game.profile.tuned(game.specs[data.car])
-		label(Vector2(l,y+178),str(spec.name),34,GOLD,true)
+		label(Vector2(l,y+178),str(spec.name),31,GOLD,true,false,287)
 		label(Vector2(l,y+222),str(int(spec.top))+" KM/H",24,BLUE,true)
-		label(Vector2(l,y+260),"0-100  /  %.1f s"%[minf(14.0,27.78/maxf(1.0,float(spec.drive)*.72/float(spec.mass)))],19,WHITE)
+		label(Vector2(l,y+260),str(spec.drive_type)+"  /  6 SPEED",19,WHITE)
 		label(Vector2(l,y+296),"GRIP  /  %d%%"%int(float(spec.grip)*100),19,WHITE)
 		label(Vector2(l,y+332),"MASS  /  %d kg"%int(spec.mass),19,WHITE)
 		label(Vector2(l,y+376),str(int(data.coins))+"  "+tr("COINS"),20,GOLD,true)
@@ -531,7 +546,8 @@ func menu()->void:
 		action("explore","OPEN WORLD",l+186,y+432,238)
 		action("garage",tr("GARAGE"),l,y+506,204)
 		action("settings",tr("SETTINGS"),l+220,y+506,204)
-		action("credits",tr("CREDITS"),l,y+580,424)
+		action("credits",tr("CREDITS"),l,y+580,204)
+		action("stunt_park","STUNT PARK",l+220,y+580,204)
 		return
 	label(Vector2(l,96+y),tr(mode.to_upper()),46,GOLD,true)
 	var back:="resume" if mode=="pause" else "back"
@@ -563,17 +579,21 @@ func menu()->void:
 			action("launch",tr("LAUNCH"),l,y+521,390,81,true)
 		"garage":
 			for i in 4:
-				var id:String=["sport","hatch","rally","mustang"][i]
+				var id:String=game.CATALOG[game.garage_page*4+i]
 				action(id,game.specs[id].name,l+i*248,y+570,236,68,data.car==id)
+			action("prev_class","‹",l+540,y+482,79,54)
+			label(Vector2(l+750,y+518),"CARS  %02d–%02d  /  12"%[game.garage_page*4+1,game.garage_page*4+4],20,WHITE,true,true)
+			action("next_class","›",l+887,y+482,79,54)
 			for i in 6:
 				var at:=Vector2(l+26+i*70,y+510)
 				draw_circle(at,26,WHITE if data.paint==game.colors[i] else INK)
 				draw_circle(at,21,Color(game.colors[i]))
 				targets["color"+str(i)]=Rect2(at-Vector2.ONE*27,Vector2.ONE*54)
 		"settings":
-			action("layout",tr("LAYOUT"),l,627+y,318,52)
-			action("opacity","Opacity   "+game.preference("opacity"),l+332,627+y,318,52)
-			action("frame_cap","FPS   "+game.preference("frame_cap"),l+664,627+y,318,52)
+			for j in 5:
+				var key:String=["layout","opacity","frame_cap","steering","fov_gain"][j]
+				var title:String=[tr("LAYOUT"),"Opacity","FPS","Steer","FOV"][j]
+				action(key,title+(" "+game.preference(key) if j>0 else ""),l+j*198,627+y,188,52)
 			var keys:=[["quality",tr("QUALITY")],["camera",tr("CAMERA")],["assist",tr("ASSIST")],["tilt",tr("TILT")],["auto",tr("AUTO")],["size",tr("SIZE")],["audio",tr("AUDIO")],["vibrate",tr("VIBRATE")],["shake",tr("SHAKE")],["large",tr("LARGE")],["difficulty",tr("DIFFICULTY")],["debug",tr("DEBUG")]]
 			for i in keys.size():
 				var k:String=keys[i][0]

@@ -14,6 +14,7 @@ uniform float reflection_strength = 1.0;
 uniform bool use_planar = false;
 uniform sampler2D reflection_tex : filter_linear_mipmap, repeat_disable;
 uniform mat4 reflection_matrix = mat4(1.0);
+uniform float damage = 0.0;
 uniform float dirt = 0.0;
 uniform float wetness = 0.0;
 uniform vec3 sun_dir = vec3(0.35, 0.7, 0.3);
@@ -62,7 +63,7 @@ void fragment() {
 			vec2 puv = clip.xy / clip.w * 0.5 + 0.5;
 			if (puv.x > 0.01 && puv.x < 0.99 && puv.y > 0.01 && puv.y < 0.99) {
 				vec2 edge=min(puv,1.-puv);
-				refl = mix(refl, textureLod(reflection_tex,vec2(puv.x,1.-puv.y),0.).rgb * daylight,smoothstep(.01,.16,min(edge.x,edge.y))*(fastback ? .98 : .76));
+				refl = mix(refl, textureLod(reflection_tex,vec2(puv.x,1.-puv.y),0.).rgb * daylight,smoothstep(.01,.16,min(edge.x,edge.y))*(fastback ? .98 : .91));
 			}
 		}
 	}
@@ -140,13 +141,19 @@ void fragment() {
 	float dirt_mask = clamp(dirt, 0.0, 1.0) * smoothstep(0.22, 0.95, dn * 0.6 + low * 0.8);
 	base = mix(base, vec3(0.22, 0.18, 0.13) * (0.55 + 0.5 * dn), dirt_mask * 0.72);
 
+	if (damage > .001 && !tinted) {
+		float groove = abs(fract((local_pos.y + .056*local_pos.z + .012*sin(local_pos.z*5.))*23.)-.5);
+		float worn = (1.-smoothstep(.015,.085,groove))*smoothstep(.56,1.,dn)*low*damage;
+		base = mix(base,vec3(.32,.30,.27),worn);
+		dirt_mask = max(dirt_mask,worn);
+	}
 	float wet = clamp(wetness, 0.0, 1.0);
 	ALBEDO = base * mix(1.0, 0.86, wet);
-	ROUGHNESS = tinted ? 0.07 : mix(mix(0.24, 0.62, dirt_mask), 0.09, wet * 0.7);
-	METALLIC = tinted ? 0.48 : mix(0.48, 0.15, dirt_mask);
+	ROUGHNESS = tinted ? 0.07 : mix(mix(0.175, 0.62, dirt_mask), 0.09, wet * 0.7);
+	METALLIC = tinted ? 0.48 : mix(0.66, 0.15, dirt_mask);
 	SPECULAR = 0.49;
 	CLEARCOAT = tinted ? 0.15 : 0.82;
-	CLEARCOAT_ROUGHNESS = 0.13;
+	CLEARCOAT_ROUGHNESS = 0.076;
 
 	float horizon = exp(-abs(r.y)*8.);
 	if (fastback) {

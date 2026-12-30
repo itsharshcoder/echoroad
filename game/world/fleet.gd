@@ -41,7 +41,7 @@ func build(game:Node)->void:
 	for i in 10:
 		var car:=Car.new()
 		add_child(car)
-		var spec:String=["rally","hatch","sport","hatch","sport","rally","sport","hatch",game.profile.data.car,game.profile.data.car][i]
+		var spec:String=["hatch","rally","sedan","suv","luxury","pickup","coupe","utility",game.profile.data.car,game.profile.data.car][i]
 		car.build(game.specs[spec],["ffb126","015886","8d1421","fefbf9","ffbb26","25324c","182545","ffdfb0","54eeff","b8b5ff"][i],false)
 		car.animate(0,0,false,0)
 		if i<6:
@@ -109,13 +109,14 @@ const Lanes=preload("res://world/lanes.gd")
 var phase_m:=38.
 var town_specs:Dictionary={}
 var extras:Array[Node3D]=[]
+var busy:=false
 
 func populate()->void:
 	if not extras.is_empty():return
-	for i in 4:
+	for i in 8:
 		var car:=Car.new()
 		add_child(car)
-		car.build(town_specs[["hatch","sport","rally","hatch"][i]],["b0bbb9","365047","ac503c","d4ccc1"][i],false)
+		car.build(town_specs[["trail","exotic","rally","sedan","pickup","coupe","suv","luxury"][i]],["b0bbb9","365047","ac503c","d4ccc1","304c6b","ba2119","9a998d","382433"][i],false)
 		car.visible=false
 		extras.append(car)
 		street_pool.append(car)
@@ -144,16 +145,19 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 	if downtown and not world.low:populate()
 	for i in street_pool.size():
 		var car:=street_pool[i]
+		if i>=12 and (not busy or town not in [2,3,4,6,7,8,10,11]):
+			car.visible=false
+			continue
 		var parked:=i==4 or i==5
-		var axis:=Vector2.UP if i<2 or (i>=6 and i<10) else Vector2.RIGHT
+		var axis:=Vector2.UP if i<2 or (i>=6 and i<10) or i in [12,13] else Vector2.RIGHT
 		if i%2:axis=-axis
 		var side:=axis.orthogonal()
 		var along:=driver.dot(axis)
 		var phase:=phase_m+((-105. if i==7 else 57.) if i>=6 else (75. if i>=2 else 0.))
 		var lane:=snappedf(driver.dot(side),600.)-(2. if i>=6 else 5.75)
 		if i>=8:
-			phase=phase_m+float([126.,-48.,34.,-22.][i-8])
-			lane=(hub if i<10 else hub-Vector2(0.,120.)).dot(side)-2.
+			phase=phase_m+float([126.,-48.,34.,-22.,-73.,104.,-97.,78.][i-8])
+			lane=(hub if i<10 or i in [12,13] else hub-Vector2(0.,120.)).dot(side)-2.
 		var q:=axis*(phase+snappedf(along-phase,300.))+side*lane
 		var depth:=hub.y-q.y
 		var x:=q.x-hub.x
@@ -178,15 +182,18 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 		if not was_visible:car.reset_physics_interpolation()
 		if dist<72.:car.animate(v,0,false,dt)
 		for wheel in car.wheels:wheel.visible=dist<72. or i in [6,7]
-		if parked or dt==0.:continue
-		var loudness:=clampf(1.-dist/36.,0,1)
+		if dt==0.:continue
+		# A parked chassis is solid, but makes no passing engine noise.
+		var loudness:=0. if parked else clampf(1.-dist/36.,0,1)
 		if loudness>pass_by.x:pass_by=Vector2(loudness*loudness,signf(diff.dot(axis))*(state.velocity.dot(direction)-v)*.55)
-		if dist>5.:continue
+		if dist>5.7:continue
 		# Capsules follow the heading of each chassis, including at junctions.
 		var facing:=Vector2(sin(state.heading),cos(state.heading))
-		for end in [-1.26,0.,1.26]:
+		var reach:=clampf(float(car.axle),1.16,1.68)
+		var player_reach:=clampf(float(state.car.axle),1.16,1.68)
+		for end in [-player_reach,0.,player_reach]:
 			var contact:Vector2=diff+facing*end
-			contact-=axis*clampf(contact.dot(axis),-1.26,1.26)
+			contact-=axis*clampf(contact.dot(axis),-reach,reach)
 			if contact.length_squared()>=3.61:continue
 			var normal:=Vector3(contact.x,0,contact.y).normalized()
 			if normal.is_zero_approx():normal=direction

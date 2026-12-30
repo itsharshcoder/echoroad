@@ -1,1 +1,1 @@
-{"name":"MIRA GT","body":"hatch","top":150,"mass":1050,"drive":7590,"grip":1.0,"wheelbase":2.5,"steer":39,"pitch":0.84,"color":"ff8215"}
+{"name":"MIRA GT","body":"hatch","top":150,"mass":1050,"drive":7590,"grip":1,"wheelbase":2.5,"steer":39,"pitch":0.84,"color":"b74924","drive_type":"FWD","track":0.83,"front_lens":[0.6188,0.5818,-2.178],"rear_lens":[0.6188,0.8366,2.0804]}

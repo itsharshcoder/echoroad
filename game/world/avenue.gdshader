@@ -26,6 +26,17 @@ void fragment(){
 	vec3 road=grain*(.62+.28*patch);
 	float yard=COLOR.g;
 	float curb=smoothstep(9.,9.2,d)*(1.-yard);
+	// Agricultural back roads run between the arterials and meet the same
+	// perimeter road as the town grid. All dimensions are in world metres.
+	vec2 area=clamp(floor(p/2400.+.5),vec2(-1.,-2.),vec2(1.));
+	vec2 city_abs=abs(p-area*2400.);
+	float city_radius=(area.x==0.0 && area.y== -2.0) ? 960.0 : 480.0;
+	float ring_dist=abs(max(city_abs.x,city_abs.y)-city_radius);
+	vec2 byway=abs(mod(p+120.,240.)-120.);
+	float side_dist=min(byway.x,byway.y);
+	float link=(1.-COLOR.r)*(1.-smoothstep(4.2,4.5,side_dist));
+	float boundary=(1.-COLOR.r)*(1.-smoothstep(9.,9.2,ring_dist));
+	curb*=1.-max(link,boundary);
 	vec3 ground=mix(texture(field,p*.096).rgb*vec3(.56,.65,.44),vec3(.33,.305,.27)*(.6+grain.r),COLOR.r);
 	float edge=1.-smoothstep(.066,.076+aa,abs(d-8.25));
 	float stripe=1.-smoothstep(.055,.061+aa,abs(d-.15));
@@ -35,6 +46,14 @@ void fragment(){
 	road=mix(road,vec3(.86,.83,.73),max(edge,lane)*wear*smoothstep(9.,10.,crossroad));
 	float walk=step(10.,crossroad)*step(crossroad,13.)*step(.52,fract(d*.95))*step(d,8.)*COLOR.r;
 	road=mix(road,vec3(.78,.74,.68),walk*wear);
+	float farm_lane=link*smoothstep(9.,10.,d)*(1.-boundary);
+	vec3 chip=grain*vec3(.87,.82,.72)*(.87+.28*patch);
+	chip*=1.-.17*(1.-smoothstep(.0,.48,abs(side_dist-2.1)));
+	road=mix(road,chip,farm_lane);
+	float band=(1.-smoothstep(.055,.073+aa,abs(side_dist-3.89)))*smoothstep(4.,5.,max(byway.x,byway.y));
+	road=mix(road,vec3(.89,.79,.58),wear*band*farm_lane);
+	float ringline=1.-smoothstep(.06,.08+aa,abs(ring_dist-8.25));
+	road=mix(road,vec3(.86,.83,.73),boundary*ringline*wear*smoothstep(4.,5.,d));
 	vec3 lane_base=grain*(.57+.31*patch);
 	float ink=1.-smoothstep(.06,.08+aa,abs(diag-.16));
 	ink+=1.-smoothstep(.065,.08+aa,abs(diag-7.11));

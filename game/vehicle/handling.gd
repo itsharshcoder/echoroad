@@ -4,6 +4,8 @@ extends RefCounted
 # curve and auto gearbox, Pacejka-style slip curves per axle sharing a friction
 # circle, surface grip (asphalt, cobble, sand, grass, wet), handbrake drift,
 # nitro, jumps and soft wall deflection. Wheel positions are kept for rendering.
+var steering_gain:=1.
+var slip_ratio:=0.
 var spec:Dictionary
 var free_map:Node3D
 var road:Node3D
@@ -139,7 +141,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 		surface="grass" if sand else "asphalt"
 		submerged=false
 		road_grip=(.64 if sand else 1.)*(1.-.31*wet)
-	if sand and spec.body=="rally":road_grip=maxf(road_grip,.9)
+	if sand and (spec.body=="rally" or spec.get("drive_type")=="4WD"):road_grip=maxf(road_grip,.9)
 	grip=road_grip*float(spec.grip)
 	if submerged:grip*=.72
 	# Steering assistance keeps the car pointing down the chosen lane.
@@ -156,7 +158,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 			aim=forward.signed_angle_to(look,Vector3.UP)
 		target-=clampf(aim*2.3+(offset-lane)*.061,-.84,.84)*assist*(1.0-absf(target))
 	steer=move_toward(steer,clampf(target,-1,1),dt*(4.3 if absf(target)>.05 else 6.4))
-	var wheel_angle:=steer*deg_to_rad(float(spec.steer))/(1+v*v*.00235)
+	var wheel_angle:=clampf(steer*steering_gain,-1.,1.)*deg_to_rad(float(spec.steer))/(1+v*v*.00235)
 	throttle=move_toward(throttle,input.y,dt*5.2)
 	braking=input.z>.1 or handbrake
 	boosting=power and nitro>0 and speed>2.0 and not braking
@@ -186,6 +188,18 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	# Longitudinal weight transfer (RWD squat, brake dive).
 	load_front=lerpf(load_front,clampf(.52-.46*accel/(9.81*float(spec.wheelbase)),.26,.8),dt*9.5)
 	var traction:=grip*(10.7+.0015*v*v)*(1.0+downforce)*wheel_load
+	# Drive axle load and speed determine how much torque reaches the road.
+	var layout:String=spec.get("drive_type","RWD")
+	var driven:=1.
+	if layout=="FWD":driven=load_front
+	elif layout=="RWD":driven=1.-load_front
+	var capacity:=traction*minf(1.,driven*1.63)
+	slip_ratio=move_toward(slip_ratio,maxf(0.,accel-capacity)/maxf(1.,capacity),dt*3.6)
+	if throttle>.05 and not braking:
+		accel=minf(accel,capacity+(6.2 if boosting else 0.))
+	elif not braking and v>2.:
+		accel-=signf(speed)*(.22+.77*engine_rpm)
+	if input.z>.1 and v>3. and assist>0.:accel=maxf(accel,-traction*1.07)
 	var turn:=speed*tan(wheel_angle)/float(spec.wheelbase)
 	# Yaw rate is limited by the lateral grip actually available, so the tyres never ask for more than the road can give.
 	var max_spin:=minf(2.0,traction/maxf(v,5.0))
@@ -227,15 +241,15 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	# Integrate and project onto the road spline.
 	var p:Vector3=car.position+velocity*dt
 	if free_map:
-		var moved:Vector3=free_map.drive(self,p)
+		var moved:Vector3=free_map.stunts.drive(self,p,dt,input)
 		distance_delta=moved.distance_to(car.position)
 		travelled+=distance_delta
 		car.position=moved
 		pitch=lerpf(pitch,clampf(accel*.0026,-.037,.029),dt*8.)
 		lean=lerpf(lean,clampf(-side_force*.005,-.063,.063),dt*8.)
-		car.rotation.y=heading
+		if not free_map.stunts.oriented:car.rotation.y=heading
 		car.shell.rotation=Vector3(pitch,0,lean)
-		car.shell.position.y=.009
+		car.shell.position.y=.009-.048*clampf(free_map.stunts.landing,0.,1.)
 		car.animate(speed,-wheel_angle,braking,dt)
 		engine_rpm=lerpf(engine_rpm,clampf(.18+vr*5.5-(gear-1)*.9+throttle*.06,.14,1.),dt*10.)
 		return
