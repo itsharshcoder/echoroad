@@ -335,9 +335,13 @@ func build(c:Vector2i)->void:
 		if old_town:
 			loc=Vector2((-50. if j%2 else 50.),(-30. if j%4<2 else 30.)*(1.-(j/4)*.45))
 			if absf(q.x+q.y+4920.)<.1:loc.y=signf(loc.x)*absf(loc.y)*(.63 if j%4<2 else 1.28)
-		if residential and not garden_lane and j<8:loc.y=signf(loc.y)*(10.4 if j>=4 else 42.)
+		if residential:
+			var setback:float=[42.,27.,34.,17.][j/4]
+			var along:float=[43.,14.5,44.,42.][j/4]
+			loc=Vector2(setback*(-1. if j%2 else 1.),along*(-1. if j%4<2 else 1.))
 		var tr:=q+loc
 		var size:=rng.randf_range(.73,1.27)*(1.24 if n in [0,9] else (.77 if n in [2,5] else 1.))
+		if residential:size*=.76
 		grove.set_instance_transform(j,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),surface(tr,-.11)))
 		block(c,tr,Vector2.ONE*.18)
 	var trees:=MultiMeshInstance3D.new()

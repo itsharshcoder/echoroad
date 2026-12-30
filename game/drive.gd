@@ -1454,7 +1454,7 @@ func shots()->void:
 			var yard:=root-Vector2(0.,300.)
 			driver.position=Atlas.surface(yard+Vector2(-3.,31.),.004)
 			atlas.stream(Atlas.flat(driver.position))
-			camera.position=Atlas.surface(yard+Vector2(4.,12.),2.34)
+			camera.position=Atlas.surface(yard+Vector2(4.,6.),2.34)
 			camera.look_at(Atlas.surface(yard+Vector2(27.,0.),3.55))
 			camera.fov=48.
 			world_time=112. if city==0 else 175.
