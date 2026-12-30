@@ -9,6 +9,8 @@ var lanes:=Lanes.new()
 const Geo=preload("res://core/geometry.gd")
 const CELL:=120.
 const EDGE:=4200.
+const Boundary=preload("res://world/boundary.gd")
+var coast:=Boundary.new()
 const CLOCK:=Vector2(-120.,-4800.)
 var solana:=preload("res://world/solana.gd").new()
 var homes:=preload("res://world/residences.gd").new()
@@ -94,6 +96,9 @@ static func point(q:Vector2,h:float=0.)->Vector3:return Vector3(q.x,h,q.y)
 
 func setup(road:Node3D)->void:
 	add_child(stunts)
+	add_child(coast)
+	coast.setup()
+	coast.surf.set_shader_parameter("ripples",preload("res://assets/tex/coast_sand_01_nor_gl_1k.jpg"))
 	g.mats=road.g.mats.duplicate()
 	g.mats["current"]=road.river_mat
 	for id in ["dry_river_pebbles","brown_mud_leaves_01","japanese_cedar_planks"]:
@@ -156,6 +161,7 @@ func stream(q:Vector2)->void:
 	var key:=tile(q)
 	if last==key:return
 	last=key
+	coast.stream(Vector2(key)*CELL+Vector2.ONE*60.,low)
 	var radius:=2
 	for c:Vector2i in chunks.keys():
 		if abs(c.x-key.x)>radius or abs(c.y-key.y)>radius:
@@ -268,6 +274,12 @@ func build(c:Vector2i)->void:
 	obstacles[c]=[]
 	forecourts[c]=[]
 	var q:=Vector2(c)*CELL+Vector2(60,60)
+	var shore:=Boundary.margin(q)
+	if shore<0.:return
+	if shore<120.:
+		ground(q,false,false,false)
+		coast.cliff(self,node,q)
+		return
 	if stunts.tile(self,node,q):return
 	var p:=surface(q)
 	var n:=nearest(q)
@@ -403,16 +415,13 @@ func nearby_blocks(at:Vector2)->Array:
 func drive(m:RefCounted,p:Vector3)->Vector3:
 	var pos:=flat(p)
 	stream(pos)
+	if Boundary.margin(pos)<0.:
+		coast.begin(m,pos)
+		return point(pos,height(pos.y)+.004)
 	var axis:=Vector2(sin(m.heading),cos(m.heading))
 	# Three discs follow the chassis, including the front and rear overhang.
 	for t in [0.,1.42,-1.42]:
 		var at:Vector2=pos+axis*t
-		var bound:=at.clamp(Vector2.ONE*(-EDGE+1.)+Vector2(0,-2400),Vector2.ONE*(EDGE-1.))
-		if at!=bound:
-			var normal:Vector2=(bound-at).normalized()
-			m.crash(point(normal),absf(flat(m.velocity).dot(normal)))
-			pos+=bound-at
-			at=bound
 		var radial:=at-CLOCK
 		if radial.length_squared()<21.16:
 			var outward:=radial.normalized()
@@ -436,6 +445,7 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 
 func spawn(m:RefCounted,i:int)->void:
 	stunts.reset()
+	coast.clear_fall(m)
 	crossing.clear()
 	m.place(0)
 	var pos:=centre(i)+Vector2(3.5,91.)

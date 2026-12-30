@@ -14,7 +14,8 @@ func init(owner:Node3D)->void:
 	g=owner.g
 
 func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String,upper_owned:bool=false)->void:
-	var kind:=posmod(word.hash(),5)
+	var address:=posmod(roundi(p.x*3.+p.z*7.)+seed_id,17)
+	var kind:=posmod(word.hash()+(0 if world.low else address),5)
 	var palette:=["a54e36","2e6561","9c6a39","434661","967054","853d58","385669","59643d","9d775d","865139"]
 	var tone:=Color(palette[posmod(word.hash()+roundi(p.x+p.z),palette.size())])
 	var raised:=not upper_owned and kind in [3,4]
@@ -22,20 +23,33 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String,upper_own
 		var floor_at:=p+UP*4.82-b.z*1.98
 		g.box("market",floor_at,Vector3(8.68,2.72,4.39),Color(tone.lerp(CREAM,.57),.1),b)
 		g.box("stripe",floor_at+UP*1.44,Vector3(9.05,.22,4.81),CREAM,b)
-		for j in 4:
-			var glass:=floor_at+b.z*2.24+b.x*(j-1.5)*2.
-			g.box("market",glass,Vector3(1.53,1.65,.11),Color("425867",.3),b)
-			g.box("stripe",glass+UP*.94+b.z*.13,Vector3(1.85,.11,.42),CREAM,b)
+		var bays:=2+address%3
+		var step:=8./bays
+		for j in bays:
+			var glass:=floor_at+b.z*2.24+b.x*((j+.5)*step-4.)
+			g.box("market",glass,Vector3(step-.48,1.65,.11),Color("425867",.3),b)
+			g.box("stripe",glass+UP*.94+b.z*.13,Vector3(step-.15,.11,.42),CREAM,b)
 		if kind==3:
 			g.rod("stripe",floor_at+UP*1.49,floor_at+UP*2.82,1.14,1.02,IRON,10)
 		else:
 			g.box("stripe",floor_at+UP*1.88,Vector3(5.3,.81,2.76),tone,b)
+	elif not upper_owned and not world.low and address%2==0:
+		var roof:=p+UP*3.52-b.z*2.
+		var ridge:=roof+UP*(1.05+.18*(address%4))
+		var eave:=b.x*4.48
+		for side:float in [-1.,1.]:
+			var edge:=roof+b.z*2.38*side
+			g.quad("roof",edge-eave*side,edge+eave*side,ridge+eave*side,ridge-eave*side,tone.darkened(.24))
+			var end:=roof+eave*side
+			g.tri("stripe",end+b.z*2.38*side,end-b.z*2.38*side,ridge+eave*side,CREAM)
 	g.box("plaster" if kind%2 else "brick",p+UP*1.67-b.z*2.,Vector3(8.7,3.44,4.46),tone.lerp(CREAM,.35),b)
 	g.box("metal",p+UP*3.46-b.z*2.,Vector3(8.91,.15,4.61),tone.darkened(.28),b)
+	var entrance:=1 if kind in [0,1,3] else (2 if address%2 else 0)
 	for j in 3:
 		var pane:=p+b.x*(j-1)*2.72
-		g.box("window",pane+UP*1.44+b.z*.24,Vector3(2.57,2.66,.06),Color("d6b48c98"),b)
-		g.box("wood",pane+UP*.19+b.z*.45,Vector3(2.68,.22,.47),CREAM,b)
+		var sill:=.065 if j==entrance else (.55 if kind%2 else .28)
+		g.box("window",pane+UP*(1.39+sill*.5)+b.z*.24,Vector3(2.57,2.78-sill,.06),Color("d6b48c98"),b)
+		g.box("wood",pane+UP*sill*.5+b.z*.45,Vector3(2.68,sill,.47),CREAM,b)
 	# The return walls are the first faces visible from the driver's seat.
 	if not world.low:
 		for side:float in [-1.,1.]:
@@ -48,11 +62,12 @@ func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String,upper_own
 			g.box("window",pane+b.x*side*.07,Vector3(.04,1.89,2.21),Color("9daca59a"),b)
 			g.box("metal",pane+b.x*side*.105,Vector3(.05,1.96,.062),IRON,b)
 			g.box("kerb",pane-UP*1.04,Vector3(.42,.13,2.51),CREAM,b)
-		var door:=p+UP*1.44+b.z*.32
+		var middle:=p+UP*1.44+b.z*.32
+		var door:=middle+b.x*(entrance-1)*2.72
 		g.box("metal",door,Vector3(.063,2.48,.065),IRON,b)
 		g.box("metal",door+b.x*.16+UP*.02,Vector3(.043,.61,.08),CREAM,b)
 		for side:float in [-1.,1.]:
-			g.box("wood",door+b.x*side*1.345,Vector3(.112,2.6,.14),TIMBER,b)
+			g.box("wood",middle+b.x*side*1.345,Vector3(.112,2.6,.14),TIMBER,b)
 	var lip:=p+UP*2.69+b.z*1.63
 	var top:=p+UP*3.17+b.z*.22
 	if kind==2 or kind==4:

@@ -68,8 +68,8 @@ void vertex() {
 		wp.z += sin(TIME * 2.6 + ph * 1.3) * sway * 0.5 * w;
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
 	}
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	wpos = wp;
+	wnrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
 float height_at(vec2 uv) {
@@ -79,8 +79,10 @@ float height_at(vec2 uv) {
 void fragment() {
 	vec3 gn = normalize(wnrm);
 	vec3 an = abs(gn);
-	vec3 vdir = normalize(CAMERA_POSITION_WORLD - wpos);
-	vec3 bw = pow(an, vec3(4.0));
+	float metres = length(CAMERA_POSITION_WORLD - wpos);
+	vec3 vdir = (CAMERA_POSITION_WORLD - wpos) / max(.001,metres);
+	vec3 bw = an*an;
+	bw *= bw;
 	float bwsum = max(bw.x + bw.y + bw.z, 0.0001);
 	bw /= bwsum;
 
@@ -96,7 +98,8 @@ void fragment() {
 
 	// Steep parallax occlusion along the dominant projection axis.
 	vec2 delta = vec2(0.0);
-	if (use_pom) {
+	float relief_fade = 1.-smoothstep(7.,23.,metres);
+	if (use_pom && relief_fade>.001) {
 		vec2 vproj;
 		vec2 base;
 		if (an.x >= an.y && an.x >= an.z) {
@@ -109,9 +112,8 @@ void fragment() {
 			vproj = -vec2(vdir.x, vdir.y) / max(an.z, 0.3);
 			base = uz;
 		}
-		float layers = max(pom_steps, 1.0);
-		vec2 step_uv = vproj * pom_depth / layers;
-		float depth = 0.0;
+		float layers = clamp(pom_steps, 1.0, 12.0);
+		vec2 step_uv = vproj * pom_depth * relief_fade / layers;
 		float cur = 0.0;
 		vec2 duv = base;
 		float h = height_at(duv);
@@ -126,11 +128,28 @@ void fragment() {
 		delta = duv - base;
 	}
 
-	vec3 alb = texture(albedo_tex, ux + delta).rgb * bw.x + texture(albedo_tex, uy + delta).rgb * bw.y + texture(albedo_tex, uz + delta).rgb * bw.z;
-	float rough = texture(rough_tex, ux + delta).r * bw.x + texture(rough_tex, uy + delta).r * bw.y + texture(rough_tex, uz + delta).r * bw.z;
-	float ao = texture(ao_tex, ux + delta).r * bw.x + texture(ao_tex, uy + delta).r * bw.y + texture(ao_tex, uz + delta).r * bw.z;
+	vec3 alb;
+	float rough;
+	float ao;
 	vec3 wn = gn;
-	if (use_normal) {
+	// Roads and authored UVs only need a single projection.
+	if (roadway || use_uv) {
+		vec2 coord = uy + delta;
+		alb = texture(albedo_tex,coord).rgb;
+		rough = texture(rough_tex,coord).r;
+		ao = texture(ao_tex,coord).r;
+		if (use_normal) {
+			vec2 n = texture(normal_tex,coord).xy * 2. - 1.;
+			vec3 offset = vec3(n.x,0.,n.y);
+			if (use_uv) offset = mat3(INV_VIEW_MATRIX)*(TANGENT*n.x+BINORMAL*n.y);
+			wn = normalize(gn + offset * normal_strength);
+		}
+	} else {
+		alb = texture(albedo_tex, ux + delta).rgb * bw.x + texture(albedo_tex, uy + delta).rgb * bw.y + texture(albedo_tex, uz + delta).rgb * bw.z;
+		rough = texture(rough_tex, ux + delta).r * bw.x + texture(rough_tex, uy + delta).r * bw.y + texture(rough_tex, uz + delta).r * bw.z;
+		ao = texture(ao_tex, ux + delta).r * bw.x + texture(ao_tex, uy + delta).r * bw.y + texture(ao_tex, uz + delta).r * bw.z;
+	}
+	if (use_normal && !roadway && !use_uv) {
 		vec3 nx = texture(normal_tex, ux + delta).xyz * 2.0 - 1.0;
 		vec3 ny = texture(normal_tex, uy + delta).xyz * 2.0 - 1.0;
 		vec3 nz = texture(normal_tex, uz + delta).xyz * 2.0 - 1.0;
@@ -141,7 +160,7 @@ void fragment() {
 	}
 
 	// Avoid high-frequency normal sparkle where a pixel spans many texels.
-	float far_mix = smoothstep(8.,48.,length(CAMERA_POSITION_WORLD - wpos));
+	float far_mix = smoothstep(8.,48.,metres);
 	wn = normalize(mix(wn,gn,far_mix*.78));
 	vec3 col = alb * tint * COLOR.rgb;
 	float r = clamp(rough * roughness_mul, 0.04, 1.0);

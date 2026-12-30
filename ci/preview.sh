@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mkdir -p out
+python3 ci/play_preset.py --code 3 --version 1.0.1
 curl -fsSL --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o engine.zip
 echo 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  engine.zip' | sha256sum -c -
 unzip -q engine.zip
@@ -20,7 +21,7 @@ export LIBGL_ALWAYS_SOFTWARE=1
 timeout 840 xvfb-run -a -s "-screen 0 1600x900x24" "$g" --verbose --audio-driver Dummy --fixed-fps 60 --quit-after 400 -- --review > ../out/drive.log 2>&1
 tail -30 ../out/drive.log
 if grep -E 'ERROR:|SCRIPT ERROR' ../out/drive.log; then exit 1; fi
-for name in sedan suv exotic luxury pickup trail coupe utility stunt_park stunt_loop suburb lemon_grove cedar_house modern_home grocer low_curve solana_curve pinecrest bellavista ironbridge aurelia red_mesa laguna port_azure kingswell devgarh low_market low_coast low_echo low_valley open_world regions yard ramp_run bridge river_lights hill homes crossing garden_drive garden_mobile garden_night vip race tuning low_world doon ghanta bazaar_night rajpur low_doon mustang fastback mustang_coast palm_row mustang_dusk terrace rescue utilities fuel pump hatch rally waterfront promenade daybreak pass_by coast highway market shops arcade monsoon speed rematch storm rain beach valley river night hero rear drift garage settings map controls; do test -s "../out/$name.png"; done
+for name in low_shore outer_sea sinking sedan suv exotic luxury pickup trail coupe utility stunt_park stunt_loop suburb lemon_grove cedar_house modern_home grocer low_curve solana_curve pinecrest bellavista ironbridge aurelia red_mesa laguna port_azure kingswell devgarh low_market low_coast low_echo low_valley open_world regions yard ramp_run bridge river_lights hill homes crossing garden_drive garden_mobile garden_night vip race tuning low_world doon ghanta bazaar_night rajpur low_doon mustang fastback mustang_coast palm_row mustang_dusk terrace rescue utilities fuel pump hatch rally waterfront promenade daybreak pass_by coast highway market shops arcade monsoon speed rematch storm rain beach valley river night hero rear drift garage settings map controls; do test -s "../out/$name.png"; done
 timeout 240 "$g" --headless --verbose --script res://tests/smoke.gd >> ../out/drive.log 2>&1
 tail -30 ../out/drive.log
 grep -q 'RESULT PASS' ../out/drive.log

@@ -318,7 +318,8 @@ func tune_android(dt:float)->void:
 func apply_quality(override_tier:int=-1)->void:
 	ultra=int(profile.data.quality)==3 and override_tier<0
 	quality=mini(2,int(profile.data.quality))
-	if quality<0:quality=0 if OS.has_feature("android") and OS.get_processor_count()<8 else 1
+	var mobile_budget:=OS.has_feature("android") and (OS.get_processor_count()<8 or RenderingServer.get_video_adapter_name().to_lower().contains("mali-g68"))
+	if quality<0:quality=0 if mobile_budget else 1
 	if review and profile.data.quality<0:quality=2
 	if override_tier>=0:quality=override_tier
 	slow_windows=0;fast_windows=0;frame_count=0;sample_seconds=0.
@@ -352,6 +353,7 @@ func apply_quality(override_tier:int=-1)->void:
 	if smoke_l:smoke_l.amount=[12,18,26][quality]
 	if smoke_r:smoke_r.amount=[12,18,26][quality]
 	Engine.max_fps=60 if review else frame_limit(DisplayServer.screen_get_refresh_rate(),int(profile.data.frame_cap))
+	if mobile_budget and profile.data.frame_cap==0:Engine.max_fps=mini(Engine.max_fps,60)
 
 func notify(key:String,sec:float=2.4)->void:
 	notice=tr(key)
@@ -530,8 +532,15 @@ func weather()->void:
 	atmosphere.set_shader_parameter("night_sky",preload(HDR_NIGHT))
 	if night>0.:env.background_energy_multiplier=lerpf(1.17-.67*rain-.58*golden-.16*dawn,.79,night)
 	atmosphere.set_shader_parameter("cloud",rain)
+	atmosphere.set_shader_parameter("wind_phase",.026*sin(Time.get_ticks_msec()*.000023))
 	atmosphere.set_shader_parameter("dusk",golden+dawn*.29)
 	road.water.set_shader_parameter("sun_dir",sun_dir)
+	if atlas and atlas.coast.visible:
+		var sea:ShaderMaterial=atlas.coast.surf
+		sea.set_shader_parameter("sky_map",pano_ref)
+		sea.set_shader_parameter("sun_vec",sun_dir)
+		sea.set_shader_parameter("storm",rain)
+		sea.set_shader_parameter("daylight",1.-.85*night-.24*rain+.18*rain*night)
 	road.river_mat.set_shader_parameter("sun_dir",sun_dir)
 	if atlas:atlas.bazaar.mat.set_shader_parameter("sky_tex",pano_ref)
 	for surface in [road.water,road.river_mat,road.g.mats.loggia,road.g.mats.window]:surface.set_shader_parameter("sky_tex",pano_ref)
@@ -794,6 +803,10 @@ func _physics_process(dt:float)->void:
 	step_game(dt)
 
 func step_game(dt:float)->void:
+	if atlas and atlas.coast.falling:
+		notice_time-=dt
+		atlas.coast.tick(self,dt)
+		return
 	var input_x:float=float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D) or hud.held("right"))-float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A) or hud.held("left"))
 	if profile.data.tilt:input_x=clampf(input_x+Input.get_gravity().x*.22,-1,1)
 	var gas:bool=hud.held("gas") or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
@@ -821,6 +834,9 @@ func step_game(dt:float)->void:
 		motor.steering_gain=profile.data.steering
 		motor.tick(dt,Vector3(input_x,float((gas or auto_drive) and not stop),float(stop)),drift,boost)
 	if atlas:
+		if atlas.coast.falling:
+			if atlas.task>=0:atlas.finish_job(self,false,"Vehicle lost at sea")
+			return
 		fleet.city_traffic(motor,atlas,dt)
 		atlas.verge.tick(atlas,self,dt)
 		atlas.crossing.tick(atlas,self,dt)
@@ -1002,6 +1018,12 @@ func follow(dt:float,snap:bool=false)->void:
 	var sp:=absf(motor.speed)
 	var target_fov:=(54. if cam==0 else 60.)+clampf(sp/maxf(1.0,motor.speed_limit),0.0,1.0)*19.0*float(profile.data.fov_gain)+(6.0 if motor.boosting else 0.0)
 	camera.fov=lerpf(camera.fov,minf(82.0,target_fov),minf(1.0,dt*5.0))
+	if atlas and atlas.coast.falling:
+		driver.visible=true
+		camera.position=p+rear*7.2+Vector3.UP*3.3
+		camera.position.y=maxf(camera.position.y,1.64)
+		camera.look_at(p)
+		return
 	if atlas and atlas.stunts.oriented:
 		var rig:=driver.basis.orthonormalized()
 		var seat:=Vector3(0,1.13,-.64) if cam==1 else Vector3(0,2.1,5.44)
@@ -1656,6 +1678,26 @@ func shots()->void:
 	camera.look_at(Vector3(-2311,2.8,682))
 	camera.fov=48.
 	await take("suburb")
+	driver.transform=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(4195.,.004,600.))
+	motor.heading=-PI*.5
+	atlas.stream(Atlas.flat(driver.position))
+	camera.position=Vector3(4187.,3.3,596.)
+	camera.look_at(Vector3(4198.,.92,600.))
+	camera.fov=52.
+	await take("outer_sea")
+	motor.velocity=Vector3.RIGHT*15.
+	driver.position=atlas.drive(motor,Vector3(4200.1,.004,600.))
+	for i in 51:atlas.coast.tick(self,1./60.)
+	camera.position=driver.position+Vector3(-6.8,3.56,5.)
+	camera.look_at(driver.position+Vector3.UP*.38)
+	await take("sinking")
+	atlas.coast.clear_fall(motor)
+	change("drive")
+	apply_quality(0)
+	driver.transform=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(4191.,.004,600.))
+	atlas.stream(Atlas.flat(driver.position))
+	await take("low_shore")
+	apply_quality(2)
 	world_time=85.
 	enter_world(7,true)
 	await take("vip")

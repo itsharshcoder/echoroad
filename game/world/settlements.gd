@@ -51,23 +51,28 @@ static func podium(world:Node3D,c:Vector2i,site:Vector3,s:Vector2,h:float,corner
 	var g:RefCounted=world.g
 	var frame:=Basis(UP,PI if corner.y>0. else 0.)
 	var door:=site+frame.z*(s.y+.06)
-	var material:="brick" if n in [0,2,5,10] else "plaster"
-	var warm:=Color(world.District.COLORS[n][1]).lerp(LIGHT,.42)
-	var w:=minf(6.8,s.x*.61)
+	var variant:=posmod(c.x*19+c.y*31+int(corner.x)*2+int(corner.y)*3+n,7)
+	var material:="brick" if n in [0,2,5,10] or variant==2 else "plaster"
+	var warm:=Color(world.District.COLORS[n][variant%2]).lerp(LIGHT,.19+.072*variant)
+	var w:=minf(6.8,s.x*(.42+.035*variant))
 	g.box(material,door+UP*1.8,Vector3(2.*w,3.6,.78),warm,frame)
 	g.box("window",door+UP*1.49+frame.z*.41,Vector3(w,2.81,.099),Color("90b7beac"),frame)
 	g.box("stripe",door+UP*1.46+frame.z*.473,Vector3(.089,2.9,.12),STEEL,frame)
-	g.box("stripe",door+UP*3.24+frame.z*1.47,Vector3(w*2.14,.26,3.34),STEEL,frame)
-	g.box("bulb",door+UP*3.084+frame.z*2.93,Vector3(w*1.43,.061,.097),LIGHT,frame)
+	var reach:=2.97 if variant%2==0 else 1.43
+	g.box("stripe",door+UP*3.24+frame.z*reach*.5,Vector3(w*2.14,.26,reach+.29),STEEL,frame)
+	g.box("bulb",door+UP*3.084+frame.z*reach,Vector3(w*1.43,.061,.097),LIGHT,frame)
 	for side in [-1.,1.]:
-		var post:Vector3=door+frame.z*2.49+frame.x*w*side*.91
-		g.rod("stripe",post-UP*.35,post+UP*3.2,.17,.12,LIGHT,7)
-		world.block(c,world.flat(post),Vector2.ONE*.17)
-		var joinery:Vector3=site+frame.x*s.x*.67*side+frame.z*s.y
-		g.box("stripe",joinery+UP*h*.5,Vector3(.24,h,.34),warm,frame)
-	var wing:=site+Vector3(-corner.x*(s.x+1.64),0.,corner.y*1.3)
+		var post:Vector3=door+frame.z*(reach-.47)+frame.x*w*side*.91
+		if variant%2==0:
+			g.rod("stripe",post-UP*.35,post+UP*3.2,.17,.12,LIGHT,7)
+			world.block(c,world.flat(post),Vector2.ONE*.17)
+		else:
+			g.box(material,post-frame.z*.74+UP*1.53,Vector3(.63,3.15,1.27),warm,frame)
+		var joinery:Vector3=site+frame.x*w*.91*side+frame.z*s.y
+		g.box("stripe",joinery+UP*h*.5,Vector3(.24,h,.56),warm,frame)
+	var wing:=site+Vector3(-corner.x*(s.x+1.64),0.,corner.y*(variant-3)*.83)
 	var span:=minf(6.1,s.y*.55)
-	var roof:=minf(h-.51,4.16+float(posmod(c.y+int(corner.x)+n,3))*2.6)
+	var roof:=minf(h-.51,4.16+float(variant%3)*2.6)
 	g.box(material,wing+UP*(roof*.5-.38),Vector3(3.8,roof+.76,span*2.),warm)
 	g.box("stripe",wing+UP*roof,Vector3(4.23,.28,span*2.+.66),STEEL)
 	world.block(c,world.flat(wing),Vector2(1.9,span))
@@ -75,12 +80,14 @@ static func podium(world:Node3D,c:Vector2i,site:Vector3,s:Vector2,h:float,corner
 		var pane:=wing+Vector3(-corner.x*1.96,2.09,(i-1)*span*.61)
 		g.box("window",pane,Vector3(.11,1.74,span*.44),Color("a9bfcaab"))
 		g.box("stripe",pane+UP*.99,Vector3(.63,.12,span*.5),LIGHT)
-	if n in [1,3,4,6,8] and h>11.:
-		for f in 2:
-			var at:=door+UP*(4.44+f*3.37)+frame.z*.62
-			g.box("stripe",at,Vector3(w*1.81,.18,1.89),warm,frame)
-			g.box("window",at+UP*.57+frame.z*.91,Vector3(w*1.79,.92,.077),Color("8aabbc80"),frame)
-			g.box("stripe",at+UP*1.06+frame.z*.91,Vector3(w*1.84,.07,.094),STEEL,frame)
+	if n in [1,3,4,6,8] and h>9.:
+		for f in mini(4,floori((h-5.8)/3.37)+1):
+			var shift:float=(-.38 if f%2 else .38) if variant>3 else 0.
+			var span_x:=w*(1.02 if variant>3 else 1.81)
+			var at:=door+UP*(4.44+f*3.37)+frame.z*.62+frame.x*shift*w
+			g.box("stripe",at,Vector3(span_x,.18,1.89),warm,frame)
+			g.box("window",at+UP*.57+frame.z*.91,Vector3(span_x-.02,.92,.077),Color("8aabbc80"),frame)
+			g.box("stripe",at+UP*1.06+frame.z*.91,Vector3(span_x+.03,.07,.094),STEEL,frame)
 
 static func courtyard(world:Node3D,c:Vector2i,p:Vector3,n:int)->void:
 	var g:RefCounted=world.g
@@ -244,6 +251,7 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 		var house:bool=j in [1,5] and grade<.15 and not world.low and n not in [2,4]
 		if house:
 			var id:int=world.District.HOME[n][(seed_id+int(j==5))%2]
+			if j==5 and seed_id%3==0:id=(id+1+n%4)%6
 			var size:Vector3=world.solana.place(node,world.solana.HOUSES[id],pos-UP*.09,facing.get_euler().y,7.6,140.)
 			half=Vector2(size.x,size.z)*.50
 			world.block(c,at,half)

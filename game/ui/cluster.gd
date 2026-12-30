@@ -143,7 +143,8 @@ func touch(id:int,pos:Vector2,down:bool,moving:bool=false)->void:
 			if key in ["left","right","gas","brake","nitro","drift"]:pointers[id]=key
 			elif not moving:
 				pointers.clear();targets.clear()
-				game.command("job"+key.right(1) if key.begins_with("pin") else key)
+				if key=="park_symbol":game.command("stunt_park")
+				else:game.command("job"+key.right(1) if key.begins_with("pin") else key)
 			return
 	if moving and game.mode!="layout":pointers[id]=""
 
@@ -385,6 +386,61 @@ func draw_map(center:Vector2,r:float,full:bool)->void:
 	draw_colored_polygon([pos+Vector2(0,-15),pos+Vector2(11,12),pos+Vector2(0,7),pos+Vector2(-11,12)],BLUE)
 
 const Region=preload("res://world/atlas.gd")
+const Park=preload("res://world/stunts.gd")
+const LAND:=Rect2(-Region.EDGE,-Region.EDGE-2400.,Region.EDGE*2.,Region.EDGE*2.+2400.)
+const SEA:=Color("0d405a")
+
+func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
+	var land:=Rect2(origin+Vector2(43,21),Vector2(454,378))
+	var scale_map:=land.size/LAND.size
+	var zero:=land.position-LAND.position*scale_map
+	section(Rect2(origin,Vector2(540,420)),SEA,15)
+	for i in [15.,8.]:
+		draw_rect(land.grow(i),Color("5fd5d530"),false,1.)
+	draw_rect(land.grow(3.),Color("7fc6bc"))
+	draw_rect(land,Color("24453e"))
+	var north:=origin+Vector2(21,42)
+	label(north,"N",15,WHITE,true,true)
+	draw_colored_polygon([north+Vector2(0,6),north+Vector2(6,23),north+Vector2(0,20),north+Vector2(-6,23)],WHITE)
+	# The road grid, city footprints, driver and goals share one projection.
+	for i in 12:
+		var extent:=scale_map*Region.radius(i)
+		draw_rect(Rect2(zero+Region.centre(i)*scale_map-extent,extent*2.),Color("455960"))
+	var links:=PackedVector2Array()
+	for i in range(-10,7):
+		var h:=zero.y+i*600.*scale_map.y
+		links.append(Vector2(land.position.x,h))
+		links.append(Vector2(land.end.x,h))
+		if i>=-6:
+			var v:=zero.x+i*600.*scale_map.x
+			links.append(Vector2(v,land.position.y))
+			links.append(Vector2(v,land.end.y))
+	draw_multiline(links,Color("87a79a66"),1.)
+	if a.marker.visible:
+		var pin:=zero+a.goal*scale_map
+		var driver:=zero+pos*scale_map
+		if driver.distance_to(pin)>20.:draw_dashed_line(driver,pin,GOLD,2.,6.)
+	for i in 12:
+		var at:=zero+Region.centre(i)*scale_map
+		var tab:=Rect2(at-Vector2(60,40),Vector2(120,29))
+		targets["city_"+str(i)]=tab.grow_individual(3.,4.,3.,17.)
+		section(tab,GOLD if i==id else Color("0a202cf0"),7)
+		label(at+Vector2(0,-19),Region.NAMES[i],17,INK if i==id else WHITE,true,true,111.)
+		draw_circle(at,7.,INK)
+		draw_circle(at,4.,GOLD if i==id else WHITE)
+	var park:=zero+Park.CENTER*scale_map
+	targets["park_symbol"]=Rect2(park-Vector2(14,17),Vector2(80,25))
+	section(Rect2(park-Vector2(12,11),Vector2(75,22)),Color("12212e"),6)
+	draw_arc(park,6.,0.,TAU,20,GOLD,2.,true)
+	label(park+Vector2(11,5),"Stunts",14,GOLD,true)
+	if a.marker.visible:
+		var goal:=zero+a.goal*scale_map
+		draw_arc(goal,10.,0.,TAU,24,GOLD,3.,true)
+	var you:=zero+pos*scale_map
+	draw_circle(you,8.,INK)
+	draw_circle(you,5.,BLUE)
+	var facing:=Vector2.UP.rotated(-game.motor.heading)
+	draw_colored_polygon([you+facing*16.,you+facing*7.+facing.orthogonal()*4.,you+facing*7.-facing.orthogonal()*4.],BLUE)
 
 func atlas_menu(x:float,y:float)->void:
 	var a:Region=game.atlas
@@ -395,17 +451,13 @@ func atlas_menu(x:float,y:float)->void:
 	label(Vector2(left,y+96),"OPEN WORLD",43,WHITE,true)
 	action("back","RESUME",x+332,y+54,192,55)
 	action("stunt_park","STUNT PARK",x+58,y+54,252,55,true)
-	label(Vector2(left,y+150),"Choose a city",22,BLUE,true)
-	for j in 3:
-		var mid:=Vector2(left+87+j*184,y+352)
-		draw_line(mid-Vector2.UP*138,mid+Vector2.UP*138,Color("58737b"),4)
-	for j in 4:
-		draw_line(Vector2(left+86,y+213+j*92),Vector2(left+456,y+213+j*92),Color("58737b"),4)
-	for i in 12:
-		var row:=(i/3+1)%4
-		action("city_"+str(i),Region.NAMES[i],left+(i%3)*184,y+183+row*92,174,61,id==i)
-	draw_circle(Vector2(left+87,y+249)+((pos+Vector2(2400,4800))/2400.)*Vector2(184,92),7,BLUE)
-	label(Vector2(left,y+572),"You are near "+Region.NAMES[Region.nearest(pos)],20,BLUE)
+	atlas_chart(Vector2(left,y+125),a,pos,id)
+	draw_circle(Vector2(left+8,y+570),5.,BLUE)
+	label(Vector2(left+21,y+577),"You  /  "+("Stunt Park" if a.stunts.contains(pos) else Region.NAMES[Region.nearest(pos)]),17,BLUE,true,false,193.)
+	if a.marker.visible:
+		draw_arc(Vector2(left+234,y+570),6.,0.,TAU,16,GOLD,2.,true)
+		label(Vector2(left+246,y+577),"Goal",17,GOLD,true)
+	label(Vector2(left+440,y+577),"Tap a city to select",17,MUTED,false,true,194.)
 	action("coastal_jobs","COASTAL JOBS",left,y+598,257,55)
 	action("coast","RETURN TO COAST",left+268,y+598,270,55)
 	var r:=x+57.
@@ -429,6 +481,19 @@ func street_segment(center:Vector2,start:Vector2,end:Vector2,width:float)->void:
 	var hi:=minf(span,end.dot(dir))
 	if hi>lo:draw_line(center+foot+dir*lo,center+foot+dir*hi,Color("859da0"),width,true)
 
+func coast_mask(center:Vector2,p:Vector2,zoom:float)->void:
+	# Mask the road grid with a circular segment at each visible coast.
+	for axis:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+		var edge:=LAND.end if axis.x+axis.y>0. else LAND.position
+		var distance:float=(edge-p).dot(axis)*zoom
+		if distance>84.9:continue
+		var angle:float=axis.angle()+game.motor.heading
+		var span:=acos(clampf(distance/85.,-1.,1.))
+		var arc:=PackedVector2Array()
+		for j in 25:arc.append(center+Vector2.from_angle(angle+span*(j/12.-1.))*85.)
+		draw_colored_polygon(arc,SEA)
+		draw_line(arc[0],arc[-1],Color("75bebe"),1.4,true)
+
 func atlas_hud(center:Vector2)->void:
 	var a:Region=game.atlas
 	var p:=Region.flat(game.driver.position)
@@ -437,6 +502,7 @@ func atlas_hud(center:Vector2)->void:
 	var local:=(p-district).abs()
 	var step:=120. if maxf(local.x,local.y)<Region.radius(Region.nearest(p)) else 600.
 	var zoom:=.46 if step<200. else .165
+	if a.stunts.contains(p):zoom=.46
 	var town:=Region.nearest(p)
 	var market:=Region.Lanes.origin(a,town)-p
 	var in_view:=step<200. and absf(market.x)<200. and market.y> -190. and market.y<430.
@@ -484,6 +550,17 @@ func atlas_hud(center:Vector2)->void:
 			var hi:=minf(span,hub.dot(dir)+reach)
 			if hi>lo:draw_line(center+foot+dir*lo,center+foot+dir*hi,Color("799297"),5,true)
 		if hub.length()<78.:draw_arc(center+hub,5,0.,TAU,16,GOLD,2.,true)
+	coast_mask(center,p,zoom)
+	var yard:=orientation*(Park.CENTER-p)
+	if yard.length()<82.+110.*zoom:
+		var half_size:=Vector2(90.,62.)
+		var last:=yard+orientation*half_size
+		for turn:Vector2 in [Vector2(-90,62),-half_size,Vector2(90,-62),half_size]:
+			var corner:=yard+orientation*turn
+			street_segment(center,last,corner,2.6)
+			last=corner
+		var loop:=yard+orientation*Region.flat(Park.Data.LOOP)
+		if loop.length()<77.:draw_arc(center+loop,4.,0.,TAU,16,GOLD,2.,true)
 	draw_colored_polygon([center+Vector2(0,-12),center+Vector2(-8,8),center+Vector2(8,8)],WHITE)
 	if a.marker.visible:
 		var target:Vector2=(a.goal-p).rotated(game.motor.heading)*zoom

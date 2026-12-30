@@ -355,6 +355,18 @@ func verify()->void:
 	traffic_car.visible=true
 	for frame in 100:game.fleet.approach(0,Vector2(0,-5.),1./60.)
 	check(game.fleet.flow[0]<.01,"traffic stops behind driver")
+	for shore:Vector2 in [Vector2(4201.,600.),Vector2(-4201.,-4201.),Vector2(0.,-6601.),Vector2(0.,4201.),Vector2(4201.,4201.)]:
+		m.velocity=Vector3.ZERO
+		m.car.position=atlas.drive(m,atlas.point(shore))
+		check(atlas.coast.visible and atlas.coast.falling,"sea boundary "+str(shore))
+		var went_under:=false
+		for frame in 520:
+			atlas.coast.tick(game,1./60.)
+			if m.submerged:went_under=true
+			if not atlas.coast.falling:break
+		check(went_under and not atlas.coast.falling and atlas.Boundary.margin(atlas.flat(m.car.position))>15.,"shore recovery "+str(shore))
+	atlas.spawn(m,3)
+	check(not atlas.coast.visible,"no inland sea draw")
 	game.command("coast")
 	check(game.atlas==null and road.visible and m.free_map==null,"return to original route")
 	var path:="user://check.json"

@@ -6,13 +6,17 @@ uniform float blend = 0.;
 uniform vec3 sun_dir = vec3(0.,.25,-.968);
 uniform float dusk;
 uniform float cloud;
+uniform float wind_phase = 0.;
 uniform float dark;
 uniform float foothills;
 uniform sampler2D night_sky : source_color, filter_linear, repeat_enable;
 
 void sky() {
-	vec3 sky = texture(panorama, SKY_COORDS).rgb;
-	if (blend>.0) sky=mix(sky,texture(alternate,SKY_COORDS).rgb,blend);
+	// Offset only high clouds so the photographed horizon and stars stay fixed.
+	vec2 sky_uv=SKY_COORDS;
+	sky_uv.x+=wind_phase*smoothstep(.02,.32,EYEDIR.y);
+	vec3 sky = texture(panorama, sky_uv).rgb;
+	if (blend>.0) sky=mix(sky,texture(alternate,sky_uv).rgb,blend);
 	// Tame highlights in the exposures before adding a single light source.
 	float glow = max(sky.r,max(sky.g,sky.b));
 	sky *= mix(1., 1./(1.+(.38-.18*dark)*glow), smoothstep(.67,2.65,glow));
@@ -38,7 +42,7 @@ void sky() {
 		vec3 detail=min(stars*.16,vec3(.39))*smoothstep(.02,.26,alt);
 		sky=mix(sky,blue+(detail+lunar)*(1.-.93*cloud),smoothstep(0.,1.,dark));
 	}
-	if(foothills>.01 && EYEDIR.y<.42){
+	if(foothills>.01 && EYEDIR.y<.28){
 		float t=atan(EYEDIR.x,EYEDIR.z);
 		for(int k=0;k<3;k++){
 			float j=float(k);
@@ -49,8 +53,12 @@ void sky() {
 			vec3 stone=mix(vec3(.48,.56,.63),vec3(.17,.285,.293),j*.45)*(.8+.25*slope);
 			stone=mix(stone,vec3(.032,.061,.103),dark);
 			stone=mix(stone,sky,.36*clamp(1.-EYEDIR.y*3.,.12,.75));
-			float windows=step(.992,fract(sin(dot(floor(vec2(t*291.,EYEDIR.y*264.)),vec2(71.,91.)))*4316.));
-			stone+=windows*dark*vec3(.5,.31,.16)*smoothstep(.0,.018,height-EYEDIR.y);
+			if(dark>.01){
+				float town=.5+.25*cos(a*21.+EYEDIR.y*54.)+.25*sin(a*9.-EYEDIR.y*38.);
+				float light=fract(sin(dot(floor(vec2(a*291.,EYEDIR.y*264.)),vec2(71.,91.)))*4316.);
+				float windows=step(1.-.043*smoothstep(.52,.92,town),light);
+				stone+=windows*dark*vec3(.5,.31,.16)*smoothstep(.0,.018,height-EYEDIR.y);
+			}
 			sky=mix(sky,stone,foothills*mask*(.58+j*.16));
 		}
 	}

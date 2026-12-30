@@ -21,12 +21,62 @@ const WINDOW:=[2.25,3.1,2.,3.45,1.85,2.58,3.6,2.7,2.3,2.1,2.5,2.4]
 const HOME:=[[5,4],[2,4],[3,1],[0,2],[2,0],[1,3],[4,0],[3,2],[0,5],[5,1],[1,4],[1,5]]
 const COLORS:=[["70513e","374b43"],["d1bc9a","718999"],["8e4939","536269"],["d29468","f0dbac"],["304956","839ca5"],["b96142","d39963"],["437b68","b3bb86"],["32768d","d9d5ba"],["c69b65","796050"],["654533","96755c"],["aa6045","e2b579"],["edac68","b85839"]]
 
+# Alternate rooflines use the existing material batches. Keep all overhangs
+# inside the frontage setback and avoid extra roof clutter on distant LODs.
+static func hip(g:RefCounted,top:Vector3,s:Vector2,pitch:float,tint:Color)->void:
+	var x:=Vector3.RIGHT*(s.x+.43)
+	var z:=Vector3.BACK*(s.y+.43)
+	var ridge:=top+UP*pitch
+	var half:=x*.43
+	for sign_x:float in [-1.,1.]:
+		var end:=top+x*sign_x
+		g.tri("roof",end+z*sign_x,end-z*sign_x,ridge+half*sign_x,tint.darkened(.1))
+		var edge:=top+z*sign_x
+		g.quad("roof",edge-x*sign_x,edge+x*sign_x,ridge+half*sign_x,ridge-half*sign_x,tint)
+	g.box("stripe",top,Vector3(x.x*2.,.27,z.z*2.),IRON)
+
+static func terrace(g:RefCounted,top:Vector3,s:Vector2,key:int,tone:Color,detail:bool)->void:
+	var side:=1. if key%2 else -1.
+	var base:=top+Vector3(s.x*.23*side,0.,s.y*.19)
+	var size:=Vector3(s.x*1.13,2.96,s.y*.87)
+	g.box("stripe",base+UP*1.48,size,tone.darkened(.18))
+	g.box("stripe",base+UP*3.03,Vector3(size.x+.79,.22,size.z+.79),TRIM)
+	if not detail:return
+	var face:=base-Vector3.BACK*size.z*.5
+	g.box("window",face+UP*1.52,Vector3(size.x*.87,2.32,.12),Color("83a6b49b"))
+	for k in 4:g.box("stripe",face+UP*1.48+Vector3.RIGHT*(k-1.5)*size.x*.218,Vector3(.12,2.93,.22),IRON)
+	var shade:=face-Vector3.BACK*2.8
+	for end:float in [-1.,1.]:
+		g.box("stripe",shade+Vector3.RIGHT*end*size.x*.41+UP*1.44,Vector3(.17,2.86,.17),IRON)
+	g.box("stripe",shade+UP*2.88,Vector3(size.x,.15,.14),IRON)
+	for j in 7:
+		g.box("stripe",shade+Vector3((j-3)*size.x*.154,2.95,1.36),Vector3(.27,.16,3.61),tone)
+
 static func crown(world:Node3D,p:Vector3,s:Vector2,h:float,n:int,style:int,tone:Color)->void:
 	var g:RefCounted=world.g
 	var top:=p+UP*h
 	var span:=minf(s.x,s.y)
 	var wide:=Vector3(s.x*1.94,.31,s.y*1.94)
 	var detail:bool=not world.low
+	var key:=posmod(roundi(p.x*11.+p.z*23.+h*19.)+style,11)
+	if detail and n in [0,1,3,6,7,8,9,10,11] and key in [1,4,8]:
+		var tile:=Color("904833") if n in [3,6,10,11] else Color("485451")
+		hip(g,top,s,span*(.23+.026*key),tile.lerp(tone,.19))
+		return
+	if n!=2 and key in [0,3,6]:
+		terrace(g,top,s,key,tone,detail)
+		return
+	if n==2 and key<6:
+		var width:=s.x*2./3.
+		var z:=Vector3.BACK*s.y*.94
+		for j in 3:
+			var a:=top+Vector3.RIGHT*(width*j-s.x)
+			var b:=a+Vector3.RIGHT*width+UP*2.4
+			g.quad("metal",a+z,b+z,b-z,a-z,tone)
+			g.quad("stripe",b-z,b+z,b+z-UP*2.4,b-z-UP*2.4,Color("61838c"))
+			g.tri("stripe",a+z,b+z-UP*2.4,b+z,IRON)
+			g.tri("stripe",a-z,b-z,b-z-UP*2.4,IRON)
+		return
 	match n:
 		0,9,10:
 			world.streets.gable(p,s,h,Color("354b40") if n==0 else (Color("96422f") if n==9 else Color("555562")))
