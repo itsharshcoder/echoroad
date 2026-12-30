@@ -96,7 +96,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,zone:int)->void:
 		for j in grove.instance_count:
 			var at:=q+Vector2(rng.randf_range(-56.,56.),rng.randf_range(-56.,56.))
 			if absf(lateral(at))<11. or absf(at.x-RIDGE.x)>286. or absf(at.y-RIDGE.y)>586.:continue
-			var foot:Vector3=world.point(at,level(world,at)-.32)
+			var foot:Vector3=world.point(at,level(world,at)-.62)
 			if j%5==0:
 				g.ball("gravel",foot,rng.randf_range(2.1,4.3),Color("96877b"),7,4,Vector3(1.,1.3,1.))
 				world.block(c,at,Vector2.ONE*2.2)
@@ -129,11 +129,25 @@ func airfield(world:Node3D,node:Node3D,c:Vector2i,q:Vector2)->void:
 		if absf(q.y)==540.:
 			world.signboard(node,world.surface(q+Vector2(26.,0.),2.),"RAVEN FIELD   •   1 KM",PI if q.y<0. else 0.)
 			g.rod("metal",world.surface(q+Vector2(26.,0.)),world.surface(q+Vector2(26.,0.),2.),.08,.08,DARK,6)
-	if absf(rel.x)!=120. or posmod(c.y,3)!=1:return
+	if absf(rel.x)!=120.:return
+	if rel.x>0. and q.y==300.:
+		var tower:Vector3=world.surface(q-Vector2(48.,0.))
+		world.block(c,world.flat(tower),Vector2.ONE*4.3)
+		g.rod("kerb",tower,tower+UP*19.,4.3,2.85,IVORY,12)
+		g.rod("metal",tower+UP*18.,tower+UP*20.4,3.2,6.4,DARK,12)
+		g.rod("kerb",tower+UP*20.4,tower+UP*20.9,6.4,6.4,IVORY,12)
+		g.rod("window",tower+UP*20.9,tower+UP*24.,5.2,6.25,Color("94bdcb98"),12)
+		for j in 12:
+			var axis:=Vector3(cos(j*TAU/12.),0.,sin(j*TAU/12.))
+			g.rod("metal",tower+UP*20.9+axis*5.2,tower+UP*24.+axis*6.25,.105,.105,DARK,5)
+		g.rod("metal",tower+UP*24.,tower+UP*24.6,6.8,6.8,DARK,12)
+		g.rod("metal",tower+UP*24.6,tower+UP*30.,.16,.08,IVORY,6)
+		g.ball("bulb",tower+UP*30.,.22,IVORY,5,3)
+	if posmod(c.y,3)!=0:return
 	var facing:=Basis(UP,-signf(rel.x)*PI*.5)
-	var anchor:Vector3=world.surface(q)
+	var anchor:Vector3=world.surface(q-Vector2(signf(rel.x)*39.,0.))
 	g.box("metal",anchor+UP*5.,Vector3(42.,10.,36.),Color("828b8d"),facing)
-	world.block(c,q,Vector2(18.,21.))
+	world.block(c,world.flat(anchor),Vector2(18.,21.))
 	for j in 12:
 		var angle:=j*PI/12.
 		var v:=Vector3(cos(angle)*21.,sin(angle)*8.,0.)

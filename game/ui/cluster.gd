@@ -512,7 +512,21 @@ func atlas_hud(center:Vector2)->void:
 	var market:=Region.Lanes.origin(a,town)-p
 	var in_view:=step<200. and absf(market.x)<200. and market.y> -190. and market.y<430.
 	var orientation:=Transform2D(game.motor.heading,Vector2.ZERO).scaled(Vector2.ONE*zoom)
-	if step==600.:
+	var reserve:=Region.Trips.kind(p)
+	if reserve>0:
+		var base:=Region.Trips.RIDGE if reserve==1 else Region.Trips.FIELD
+		var start:=maxf(-600.,p.y-base.y-544.)
+		for j in 136:
+			var z:=start+8.*j
+			if z>=600.:break
+			var site:=Region.Trips.route(z+base.y) if reserve==1 else base+Vector2(0,z)
+			var end_site:=Region.Trips.route(minf(z+8.,600.)+base.y) if reserve==1 else base+Vector2(0,minf(z+8.,600.))
+			street_segment(center,orientation*(site-p),orientation*(end_site-p),3.8)
+		for side in [-1.,1.]:
+			street_segment(center,orientation*(base-p+Vector2(side*300.,600.)),orientation*(base-p+Vector2(side*300.,-600.)),3.)
+			street_segment(center,orientation*(base-p+Vector2(300.,side*600.)),orientation*(base-p+Vector2(-300.,side*600.)),3.)
+		if reserve==2:street_segment(center,orientation*(base-p+Vector2(-300,0)),orientation*(base-p+Vector2(300,0)),3.)
+	if step==600. and reserve==0:
 		for i in range(-2,3):
 			for axis in [Vector2.RIGHT,Vector2.DOWN]:
 				var key:=snappedf(p.dot(axis),240.)+i*240.
@@ -522,6 +536,7 @@ func atlas_hud(center:Vector2)->void:
 				var across:=normal.orthogonal()*sqrt(82.*82.-shift*shift)
 				draw_line(center+normal*shift-across,center+normal*shift+across,Color("425b65"),2.,true)
 	for i in range(-2,3):
+		if reserve>0:break
 		for axis in [Vector2.RIGHT,Vector2.DOWN]:
 			var offset:float=(snappedf(p.dot(axis),step)+i*step-p.dot(axis))*zoom
 			if absf(offset)>80.:continue
@@ -573,6 +588,9 @@ func atlas_hud(center:Vector2)->void:
 		if pin.length()>15.:draw_dashed_line(center+pin.normalized()*13.,center+pin,GOLD,2.6,6.)
 		draw_circle(center+pin,6,GOLD)
 	if a.task<0:
+		if reserve>0 and not a.marker.visible:
+			section(Rect2(W*.5-130,24,260,51),Color("061421cf"),14)
+			label(Vector2(W*.5,57),"Cloud Pass" if reserve==1 else "Raven Field",21,WHITE,true,true,244)
 		if a.marker.visible:
 			section(Rect2(W*.5-160,24,320,51),Color("061421cf"),14)
 			label(Vector2(W*.5,57),a.summary(p),21,WHITE,true,true,294)
@@ -580,15 +598,6 @@ func atlas_hud(center:Vector2)->void:
 	var origin:=Vector2(W*.5-232,24)
 	section(Rect2(origin,Vector2(464,86)),Color("071826e6"))
 	var title:String=Region.TASKS[a.task] if a.task>=0 else Region.NAMES[Region.nearest(p)]
-	var reserve:=Region.Trips.kind(p)
-	if reserve>0:
-		if a.task<0:title="Cloud Pass" if reserve==1 else "Raven Field"
-		for j in 150:
-			var z:=-3000.-8.*j
-			var site:=Region.Trips.route(z) if reserve==1 else Vector2(-3300.,z+3600.)
-			if site.distance_squared_to(p)>320000.:continue
-			var next:=Region.Trips.route(z-8.) if reserve==1 else site-Vector2(0.,8.)
-			street_segment(center,orientation*(site-p),orientation*(next-p),3.8)
 	if a.task==3 and a.stage>0:title+="   %ds   %d hits left"%[ceili(a.clock),3-game.motor.hits+a.damage]
 	label(origin+Vector2(232,35),title,24,GOLD,true,true,434)
 	label(origin+Vector2(232,66),a.summary(p),19,WHITE,false,true,438)

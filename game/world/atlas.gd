@@ -168,6 +168,23 @@ func set_detail(reduced:bool,q:Vector2)->void:
 	last=Vector2i(999,999)
 	stream(q)
 
+# Prebuild one hidden tile per interval, closest to the predicted lane first.
+# Limit speculative work to a single extra row, including after sharp turns.
+func anticipate(pos:Vector2,velocity:Vector2)->void:
+	if velocity.length_squared()<100. or chunks.size()>=30 or tile(pos)!=last:return
+	var future:=tile(pos+velocity*.66)
+	var delta:=future-last
+	if delta==Vector2i.ZERO:return
+	if absf(velocity.x)>absf(velocity.y) and delta.x!=0:delta.y=0
+	elif delta.y!=0:delta.x=0
+	var side:=Vector2i(-delta.y,delta.x)
+	for offset:int in [0,1,-1,2,-2]:
+		var key:=last+delta*3+side*offset
+		if chunks.has(key):continue
+		build(key)
+		chunks[key].visible=false
+		break
+
 func stream(q:Vector2)->void:
 	var key:=tile(q)
 	if last==key:return
@@ -185,6 +202,7 @@ func stream(q:Vector2)->void:
 		for z in range(-radius,radius+1):
 			var c:=key+Vector2i(x,z)
 			if not chunks.has(c):build(c)
+			else:chunks[c].visible=true
 
 func block(c:Vector2i,q:Vector2,s:Vector2)->void:
 	obstacles[c].append(Rect2(q-s,s*2.))

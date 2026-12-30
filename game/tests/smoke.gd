@@ -373,11 +373,28 @@ func verify()->void:
 		var expected_y:float=atlas.wheel_ground(route_site)
 		var driven:Vector3=atlas.drive(m,atlas.point(route_site,expected_y))
 		check(atlas.flat(driven).distance_to(route_site)<.02 and absf(driven.y-expected_y)<.01 and not atlas.grass(route_site),"unbroken ridge lane")
+	m.car.position=atlas.point(Vector2(3300.,-3600.),atlas.wheel_ground(Vector2(3300.,-3600.)))
+	game.fleet.city_traffic(m,atlas,.016)
+	for vehicle:Node3D in game.fleet.street_pool:
+		if vehicle.visible:check(absf(vehicle.position.x-3300.)>290.,"no traffic below pass")
 	game.command("airstrip")
+	atlas.stream(Vector2(-3300.,505.))
+	for n in 6:atlas.anticipate(Vector2(-3300.,505.),Vector2(0.,-80.))
+	check(atlas.chunks.size()==30,"bounded high-speed preload")
+	atlas.stream(Vector2(-3300.,475.))
+	check(atlas.chunks.size()==25,"predicted row activated")
+	for chunk:Node3D in atlas.chunks.values():check(chunk.visible,"no hidden gaps")
 	for sample in 141:
 		var runway_site:=Vector2(-3300.,560.-8.*sample)
 		var here:Vector3=atlas.drive(m,atlas.point(runway_site))
 		check(atlas.flat(here).distance_to(runway_site)<.01 and not atlas.grass(runway_site),"clear runway")
+	m.car.position=Vector3(-3300.,.004,475.)
+	m.velocity=Vector3.FORWARD*m.speed_limit
+	for frame in 480:
+		atlas.anticipate(atlas.flat(m.car.position),atlas.flat(m.velocity))
+		m.tick(1./60.,Vector3.UP,false,false)
+		if frame%30==0:await process_frame
+	check(m.car.position.z<200. and absf(m.car.position.x+3300.)<1. and m.car.position.is_finite(),"high speed runway stream")
 	game.command("coast")
 	check(game.atlas==null and road.visible and m.free_map==null,"return to original route")
 	var path:="user://check.json"

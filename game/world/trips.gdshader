@@ -30,9 +30,9 @@ void fragment(){
 	vec3 grain=texture(pavement,p*.19).rgb;
 	vec3 moss=texture(field,p*.108).rgb;
 	float patch=texture(field,p*.012).r;
-	vec3 soil=texture(crags,p*.098).rgb;
+	vec3 soil=texture(crags,p*.098).rgb*vec3(.72,.71,.72);
 	float mask=smoothstep(-.09,.53,road+(moss.r-.4)*.42);
-	vec3 turf=mix(moss*vec3(.48,.62,.47)*(.77+patch),soil,smoothstep(.0,.12,incline+patch*.046));
+	vec3 turf=mix(moss*vec3(.48,.62,.47)*(.77+patch),soil,smoothstep(.035,.29,incline+patch*.046));
 	vec3 terrain=mix(soil*.8,turf,smoothstep(.25,2.7,road+patch));
 	float line=1.-smoothstep(.08,.1+aa,abs(across-radius+.54));
 	float divider=(1.-smoothstep(.09,.115+aa,abs(across-.14)))*(ridge?1.:step(7.,mod(p.y,26.)));
@@ -40,7 +40,8 @@ void fragment(){
 		line=max(line,step(1.4,mod(across,3.2)));
 	}
 	vec3 paint=mix(vec3(.84,.8,.7),vec3(.97,.62,.18),float(ridge)*divider);
-	vec3 asphalt=mix(grain*(.64+.18*patch),paint,max(line,divider)*(.45+.46*grain.r)*smoothstep(9.,12.,junction));
+	float tyre=(1.-smoothstep(.19,.51,abs(across-(ridge?2.4:4.3))))*(ridge?.07:.18);
+	vec3 asphalt=mix(grain*(.64+.18*patch-tyre),paint,max(line,divider)*(.45+.46*grain.r)*smoothstep(9.,12.,junction));
 	ALBEDO=mix(asphalt*(1.-wetness*.32),terrain,mask);
 	ROUGHNESS=mix(.73-.46*wetness+.13*grain.r,.92,mask);
 }

@@ -211,7 +211,9 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 		var diff:=driver-q
 		var dist:=diff.length()
 		var was_visible:=car.visible
-		car.visible=world.Boundary.margin(q)>68. and (parked or world.task not in [4,5,6]) and (i<6 or (downtown if i>=8 else driver.distance_squared_to(centre)<250000.)) and dist<(64. if world.low else 139.) and (not world.low or i<2)
+		var reserve:int=world.Trips.kind(q)
+		var interior:=reserve!=0 and absf(q.x-(3300. if reserve==1 else -3300.))<290. and absf(q.y-(-3600. if reserve==1 else 0.))<590.
+		car.visible=not interior and world.Boundary.margin(q)>68. and (parked or world.task not in [4,5,6]) and (i<6 or (downtown if i>=8 else driver.distance_squared_to(centre)<250000.)) and dist<(64. if world.low else 139.) and (not world.low or i<2)
 		if not car.visible:continue
 		var v:=0. if parked else flow[i]
 		var direction:=Vector3(axis.x,0,axis.y)

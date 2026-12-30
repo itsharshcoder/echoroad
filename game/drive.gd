@@ -843,6 +843,8 @@ func step_game(dt:float)->void:
 		if atlas.coast.falling:
 			if atlas.task>=0:atlas.finish_job(self,false,"Vehicle lost at sea")
 			return
+		if frames_since_reset%3==0:
+			atlas.anticipate(Atlas.flat(driver.position),Atlas.flat(motor.velocity))
 		fleet.city_traffic(motor,atlas,dt)
 		atlas.verge.tick(atlas,self,dt)
 		atlas.crossing.tick(atlas,self,dt)
@@ -1726,6 +1728,7 @@ func shots()->void:
 	camera.fov=48.
 	await take("suburb")
 	go_trip(false)
+	notice_time=0.
 	await take("runway")
 	go_trip(true)
 	change("photo")
@@ -1734,8 +1737,8 @@ func shots()->void:
 	driver.position=Atlas.point(bend_site,atlas.wheel_ground(bend_site)+.004)
 	driver.look_at(Atlas.point(ahead_site,atlas.wheel_ground(ahead_site)+.004))
 	atlas.stream(bend_site)
-	var viewpoint:=Atlas.Trips.route(-3285.)
-	camera.position=Atlas.point(viewpoint,atlas.wheel_ground(viewpoint)+3.25)
+	var viewpoint:=bend_site+(bend_site-ahead_site).normalized()*7.3
+	camera.position=Atlas.point(viewpoint,atlas.wheel_ground(bend_site)+2.61)
 	camera.look_at(Atlas.point(ahead_site,atlas.wheel_ground(ahead_site)+1.9))
 	camera.fov=61.
 	await take("ridge")
@@ -1751,6 +1754,11 @@ func shots()->void:
 	camera.look_at(Vector3(4187.,1.,601.))
 	camera.fov=54.
 	await take("outer_sea")
+	camera.position=Vector3(4189.,5.6,612.)
+	camera.look_at(Vector3(4172.,.41,656.))
+	camera.fov=62.
+	await take("tideline")
+	camera.fov=54.
 	motor.velocity=Vector3.RIGHT*15.
 	driver.position=atlas.drive(motor,Vector3(4200.1,.004,600.))
 	for i in 64:atlas.coast.tick(self,1./60.)

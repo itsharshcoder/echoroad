@@ -60,7 +60,7 @@ void sky() {
 			float ravine=sin(37.*a+EYEDIR.y*17.)+.43*cos(119.*a+EYEDIR.y*41.);
 			float sun_side=dot(vec2(EYEDIR.z,-EYEDIR.x),sun_dir.xz);
 			float slope=clamp(.48+.47*ravine*sun_side-.27*facing,0.,1.);
-			vec3 stone=mix(vec3(.43,.49,.57),vec3(.108,.226,.212),j*.45)*(.71+.43*slope);
+			vec3 stone=mix(vec3(.43,.49,.57),vec3(.108,.226,.212),j*.45)*(.82+.23*slope);
 			stone+=radiance*.104*slope*(1.-cloud);
 			stone=mix(stone,vec3(.032,.061,.103),dark);
 			float basin=1.-smoothstep(.0,.16,EYEDIR.y);
