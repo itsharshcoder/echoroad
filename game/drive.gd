@@ -1405,7 +1405,33 @@ func district_checks()->void:
 			get_viewport().scaling_3d_scale=.52
 	get_viewport().scaling_3d_scale=original
 
+func verify_lod(valid:bool,what:String)->void:
+	if not valid:push_error("Tree LOD "+what)
+	else:print("LOD PASS ",what)
+
+# Use the actual rendering server. The headless dummy backend discards instance transforms.
+func probe_lod()->void:
+	var lod_group:=MultiMeshInstance3D.new()
+	var trees:=MultiMesh.new()
+	trees.transform_format=MultiMesh.TRANSFORM_3D
+	trees.mesh=Atlas.Neighborhood.mesh("tree_tree_small_02")
+	trees.instance_count=2
+	trees.set_instance_transform(0,Transform3D.IDENTITY)
+	trees.set_instance_transform(1,Transform3D(Basis.IDENTITY,Vector3(0.,0.,80.)))
+	lod_group.multimesh=trees
+	Atlas.Neighborhood.lod(lod_group)
+	var selector=lod_group.get_node("TreeBudget")
+	print("LOD probe ",selector.poses," count ",selector.budget," faces ",selector.low.mesh.get_faces().size()/3)
+	selector.update_lod(Vector3.ZERO,150.)
+	verify_lod(trees.visible_instance_count==1 and selector.low.visible_instance_count==1 and selector.low.mesh.get_faces().size()==24,"eight triangle tree")
+	selector.update_lod(Vector3(0,0,22),150.)
+	verify_lod(selector.low.visible_instance_count==1,"tree band prevents flicker")
+	selector.update_lod(Vector3(0,0,36),150.)
+	verify_lod(trees.visible_instance_count==2 and selector.low.visible_instance_count==0,"tree detail restored")
+	lod_group.free()
+
 func shots()->void:
+	probe_lod()
 	for folder in ["res://world/","res://vehicle/"]:
 		for file in DirAccess.get_files_at(folder):
 			if file.ends_with(".gdshader"):

@@ -11,6 +11,9 @@ var next_frame:=0
 var budget:=0
 
 func setup(owner_mesh:MultiMeshInstance3D,impostor:Mesh)->void:
+	# Trees never move between slots. Blending repacked indices would sweep trunks across the road.
+	owner_mesh.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+	distant.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	high=owner_mesh.multimesh
 	var count:=high.visible_instance_count if high.visible_instance_count>=0 else high.instance_count
 	budget=count
@@ -24,6 +27,7 @@ func setup(owner_mesh:MultiMeshInstance3D,impostor:Mesh)->void:
 	low.instance_count=count
 	low.visible_instance_count=0
 	distant.multimesh=low
+	distant.visible=false
 	distant.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	distant.layers=owner_mesh.layers
 	distant.visibility_range_end=owner_mesh.visibility_range_end
@@ -40,6 +44,7 @@ func set_limit(count:int,reach:float)->void:
 	for i in budget:
 		high.set_instance_transform(i,poses[i])
 		if high.use_colors:high.set_instance_color(i,tones[i])
+	distant.visible=false
 	detailed.fill(true)
 	last=Vector3.INF
 
@@ -80,3 +85,4 @@ func update_lod(eye:Vector3,reach:float)->void:
 			b+=1
 	high.visible_instance_count=a
 	low.visible_instance_count=b
+	distant.visible=b>0
