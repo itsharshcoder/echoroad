@@ -304,7 +304,7 @@ func build_interior()->void:
 		wheel_overlays.append(cover)
 
 func set_detail(q:int,rapid:bool=false)->void:
-	var compact:=q==0 or rapid
+	var compact:=q==0
 	if main_wheel:
 		if compact and not simple_wheel:
 			g.simplified=true

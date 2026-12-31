@@ -102,12 +102,12 @@ void fragment() {
 	col = (col - 0.5) * contrast + 0.5;
 	// Add colour separation in midtones, leaving sky whites neutral.
 	float mid = smoothstep(.06,.39,luma)*(1.-smoothstep(.63,.97,luma));
-	col += mid * mix(vec3(.012,.006,-.006),vec3(-.012,.009,.021),rain);
+	col += .32 * mid * mix(vec3(.012,.006,-.006),vec3(-.012,.009,.021),rain);
 	col *= 1.-.042*smoothstep(.82,1.,luma);
 	col += warmth * (vec3(.052,.024,-.031) * mid + vec3(.008,.014,.026) * (1.-smoothstep(.0,.42,luma)));
 	col += night * vec3(.006, .012, .024) * (1.0 - luma);
 	// Preserve detail on the shaded side of buildings and in dark paint.
-	col += vec3(.031,.044,.053)*(1.-smoothstep(.0,.32,luma))*(1.-night*.61);
+	col += vec3(.038,.042,.045)*(1.-smoothstep(.0,.32,luma))*(1.-night*.61);
 	col += vec3(1.0, 0.32, 0.18) * flash * 0.4;
 	float v = distance(uv, vec2(0.5, 0.5));
 	col *= 1.0 - vignette * smoothstep(0.34, 0.98, v);

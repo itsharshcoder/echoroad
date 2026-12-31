@@ -113,6 +113,51 @@ var extras:Array[Node3D]=[]
 var busy:=false
 var delay:=PackedFloat32Array()
 var flow:=PackedFloat32Array()
+var signals:MultiMeshInstance3D
+var junction:Vector2
+var light_state:=-1
+
+# One shared draw for all four approaches. Each half-cycle includes an
+# amber interval and an all-red clearance before the other axis opens.
+func update_signals(world:Node3D,hub:Vector2,driver:Vector2)->void:
+	var active:bool=not world.low and hub.distance_squared_to(driver)<142.*142.
+	if signals:signals.visible=active
+	if not active:return
+	if not signals:
+		signals=MultiMeshInstance3D.new()
+		signals.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(signals)
+		var batch:=MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D
+		batch.use_colors=true
+		batch.mesh=BoxMesh.new()
+		batch.instance_count=20
+		signals.multimesh=batch
+		var mat:=StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo=true
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		signals.material_override=mat
+	var t:=fposmod(phase_m,150.)
+	var state:=(0 if phase_m<150. else 3)+(2 if t<108. else (1 if t<132. else 0))
+	if junction==hub and state==light_state:return
+	junction=hub
+	light_state=state
+	var mm:=signals.multimesh
+	for i in 4:
+		var b:=Basis(Vector3.UP,i*PI*.5)
+		var corner:=hub+Vector2(b.z.x,b.z.z)*14.4-Vector2(b.x.x,b.x.z)*9.65
+		var base:Vector3=world.surface(corner)
+		var lamp:=base+Vector3.UP*3.46
+		var k:=i*5
+		mm.set_instance_transform(k,Transform3D(b*Basis.from_scale(Vector3(.13,3.3,.13)),base+Vector3.UP*1.65))
+		mm.set_instance_color(k,Color("586164"))
+		mm.set_instance_transform(k+1,Transform3D(b*Basis.from_scale(Vector3(.52,1.42,.38)),lamp))
+		mm.set_instance_color(k+1,Color("192124"))
+		var lit:=state%3 if i%2==int(state>=3) else 0
+		for j in 3:
+			mm.set_instance_transform(k+2+j,Transform3D(b*Basis.from_scale(Vector3(.3,.3,.06)),lamp+b.z*.21+Vector3.UP*(1-j)*.43))
+			mm.set_instance_color(k+2+j,[Color("ff3524"),Color("ffae12"),Color("23ed98")][j] if j==lit else Color("343b3c"))
+
 
 # Per-car following distance. Through traffic gets priority over side streets.
 func approach(index:int,driver:Vector2,dt:float)->void:
@@ -121,6 +166,13 @@ func approach(index:int,driver:Vector2,dt:float)->void:
 	var here:=Vector2(vehicle.position.x,vehicle.position.z)
 	var axis:=Vector2(-vehicle.basis.z.x,-vehicle.basis.z.z).normalized()
 	var gap:=32.
+	if signals and signals.visible:
+		var to_centre:=junction-here
+		var distance:=to_centre.dot(axis)
+		var light:=light_state%3 if int(absf(axis.x)>.71)==int(light_state>=3) else 0
+		if light!=2 and distance>13. and absf(to_centre.cross(axis))<8.5:
+			if light==0 or distance>17.+flow[index]*.72:
+				gap=minf(gap,distance-10.9)
 	var delta:=driver-here
 	if absf(delta.cross(axis))<2.16 and delta.dot(axis)>0.:
 		gap=delta.dot(axis)
@@ -175,6 +227,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->
 	var downtown:=driver.distance_squared_to(hub-Vector2(0,120))<87000.
 	phase_m=fposmod(phase_m+dt*12.,300.)
 	if street_pool.is_empty():enter_district(town)
+	update_signals(world,hub,driver)
 	if downtown and not world.low:populate()
 	for i in street_pool.size():
 		var car:=street_pool[i]
@@ -245,6 +298,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->
 			break
 
 func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool)->void:
+	if signals:signals.hide()
 	var d:float=state.along
 	pass_by=Vector2.ZERO
 	for i in cars.size():

@@ -123,7 +123,7 @@ func disc(id:String,p:Vector2,r:float,txt:String="")->void:
 	var c:=GOLD if held(id) else WHITE
 	var opacity:float=game.profile.data.opacity
 	c.a=opacity
-	draw_circle(p,r,Color(.03,.052,.065,.84*opacity))
+	draw_circle(p,r,Color(.03,.052,.065,.63*opacity))
 	draw_arc(p,r,0,TAU,48,Color(c,.42*opacity),1.5,true)
 	if txt!="":label(p+Vector2(0,6),txt,19,c,true,true,r*1.62)
 	match id:
@@ -201,7 +201,7 @@ func _draw()->void:
 		label(Vector2(W*.5,78),tr("DRAG"),25,WHITE,true,true,W-570)
 		action("defaults",tr("DEFAULTS"),margin,38,216)
 		action("back",tr("BACK"),W-margin-200,38,193,59,true)
-		controls(game.profile.data.size)
+		controls(game.profile.data.size*.9)
 	elif game.mode=="drive":hud()
 	elif game.mode=="photo":pass
 	else:menu()
@@ -210,7 +210,7 @@ func hud()->void:
 	var state:RefCounted=game.motor
 	var run:RefCounted=game.run
 
-	var scale_pad:float=game.profile.data.size
+	var scale_pad:float=game.profile.data.size*.9
 	if game.quality==0 and game.rain>.35:
 		var time:float=game.world_time
 		for i in 120:
@@ -224,7 +224,7 @@ func hud()->void:
 	# Minimap.
 	var map_p:=Vector2(margin+79,118)
 	if game.atlas:atlas_hud(map_p)
-	else:draw_map(map_p,87,false)
+	else:draw_map(map_p,73,false)
 	targets["map"]=Rect2(map_p-Vector2.ONE*89,Vector2.ONE*178)
 	if run.index<0 and not game.debug and not game.benchmark:
 		action("jobs",tr("JOBS"),map_p.x-84,218,168,44)
@@ -240,12 +240,12 @@ func hud()->void:
 		label(Vector2(W*.5,68),tr("BENCH")+"    "+str(ceili(60-run.elapsed))+" s",26,WHITE,true,true)
 	elif run.index>=0:
 		var p:=Vector2(W*.5,24)
-		section(Rect2(p.x-237,p.y,474,86),Color("11191fee"),16)
-		label(p+Vector2(-212,34),game.objective(),26,WHITE,true,false,300)
-		draw_string(bold,p+Vector2(227-width(str(roundi(maxf(0,run.goal()-run.distance)))+" m",25,true)+2,34),str(roundi(maxf(0,run.goal()-run.distance)))+" m",HORIZONTAL_ALIGNMENT_LEFT,-1,25,GOLD)
-		label(p+Vector2(-211,66),game.status_text(),18,BLUE,false,false,444)
-		draw_rect(Rect2(p.x-214,p.y+75,428,5),Color("ffffff22"))
-		draw_rect(Rect2(p.x-214,p.y+75,428*clampf(run.distance/maxf(1.0,float(run.job.gates.back())),0,1),5),GOLD)
+		section(Rect2(p.x-237,p.y,474,71),Color("11191fc2"),16)
+		label(p+Vector2(-212,28),game.objective(),26,WHITE,true,false,300)
+		draw_string(bold,p+Vector2(227-width(str(roundi(maxf(0,run.goal()-run.distance)))+" m",25,true)+2,28),str(roundi(maxf(0,run.goal()-run.distance)))+" m",HORIZONTAL_ALIGNMENT_LEFT,-1,25,GOLD)
+		label(p+Vector2(-211,54),game.status_text(),18,BLUE,false,false,444)
+		draw_rect(Rect2(p.x-214,p.y+62,428,5),Color("ffffff22"))
+		draw_rect(Rect2(p.x-214,p.y+62,428*clampf(run.distance/maxf(1.0,float(run.job.gates.back())),0,1),5),GOLD)
 	# Notice / warning.
 	if game.notice_time>0 or state.wrong_way or game.warning!="":
 		var words:String=tr("WRONG") if state.wrong_way else (game.warning if game.warning!="" else game.notice)
@@ -348,7 +348,7 @@ func controls(scale_pad:float)->void:
 	disc("left",Vector2(margin+62,pad-62),55*scale_pad)
 	disc("right",Vector2(margin+62+127*scale_pad,pad-62),55*scale_pad)
 	for pedal in ["gas","brake"]:
-		var fill:=GOLD if held(pedal) else Color(.05,.1,.15,.74*game.profile.data.opacity)
+		var fill:=GOLD if held(pedal) else Color(.05,.1,.15,.58*game.profile.data.opacity)
 		var w:=78*scale_pad if pedal=="gas" else 110*scale_pad
 		var h:=157*scale_pad if pedal=="gas" else 90*scale_pad
 		var x:float=W-margin-w-(0 if pedal=="gas" else 106*scale_pad)
@@ -357,8 +357,9 @@ func controls(scale_pad:float)->void:
 		section(r.grow(1.5),Color(.72,.83,.91,game.profile.data.opacity*.38),14)
 		section(r,fill,13)
 		for i in 3:
-			var q:=r.position+Vector2(w*(i+1)/4,14)
-			draw_line(q,q+Vector2(0,h-28),Color(.8,.87,.89,.71*game.profile.data.opacity) if not held(pedal) else Color("2c3943"),3,true)
+			var q:=r.position+Vector2(w*(i+1)/4,12)
+			draw_line(q,q+Vector2(0,h-41),Color(.8,.87,.89,.71*game.profile.data.opacity) if not held(pedal) else Color("2c3943"),3,true)
+		label(Vector2(r.get_center().x,r.end.y-9.),"GAS" if pedal=="gas" else "BRAKE",14,Color("253342") if held(pedal) else WHITE,true,true,w-4.)
 		targets[pedal]=r.grow(9)
 	disc("drift",Vector2(W-margin-167*scale_pad,pad-162*scale_pad),47*scale_pad)
 	disc("nitro",Vector2(W-margin-45*scale_pad,pad-226*scale_pad),46*scale_pad)
@@ -632,7 +633,7 @@ func atlas_hud(center:Vector2)->void:
 			label(Vector2(W*.5,57),a.summary(p),21,WHITE,true,true,294)
 		return
 	var origin:=Vector2(W*.5-232,24)
-	section(Rect2(origin,Vector2(464,86)),Color("11191fee"))
+	section(Rect2(origin,Vector2(464,86)),Color("11191fc2"))
 	var title:String=Region.TASKS[a.task] if a.task>=0 else Region.NAMES[Region.nearest(p)]
 	if a.task==3 and a.stage>0:title+="   %ds   %d hits left"%[ceili(a.clock),3-game.motor.hits+a.damage]
 	label(origin+Vector2(232,35),title,24,GOLD,true,true,434)

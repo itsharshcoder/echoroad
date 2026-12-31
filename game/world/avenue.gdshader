@@ -60,7 +60,22 @@ void fragment(){
 	float edge=1.-smoothstep(.066,.076+aa,abs(d-8.25));
 	float stripe=1.-smoothstep(.055,.061+aa,abs(d-.15));
 	float lane=(1.-smoothstep(.051,.067+aa,abs(d-4.2)))*step(3.8,mod(s,8.));
-	float wear=.49+.45*grain.r;
+	float wear=clamp(.31+.51*grain.r+.32*patch,.22,.94);
+	// Signed distance along the left-hand approach to a grid crossing.
+	vec2 offset=mod(p+60.,120.)-60.;
+	float approach=(axes.x<axes.y ? -offset.y : offset.x)*sign(offset.x*offset.y);
+	float fade=COLOR.r*(1.-yard)*(1.-smoothstep(36.,68.,length(VERTEX)));
+	if(fade>.001 && d<9.){
+		float tip=approach-19.;
+		float lateral=abs(abs(d-4.2)-2.1);
+		float arrow=max(lateral-(tip<1.55 ? .48*tip : .13),max(-tip,tip-4.6));
+		float stopline=max(abs(approach-14.4)-.16,abs(d-4.2)-4.);
+		float paint=1.-smoothstep(-aa,aa,min(arrow,stopline));
+		float grate=max(abs(d-8.68)-.23,abs(mod(s+4.,24.)-12.)-.5);
+		float slots=.37+.29*step(.49,fract(s*7.))*(1.-smoothstep(.04,.14,aa));
+		road*=1.-fade*slots*(1.-smoothstep(-aa,aa,grate))*smoothstep(12.,14.,crossroad);
+		road=mix(road,vec3(.86,.84,.78),fade*wear*paint);
+	}
 	road=mix(road,vec3(.95,.68,.29),stripe*wear*smoothstep(9.,10.,crossroad));
 	road=mix(road,vec3(.86,.83,.73),max(edge,lane)*wear*smoothstep(9.,10.,crossroad));
 	float walk=step(10.,crossroad)*step(crossroad,13.)*step(.52,fract(d*.95))*step(d,8.)*COLOR.r;

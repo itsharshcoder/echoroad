@@ -1,0 +1,45 @@
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import sync_playwright
+import shutil
+import time
+
+
+class Preview(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        super().end_headers()
+
+
+def handler(*args, **kwargs):
+    return Preview(*args, directory="web", **kwargs)
+
+
+with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"),
+        args=["--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader",
+              "--disable-dev-shm-usage", "--autoplay-policy=no-user-gesture-required"])
+    page = browser.new_page(viewport={"width": 1280, "height": 720})
+    messages = []
+    errors = []
+    def log(msg):
+        print(msg.text[:500])
+        messages.append(msg.text)
+        if "SCRIPT ERROR" in msg.text or "SHADER ERROR" in msg.text:
+            errors.append(msg.text)
+    page.on("console", log)
+    page.on("pageerror", lambda e: (print(e), errors.append(str(e))))
+    page.goto("http://127.0.0.1:%d/" % server.server_port, timeout=120000)
+    assert page.evaluate("crossOriginIsolated")
+    end = time.monotonic()+300
+    while time.monotonic()<end and not any("Echo Roads driving" in m for m in messages):
+        page.keyboard.down("w")
+        page.wait_for_timeout(2000)
+        page.keyboard.up("w")
+    page.wait_for_timeout(2500)
+    page.screenshot(path="checks/driving.png", timeout=90000)
+    browser.close()
+    assert any("Echo Roads driving" in m for m in messages), "No motion"
+    assert not errors, errors[:3]

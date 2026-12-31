@@ -1413,6 +1413,19 @@ func ferris_wheel(center:Vector3)->void:
 			var p:Vector3=axis*4.73+Vector3.BACK*(j*2.3-10.4)
 			g.rod("steel",p,p+Vector3.UP*1.51,.044)
 		g.box("white",axis*4.73+Vector3.UP*1.51,Vector3(.08,.09,21.))
+	# Ticket window and split queue on the end of the timber deck, outside the sweep.
+	var booth:=Vector3(2.5,.35,9.87)
+	g.box("white",booth+Vector3.UP*1.23,Vector3(2.62,2.46,1.84),enamel)
+	g.box("white",booth+Vector3(0,1.53,.93),Vector3(2.28,.81,.05),Color("24434c"))
+	g.box("wood",booth+Vector3(0,1.09,1.),Vector3(2.48,.09,.39))
+	g.box("white",booth+Vector3.UP*2.53,Vector3(3.04,.24,2.55),blue)
+	var sign_frame:=Basis(Vector3.UP,-.61)
+	shop_label(center+sign_frame*(booth+Vector3(0,2.19,.96)),Basis(Vector3.UP,-.61-PI*.5),1.,"TICKETS",blue)
+	for row in [-3.,-1.]:
+		for z in [6.,8.4,10.8]:
+			var foot:=Vector3(row,.35,z)
+			g.rod("steel",foot,foot+Vector3.UP,.056)
+		g.box("white",Vector3(row,1.34,8.4),Vector3(.09,.085,4.86),blue)
 	g.finish(frame,"Foundations and legs").visibility_range_end=285.
 	var rot:=Node3D.new()
 	frame.add_child(rot)

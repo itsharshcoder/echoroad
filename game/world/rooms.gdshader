@@ -58,7 +58,7 @@ void fragment() {
 	// Display shelving at the back plane moves under the glass as the camera passes.
 	if (shop) {
 		vec2 shelf=display_uv;
-		vec2 cell=shelf*vec2(10.,4.);
+		vec2 cell=shelf*(seed<.32 ? vec2(4.,2.) : (seed<.65 ? vec2(8.,3.) : vec2(13.,5.)));
 		vec2 item=fract(cell);
 		float variety=fract(dot(floor(cell),vec2(.73,.317))+seed*19.);
 		float bottle=panel(item,vec2(.46,.33),vec2(.31,.16+.31*variety));
@@ -66,6 +66,7 @@ void fragment() {
 		float board=1.-smoothstep(.035,.095,item.y);
 		vec3 lamp=mix(vec3(1.,.48,.17),vec3(.99,.83,.62),seed);
 		vec3 pigment=mix(vec3(.33,.12,.05),vec3(.67,.58,.26),variety);
+		pigment=mix(pigment,vec3(.07,.31,.29),step(.62,seed)*variety);
 		vec3 goods=mix(vec3(.055,.045,.035),pigment,bottle)*stock;
 		float strip=1.-smoothstep(.009,.022,abs(shelf.y-.84));
 		room=goods+lamp*(.105+.13*strip);

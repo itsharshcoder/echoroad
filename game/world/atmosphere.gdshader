@@ -72,7 +72,7 @@ void sky() {
 			stone=mix(stone,vec3(.89,.86,.83)*(.62+.49*slope),snow);
 			stone=mix(stone,vec3(.021,.043,.076)*(.73+.54*relief.g),dark);
 			float basin=1.-smoothstep(.0,.16,EYEDIR.y);
-			float scatter=.085+.31*(1.-j*.5)+.21*cloud+.19*basin+.13*facing*facing;
+			float scatter=.085+.31*(1.-j*.5)+.21*cloud+.31*basin+.13*facing*facing;
 			stone=mix(stone,vapor,clamp(scatter,.0,.85));
 			if(dark>.01){
 				float town=.5+.25*cos(a*21.+EYEDIR.y*54.)+.25*sin(a*9.-EYEDIR.y*38.);

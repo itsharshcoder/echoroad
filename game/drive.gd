@@ -44,6 +44,7 @@ var stunt_stuck:=0.
 var ultra:=false
 var specs:Dictionary={}
 var colors:=["df0622","0b6499","ff9e19","043a32","312b43","ebddc7"]
+var web_ready:=false
 var benchmark:bool
 var report:Array[String]=[]
 var timings:Array[float]=[]
@@ -480,9 +481,9 @@ func change(to:String)->void:
 	hud.queue_redraw()
 	if is_instance_valid(motor_audio):motor_audio.stream_paused=mode!="drive"
 
-func enter_world(job:int,travel:bool=false)->void:
+func enter_world(job:int,travel:bool=false,measuring:bool=false)->void:
+	benchmark=measuring
 	if not atlas:
-		benchmark=false
 		start(-1)
 		voice.stop_all()
 		hud.subtitle_time=0.
@@ -583,7 +584,7 @@ func weather()->void:
 	road.shop=profile.data.help>=3 or run.index==4 or benchmark
 	road.market_gate.visible=not road.shop
 	road.obstacles.visible=road.gate
-	sun.light_color=Color("fff0db").lerp(Color("ffcf99"),dawn).lerp(Color("ffb673"),golden).lerp(Color("8fb2ff"),night)
+	sun.light_color=Color("fffbf4").lerp(Color("ffe8d4"),dawn).lerp(Color("ffd7af"),golden).lerp(Color("b4c6eb"),night)
 	sun.light_energy=lerpf(.92-.63*rain-.18*golden,.12,night)
 	var canyon:=smoothstep(.021,.08,road.frac(motor.along))*(1.-smoothstep(.381,.432,road.frac(motor.along)))
 	var solar:=sin(phase*TAU/720.)
@@ -598,22 +599,22 @@ func weather()->void:
 	sun.shadow_opacity=.74-.14*golden-.29*rain
 	sun.shadow_blur=1.16+.42*golden+.64*rain
 	env.background_energy_multiplier=lerpf(1.17-.67*rain-.58*golden-.16*dawn,.046,night)
-	env.ambient_light_color=Color("afc9e3").lerp(Color("dfcadd"),golden).lerp(Color("6d88bc"),night)
+	env.ambient_light_color=Color("c2ccd6").lerp(Color("e1d6d0"),golden).lerp(Color("6d88bc"),night)
 	env.ambient_light_sky_contribution=.56-.21*night-.12*golden
 	env.ambient_light_energy=.72-.43*night-.085*rain+.08*golden
 	env.tonemap_exposure=1.075-.14*golden-.11*rain
 	env.fog_density=.00081+rain*.00242+night*.0011+dawn*.00019
-	env.fog_light_color=Color("91adbf").lerp(Color("b9b7b5"),dawn).lerp(Color("ba896b"),golden).lerp(Color("16283e"),night)
+	env.fog_light_color=Color("acbac1").lerp(Color("b9b7b5"),dawn).lerp(Color("b9a698"),golden).lerp(Color("16283e"),night)
 	env.glow_intensity=.24+night*.095
 	env.adjustment_saturation=.968-golden*.042-rain*.051
 	env.adjustment_contrast=1.01-golden*.025
 	if atlas:
 		env.fog_density=(.0056 if quality==0 else .00168)+rain*.0021+night*.0006
 		env.ambient_light_energy=.59-.39*night+.045*golden
-		env.ambient_light_color=Color("aecceb").lerp(Color("849cd5"),night)
+		env.ambient_light_color=Color("c7d1d8").lerp(Color("a3adc2"),night)
 		env.tonemap_exposure=1.03-.055*golden-.11*rain
 		env.adjustment_contrast=1.043
-		env.adjustment_saturation=1.035
+		env.adjustment_saturation=.98-.055*rain
 		sun.light_energy=(1.24-.73*rain-.11*golden)*(1.-night)+.13*night
 		sun.shadow_opacity=.86-.27*rain
 		sun.rotation_degrees=Vector3(-48.+golden*21.,-73.+golden*99.,0.)
@@ -855,7 +856,7 @@ func command(k:String)->void:
 			last_sample_usec=0
 			if atlas:
 				city=4
-				enter_world(-1,true)
+				enter_world(-1,true,true)
 				run.elapsed=0.
 				benchmark_pose(0.)
 				driver.reset_physics_interpolation()
@@ -1378,7 +1379,7 @@ func update_post()->void:
 	post_mat.set_shader_parameter("dof",.07 if mode=="garage" or mode=="photo" else 0.0)
 	post_mat.set_shader_parameter("night",night)
 	post_mat.set_shader_parameter("rain",rain)
-	post_mat.set_shader_parameter("warmth",golden*.81+dawn*.23)
+	post_mat.set_shader_parameter("warmth",golden*.39+dawn*.12)
 	post_mat.set_shader_parameter("flash",flash)
 	post_mat.set_shader_parameter("vignette",.14)
 
@@ -1440,7 +1441,7 @@ func update_reflection()->void:
 		refl_cam.fov=camera.fov
 	else:
 		# The paint capture needs silhouettes, not pavement, UI signs or loose detail.
-		refl_cam.cull_mask=4 if atlas else 1
+		refl_cam.cull_mask=4 if atlas or high_refresh or capture_pressure else 1
 		var aim:=-fwd
 		if driver.body=="mustang":
 			# At three-quarter angles the side panel reflects across the street.
@@ -1470,6 +1471,9 @@ func update_reflection()->void:
 
 func _process(dt:float)->void:
 	if review:return
+	if OS.has_feature("web") and not web_ready and mode=="drive" and motor.speed>1.:
+		web_ready=true
+		print("Echo Roads driving")
 	if mode=="drive":
 		fleet.visible=true
 		follow(dt)
@@ -1618,7 +1622,7 @@ func lighting()->void:
 	add_child(moon)
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-47,69,0)
-	sun.light_color=Color("fff0db")
+	sun.light_color=Color("fffbf4")
 	sun.light_energy=1.3
 	sun.shadow_enabled=true
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS

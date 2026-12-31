@@ -190,3 +190,6 @@ Use Android Surface.setFrameRate when available. Recheck the active mode after r
 For high refresh use shorter two-split shadows, smaller time-scheduled captures, fewer shaft taps, compact wheels and nearer tree transitions. The visible body stays detailed. Coast hotels, district towers and market blocks use a merged shadow envelope per batch. Cloud Pass prepares a 101 by 201 grid of terrain heights off-thread with direct evaluation while pending. Scene and collider commits remain on the main thread.
 
 The pause benchmark runs a continuous 60-second lap from the coast or an Aurelia route through rain and market seams from open world. No real user input or traffic impacts are replayed. Measure app frame intervals using the monotonic clock and sample render counters every fifteen frames. The report uses the current target with 5 percent scheduling tolerance. Presentation timing, thermal behavior and Android API calls need device testing.
+
+## Browser review and street pass
+Use the same Compatibility scene and assets for PC review via a private threaded Web export on CI. Require a driving input check before sharing its artifact. Android remains manual. Follow STYLE.md for street materials. Derive junction signals and braking from the same district clock. Retain full wheels for rapid driving and restrict paint capture to silhouettes under load.
