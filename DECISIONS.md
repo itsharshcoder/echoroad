@@ -193,3 +193,6 @@ The pause benchmark runs a continuous 60-second lap from the coast or an Aurelia
 
 ## Browser review and street pass
 Use the same Compatibility scene and assets for PC review via a private threaded Web export on CI. Require a driving input check before sharing its artifact. Android remains manual. Follow STYLE.md for street materials. Derive junction signals and braking from the same district clock. Retain full wheels for rapid driving and restrict paint capture to silhouettes under load.
+
+## Free drive and local coachwork
+Keep optional third-party bodies on the owner's PC. The loopback page supplies compressed arrays for six material groups in two detail levels. Use the normal catalog if absent. CI exercises the browser bridge with generated triangle data. Offline builds keep their bundled cars. The atlas and coastal routes use the same capsule impact response, with temporary traffic displacement and braking. Free coastal travel uses terrain heights while timed routes retain their lane limits.

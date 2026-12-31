@@ -49,6 +49,7 @@ void fragment(){
 	vec2 city_abs=abs(p-area*2400.);
 	float city_radius=(area.x==0.0 && area.y== -2.0) ? 960.0 : 480.0;
 	float ring_dist=abs(max(city_abs.x,city_abs.y)-city_radius);
+	float suburb=1.-smoothstep(-28.,42.,max(city_abs.x,city_abs.y)-city_radius+4.*(patch-.5));
 	vec2 byway=abs(mod(p+120.,240.)-120.);
 	float side_dist=min(byway.x,byway.y);
 	float link=(1.-COLOR.r)*(1.-smoothstep(4.2,4.5,side_dist));
@@ -56,7 +57,7 @@ void fragment(){
 	curb*=1.-max(link,boundary);
 	vec2 turf_uv=mat2(vec2(.8,.6),vec2(-.6,.8))*p*.296;
 	vec3 grass=texture(field,turf_uv).rgb;
-	vec3 ground=mix(grass*vec3(.65,.75,.53),vec3(.33,.305,.27)*(.6+grain.r),COLOR.r);
+	vec3 ground=mix(grass*vec3(.65,.75,.53),vec3(.33,.305,.27)*(.6+grain.r),suburb);
 	float edge=1.-smoothstep(.066,.076+aa,abs(d-8.25));
 	float stripe=1.-smoothstep(.055,.061+aa,abs(d-.15));
 	float lane=(1.-smoothstep(.051,.067+aa,abs(d-4.2)))*step(3.8,mod(s,8.));
@@ -64,7 +65,7 @@ void fragment(){
 	// Signed distance along the left-hand approach to a grid crossing.
 	vec2 offset=mod(p+60.,120.)-60.;
 	float approach=(axes.x<axes.y ? -offset.y : offset.x)*sign(offset.x*offset.y);
-	float fade=COLOR.r*(1.-yard)*(1.-smoothstep(36.,68.,length(VERTEX)));
+	float fade=suburb*(1.-yard)*(1.-smoothstep(36.,68.,length(VERTEX)));
 	if(fade>.001 && d<9.){
 		float tip=approach-19.;
 		float lateral=abs(abs(d-4.2)-2.1);
@@ -80,7 +81,7 @@ void fragment(){
 	road=mix(road,vec3(.86,.83,.73),max(edge,lane)*wear*smoothstep(9.,10.,crossroad));
 	float walk=step(10.,crossroad)*step(crossroad,13.)*step(.52,fract(d*.95))*step(d,8.)*COLOR.r;
 	road=mix(road,vec3(.78,.74,.68),walk*wear);
-	float farm_lane=link*smoothstep(9.,10.,d)*(1.-boundary);
+	float farm_lane=link*(1.-suburb)*smoothstep(9.,10.,d)*(1.-boundary);
 	vec3 chip=grain*vec3(.87,.82,.72)*(.87+.28*patch);
 	chip*=1.-.17*(1.-smoothstep(.0,.48,abs(side_dist-2.1)));
 	road=mix(road,chip,farm_lane);
@@ -101,7 +102,7 @@ void fragment(){
 	vec3 turf=texture(field,p*.182).rgb*vec3(.56,.72,.45)*(.86+.42*patch);
 	float lawn=COLOR.b*smoothstep(12.7,14.,axes.x)*smoothstep(10.,13.,axes.y);
 	float planted=max(garden,lawn);
-	float green=curb*max(1.-COLOR.r,planted);
+	float green=curb*max(1.-suburb,planted);
 	ground=mix(ground,turf,planted);
 	float ao=1.;
 	float rough=.94;

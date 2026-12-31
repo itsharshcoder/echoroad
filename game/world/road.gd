@@ -195,8 +195,8 @@ func land(d:float,x:float)->Vector3:
 	return p
 
 func ground_offset(d:float,x:float)->float:
-	if x<=7.7 or valley(d)<=0 or absf(x-bypass(d))<=4.4:return rest_height(d,x)
-	return terrain_rel(d,x)*smoothstep(7.7,8.5,x)
+	if absf(x)<=7.7 or absf(x-bypass(d))<=4.4:return rest_height(d,x)
+	return terrain_rel(d,x)*smoothstep(7.7,8.5,absf(x))
 
 func build()->void:
 	rng.seed=947
@@ -257,7 +257,8 @@ func build()->void:
 					strip("kerb",d,e,11.58*s,11.72*s,.1,.04)
 			elif not town and not on_bypass and valley(d)<.5:
 				strip("kerb",d,e,7.8*s,8.55*s,-.015,-.16)
-				# Coastal guardrail with posts and reflectors.
+				# Short guardrail sections protect the steeper inland cuts.
+				if s<0. or i%36>=10:continue
 				if i%2==0:
 					var post:=pos(d,7.62*s,.34)
 					var horizontal:=crossroad(d)*.062

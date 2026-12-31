@@ -538,16 +538,32 @@ func coast_mask(center:Vector2,p:Vector2,zoom:float)->void:
 func atlas_hud(center:Vector2)->void:
 	var a:Region=game.atlas
 	var p:=Region.flat(game.driver.position)
-	draw_circle(center,85,Color("071c25ec"))
+	draw_circle(center,89,Color("081116ec"))
+	draw_circle(center,85,Color("203739f5"))
+	draw_arc(center,86,0.,TAU,72,Color("a2c4cb"),1.6,true)
 	var district:=Region.centre(Region.nearest(p))
 	var local:=(p-district).abs()
 	var step:=120. if maxf(local.x,local.y)<Region.radius(Region.nearest(p)) else 600.
-	var zoom:=.46 if step<200. else .165
+	var zoom:=lerpf(.50,.35,smoothstep(9.,39.,absf(game.motor.speed))) if step<200. else .165
 	if a.stunts.contains(p):zoom=.46
 	var town:=Region.nearest(p)
 	var market:=Region.Lanes.origin(a,town)-p
 	var in_view:=step<200. and absf(market.x)<200. and market.y> -190. and market.y<430.
 	var orientation:=Transform2D(game.motor.heading,Vector2.ZERO).scaled(Vector2.ONE*zoom)
+	# Project nearby building footprints from streamed collision data.
+	if step<200.:
+		var corners:=PackedVector2Array()
+		var cell:=Region.tile(p)
+		for dx in range(-2,3):
+			for dz in range(-2,3):
+				for box:Rect2 in a.obstacles.get(cell+Vector2i(dx,dz),[]):
+					if box.get_area()<38.:continue
+					var at:=orientation*(box.get_center()-p)
+					if at.length()+box.size.length()*zoom*.5>83.:continue
+					var u:=orientation.x*box.size.x*.5
+					var v:=orientation.y*box.size.y*.5
+					corners=PackedVector2Array([center+at-u-v,center+at+u-v,center+at+u+v,center+at-u+v])
+					draw_colored_polygon(corners,Color("415557"))
 	var reserve:=Region.Trips.kind(p)
 	if reserve>0:
 		var base:=Region.Trips.RIDGE if reserve==1 else Region.Trips.FIELD
@@ -583,7 +599,9 @@ func atlas_hud(center:Vector2)->void:
 				var south:=orientation*market
 				street_segment(center,north-Vector2.DOWN.rotated(game.motor.heading)*200.,north,6.)
 				street_segment(center,south,south+Vector2.DOWN.rotated(game.motor.heading)*200.,6.)
-			else:draw_line(center+offset*v-h,center+offset*v+h,Color("607980"),6,true)
+			else:
+				draw_line(center+offset*v-h,center+offset*v+h,Color("172427"),8,true)
+				draw_line(center+offset*v-h,center+offset*v+h,Color("9babaa"),5.5,true)
 	if in_view:
 		for side in [-66.,66.]:
 			street_segment(center,orientation*(market+Vector2(side,0)),orientation*(market+Vector2(side,-240)),2.3)
@@ -617,7 +635,17 @@ func atlas_hud(center:Vector2)->void:
 			last=corner
 		var loop:=yard+orientation*Region.flat(Park.Data.LOOP)
 		if loop.length()<77.:draw_arc(center+loop,4.,0.,TAU,16,GOLD,2.,true)
-	draw_colored_polygon([center+Vector2(0,-12),center+Vector2(-8,8),center+Vector2(8,8)],WHITE)
+	for vehicle:Node3D in game.fleet.street_pool:
+		if not vehicle.visible:continue
+		var delta:=orientation*(Region.flat(vehicle.position)-p)
+		if delta.length()<79.:
+			draw_circle(center+delta,3.4,Color("142026"))
+			draw_circle(center+delta,2.25,Color("ff9868"))
+	var north_pin:=center+orientation.y.normalized()*-75.
+	draw_circle(north_pin,9.,Color("10191e"))
+	label(north_pin+Vector2(0,5),"N",13,WHITE,true,true,18.)
+	draw_circle(center,12.,Color("163c50"))
+	draw_colored_polygon([center+Vector2(0,-11),center+Vector2(-8,8),center+Vector2(0,5),center+Vector2(8,8)],BLUE)
 	if a.marker.visible:
 		var target:Vector2=(a.goal-p).rotated(game.motor.heading)*zoom
 		var pin:=target.limit_length(78.)

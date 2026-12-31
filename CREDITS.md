@@ -92,3 +92,5 @@ Quaternius, Downtown City MegaKit Standard, Building_Large_2 and its brick, meta
 The adapted foundry.glb recentres the walls, packs the PBR maps at up to 1024 px, combines surfaces and substitutes Echo Roads' sky and room material for the original glass and interior previews.
 
 The same Quaternius CC0 Downtown City MegaKit Standard archive also supplies Building_Medium_2_001 and Building_Small_1 for the adjoining exchange and lodge. All three meshes share the original adapted trim, brick and metal/concrete texture set in foundry.glb.
+
+Optional PC preview bodies from owner-supplied R8, Challenger, Range Rover Sport, GLS 580, RS Q8 and 911 GT3 files are local only. Creator and distribution terms are unconfirmed. Do not bundle these files for release without licence review.

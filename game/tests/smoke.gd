@@ -225,6 +225,14 @@ func verify()->void:
 	m.velocity=-game.driver.basis.z*20
 	for i in 32:m.tick(1./60,Vector3(-1,0,0),true,false)
 	check(m.drift_time>0,"handbrake slide")
+	m.place(road.length*.15,-13.)
+	m.tick(1./60,Vector3.ZERO,false,false)
+	check(m.offset< -12.,"coastal free drive reaches the river bank")
+	m.place(road.length*.15,0.)
+	m.velocity=-m.car.basis.z*18.
+	m.drift_time=0.
+	for j in 12:m.tick(1./60,Vector3.ZERO,false,false)
+	check(not m.drift and m.drift_time==0.,"straight line is not a drift")
 	# The countryside slope is real terrain: the car can leave the tarmac and sit on it.
 	game.start(-1)
 	m.place(road.length*.15,12.0)
@@ -394,6 +402,14 @@ func verify()->void:
 	traffic_car.visible=true
 	for frame in 100:game.fleet.approach(0,Vector2(0,-5.),1./60.)
 	check(game.fleet.flow[0]<.01,"traffic stops behind driver")
+	m.car.position=Vector3(0,0,4.)
+	m.heading=0.
+	m.velocity=Vector3.FORWARD*17.
+	m.grace=0.
+	m.crash_cd=0.
+	game.fleet.collide(0,traffic_car,m,Vector3.ZERO)
+	check(m.velocity.z> -16. and game.fleet.recoil[0].z< -1. and game.fleet.stunned[0]>0.,"both cars react")
+	check(atlas.river_depth(Vector2(2580.,-4860.))>2. and atlas.river_depth(Vector2(2580.,-4800.))==0.,"open water and bridge deck")
 	data.coins=650
 	for shore:Vector2 in [Vector2(4201.,600.),Vector2(-4201.,-4201.),Vector2(0.,-6601.),Vector2(0.,4201.),Vector2(4201.,4201.)]:
 		m.velocity=Vector3.ZERO

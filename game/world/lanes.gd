@@ -229,14 +229,15 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 		var depth:float=loc.y-world.height(downhill)
 		if depth>.015:
 			g.box("kerb",store-UP*(depth*.5),Vector3(8.71,depth+.25,4.47),TRIM,frame)
-		var tone:=Color(Profile.COLORS[n][j%2])
+		var accents:=["147a77","b34d64","347697","cd793c","7074a5","5d8a55","ddad52"]
+		var tone:=Color(Profile.COLORS[n][j%2]).lerp(Color(accents[posmod(word.hash()+j+c.x,7)]),.72)
 		if world.low:
 			g.box("stripe",store+UP*1.78,Vector3(8.91,3.77,4.36),tone,frame)
 			g.box("stripe",loc+UP*2.89+face*.92,Vector3(9.,.32,1.81),TRIM,frame)
 			var glass:=loc+UP*1.51+face*.21
 			g.box("stripe",glass,Vector3(7.71,2.22,.12),IRON,frame)
 			# Colour and mullions in the existing opaque batch on Low.
-			var canopy:=Color(Profile.COLORS[n][1-j%2])
+			var canopy:=tone.darkened(.32)
 			g.box("stripe",loc+UP*2.69+face*1.77,Vector3(9.,.32,.11),canopy,frame)
 			for k in range(-2,3):
 				g.box("stripe",glass+frame.x*k*1.88+face*.08,Vector3(.095,2.31,.09),TRIM,frame)

@@ -77,11 +77,16 @@ func build(game:Node)->void:
 	for s in [-1,1]:
 		g.rod("goal",Vector3(6.5*s,.12,0),Vector3(6.5*s,5,0),.11)
 		g.box("goal",Vector3(5.78*s,5,0),Vector3(1.5,.18,.17))
+		for level in [1.1,2.1,3.1]:
+			for slope in [-1.,1.]:
+				g.rod("goal",Vector3(s*6.41,level+slope*.38,0.),Vector3(s*5.8,level,0.),.085)
 		g.rod("goal",Vector3(0,4.7,0),Vector3(s*1.28,5.25,0),.179)
 	gate=g.finish(self,"Dispatch gate")
 	# Crossing the marked sheet of water costs momentum in the storm rematch.
 	g.mat("standing_water","457692",.065,.41)
-	g.box("standing_water",Vector3(0,.03,0),Vector3(7.1,.064,7.2))
+	for row in 9:
+		var width:float=6.95*sqrt(1.-pow((row-4.)/4.6,2.))
+		g.box("standing_water",Vector3(0,.019,(row-4)*.78),Vector3(width,.02,.78))
 	for i in 10:
 		g.box("goal",Vector3(i*.71-3.2,.088,3.64),Vector3(.39,.05,.17))
 	flood_lane=g.finish(self,"Flooded lane")
@@ -97,6 +102,9 @@ func lighting(sky:Texture2D,daylight:float,wet:float,sun_dir:Vector3)->void:
 
 func reset(d:float)->void:
 	projected.clear()
+	reset_impacts()
+	cruise.resize(6)
+	for i in 6:cruise[i]=11.+(i%3)*3.
 	for extra in extras:extra.visible=false
 	for car in cars:car.body_mesh.material_overlay=null
 	for i in cars.size():
@@ -113,6 +121,64 @@ var extras:Array[Node3D]=[]
 var busy:=false
 var delay:=PackedFloat32Array()
 var flow:=PackedFloat32Array()
+var recoil:=PackedVector3Array()
+var displacement:=PackedVector3Array()
+var stunned:=PackedFloat32Array()
+var spin:=PackedFloat32Array()
+var cruise:=PackedFloat32Array()
+
+func reset_impacts()->void:
+	recoil.resize(16)
+	displacement.resize(16)
+	spin.resize(16)
+	stunned.resize(16)
+	recoil.fill(Vector3.ZERO)
+	displacement.fill(Vector3.ZERO)
+	spin.fill(0.)
+	stunned.fill(0.)
+	for vehicle in cars+[police,van]+extras:
+		vehicle.coatings[0].set_shader_parameter("damage",0.)
+
+func settle(i:int,dt:float,parked:bool=false)->void:
+	stunned[i]=maxf(0.,stunned[i]-dt)
+	displacement[i]=(displacement[i]+recoil[i]*dt).limit_length(4.5)
+	recoil[i]*=exp(-3.6*dt)
+	if stunned[i]<=0. and not parked:
+		displacement[i]=displacement[i].move_toward(Vector3.ZERO,dt*1.35)
+		spin[i]=move_toward(spin[i],0.,dt*.43)
+
+func collide(i:int,vehicle:Node3D,state:RefCounted,motion:Vector3)->void:
+	var separation:Vector3=state.car.position-vehicle.position
+	if absf(separation.y)>1.32 or separation.length_squared()>32.:return
+	separation.y=0.
+	var front:=Vector3(sin(state.heading),0.,cos(state.heading))
+	var axis:=vehicle.basis.z
+	axis.y=0.
+	axis=axis.normalized()
+	var closest:=separation
+	for t in [-1.,0.,1.]:
+		var delta:Vector3=separation+front*t*state.car.axle
+		delta-=axis*clampf(delta.dot(axis),-vehicle.axle,vehicle.axle)
+		if delta.length_squared()<closest.length_squared():closest=delta
+	var depth:=1.92-closest.length()
+	if depth<=0.:return
+	var normal:=closest.normalized() if not closest.is_zero_approx() else -axis
+	displacement[i]-=normal*minf(.24,depth*.65)
+	var closing:float=(motion+recoil[i]-state.velocity).dot(normal)
+	if closing<=0.:return
+	var before:Vector3=state.velocity
+	state.crash(normal,closing)
+	var impulse:=normal*closing*.58
+	state.velocity=before+impulse
+	recoil[i]-=impulse.limit_length(13.)
+	if closing<1.8:return
+	stunned[i]=minf(2.6,.6+closing*.086)
+	spin[i]=clampf(axis.cross(normal).y*closing*.031,-.56,.56)
+	var side:=vehicle.basis.inverse()*normal
+	var panel:=Vector4.ZERO
+	panel[(0 if side.z<0 else 1) if absf(side.z)>absf(side.x) else (2 if side.x<0 else 3)]=1.
+	vehicle.coatings[0].set_shader_parameter("panels",panel)
+	vehicle.coatings[0].set_shader_parameter("damage",minf(.95,closing*.052))
 var signals:MultiMeshInstance3D
 var junction:Vector2
 var light_state:=-1
@@ -160,7 +226,7 @@ func update_signals(world:Node3D,hub:Vector2,driver:Vector2)->void:
 
 
 # Per-car following distance. Through traffic gets priority over side streets.
-func approach(index:int,driver:Vector2,dt:float)->void:
+func approach(index:int,driver:Vector2,dt:float,velocity:Vector2=Vector2.ZERO)->void:
 	var vehicle:=street_pool[index]
 	if not vehicle.visible or dt<=0.:return
 	var here:=Vector2(vehicle.position.x,vehicle.position.z)
@@ -175,7 +241,10 @@ func approach(index:int,driver:Vector2,dt:float)->void:
 				gap=minf(gap,distance-10.9)
 	var delta:=driver-here
 	if absf(delta.cross(axis))<2.16 and delta.dot(axis)>0.:
-		gap=delta.dot(axis)
+		gap=minf(gap,delta.dot(axis))
+	var eta:=clampf(delta.dot(axis)/maxf(1.,flow[index]-velocity.dot(axis)),0.,1.65)
+	if delta.dot(axis)>0. and absf((delta+velocity*eta).cross(axis))<2.65:
+		gap=minf(gap,delta.dot(axis)-maxf(0.,-velocity.dot(axis))*.52)
 	for other in street_pool:
 		if other==vehicle or not other.visible:continue
 		var diff:=Vector2(other.position.x,other.position.z)-here
@@ -188,6 +257,7 @@ func approach(index:int,driver:Vector2,dt:float)->void:
 			if absf(predicted.cross(axis))<4.6:gap=minf(gap,diff.dot(axis))
 		if absf(diff.cross(axis))<2.1:gap=minf(gap,diff.dot(axis))
 	var target:=minf(12.,maxf(0.,gap-5.9)*.94)
+	if stunned[index]>0.:target=0.
 	flow[index]=move_toward(flow[index],target,dt*(9. if target<flow[index] else 3.1))
 	delay[index]=fposmod(delay[index]+(12.-flow[index])*dt,300.)
 
@@ -210,6 +280,7 @@ func enter_district(city:int)->void:
 		street_pool.assign(cars)
 		street_pool.append(police)
 		street_pool.append(van)
+	reset_impacts()
 	delay.resize(16)
 	flow.resize(16)
 	delay.fill(0.)
@@ -245,7 +316,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->
 			phase=phase_m+float([126.,-48.,34.,-22.,-73.,104.,-97.,78.][i-8])
 			lane=(hub if i<10 or i in [12,13] else hub-Vector2(0.,120.)).dot(side)-2.
 		if not parked:
-			approach(i,driver,dt)
+			approach(i,driver,dt,Vector2(state.velocity.x,state.velocity.z))
 			phase-=delay[i]
 		var q:=axis*(phase+snappedf(along-phase,300.))+side*lane
 		var depth:=hub.y-q.y
@@ -262,6 +333,8 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->
 			if centre==Vector2(-2400,0) and driver.y>475. and driver.y<830.:
 				q=Vector2(-2374.65 if i==4 else -2368.45,650.)
 				axis=Vector2.UP
+		settle(i,dt,parked)
+		q+=Vector2(displacement[i].x,displacement[i].z)
 		var diff:=driver-q
 		var dist:=diff.length()
 		var was_visible:=car.visible
@@ -272,7 +345,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->
 		var v:=0. if parked else flow[i]
 		var direction:=Vector3(axis.x,0,axis.y)
 		car.position=world.surface(q,.008)
-		car.rotation=Vector3(atan(world.height(q.y+axis.y)-world.height(q.y)),atan2(-axis.x,-axis.y),0.)
+		car.rotation=Vector3(atan(world.height(q.y+axis.y)-world.height(q.y)),atan2(-axis.x,-axis.y)+spin[i],0.)
 		if not was_visible:car.reset_physics_interpolation()
 		if dist<72.:car.animate(v,0,not parked and v<10.,dt)
 		for wheel in car.wheels:wheel.visible=dist<72. or i in [6,7]
@@ -280,22 +353,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->
 		# A parked chassis is solid, but makes no passing engine noise.
 		var loudness:=0. if parked else clampf(1.-dist/36.,0,1)
 		if loudness>pass_by.x:pass_by=Vector2(loudness*loudness,signf(diff.dot(axis))*(state.velocity.dot(direction)-v)*.55)
-		if dist>5.7:continue
-		# Capsules follow the heading of each chassis, including at junctions.
-		var facing:=Vector2(sin(state.heading),cos(state.heading))
-		var reach:=clampf(float(car.axle),1.16,1.68)
-		var player_reach:=clampf(float(state.car.axle),1.16,1.68)
-		for end in [-player_reach,0.,player_reach]:
-			var contact:Vector2=diff+facing*end
-			contact-=axis*clampf(contact.dot(axis),-reach,reach)
-			if contact.length_squared()>=3.61:continue
-			var normal:=Vector3(contact.x,0,contact.y).normalized()
-			if normal.is_zero_approx():normal=direction
-			var closing:float=(direction*v-state.velocity).dot(normal)
-			if closing>0.:
-				state.crash(normal,closing)
-				state.velocity+=normal*maxf(0.,(direction*v-state.velocity).dot(normal))
-			break
+		if dist<5.7:collide(i,car,state,direction*v)
 
 func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool)->void:
 	if signals:signals.hide()
@@ -304,7 +362,14 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 	for i in cars.size():
 		var car:=cars[i]
 		var sign_z:int=forward[i]
-		var v:float=sign_z*(11.0+(i%3)*3)
+		settle(i,dt)
+		var target:=11.+(i%3)*3.
+		var ahead:float=track.delta(d,distances[i])*sign_z
+		if ahead>0. and ahead<50. and absf(state.offset-lanes[i])<2.36:
+			target=minf(target,maxf(0.,ahead-5.8-maxf(0.,-state.speed*sign_z)*.65)*.89)
+		if stunned[i]>0.:target=0.
+		cruise[i]=move_toward(cruise[i],target,dt*(11. if target<cruise[i] else 3.))
+		var v:float=sign_z*cruise[i]
 		distances[i]+=v*dt
 		var gap:float=track.delta(distances[i],d)
 		if gap< -76 or gap>470:
@@ -322,17 +387,13 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		if track.flooding and frac>.85 and frac<.95:
 			x=track.bypass(frac*track.length)+signf(x)*1.65
 		elif frac>.026 and frac<.044 and x>3:x=1.45
-		car.position=track.pos(distances[i],x,.036)
-		car.basis=track.orient(distances[i])*Basis(Vector3.UP,PI if sign_z<0 else 0)
+		car.position=track.pos(distances[i],x,.036)+displacement[i]
+		car.basis=track.orient(distances[i])*Basis(Vector3.UP,(PI if sign_z<0 else 0.)+spin[i])
 		if newly_visible:car.reset_physics_interpolation()
-		if absf(gap)<68:car.animate(absf(v),0,false,dt)
+		if absf(gap)<68:car.animate(absf(v),0,target<cruise[i] or stunned[i]>0.,dt)
 		for w in car.wheels:w.visible=absf(gap)<(42. if reach<150. else 64.)
-		if absf(gap)<4.15 and absf(state.offset-x)<1.93 and state.lift<1.1 and state.grace<=0:
-			var normal:Vector3=(state.car.position-car.position).normalized()
-			state.crash(normal,absf(state.speed-v))
-			state.velocity+=track.crossroad(d)*signf(state.offset-x)*2.9
-			state.grace=.5
-			distances[i]+=sign_z*6
+		if dt>0. and state.lift<1.1 and state.grace<=0.:
+			collide(i,car,state,track.tangent(distances[i])*v)
 	gate.visible=run.index>=0
 	flood_lane.visible=run.storm
 	if gate.visible:

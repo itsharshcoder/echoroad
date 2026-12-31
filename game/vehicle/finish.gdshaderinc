@@ -38,7 +38,7 @@ void vertex(){
 		float ends=smoothstep(1.34,2.13,abs(VERTEX.z));
 		float edge=max(ends,smoothstep(.78,.99,abs(VERTEX.x))*.58);
 		float fold=.52+.26*sin(VERTEX.y*24.+VERTEX.x*7.)+.22*cos(VERTEX.z*13.);
-		VERTEX.xz*=1.-damage*damaged_zone(VERTEX)*edge*fold*.065*(1.-smoothstep(.52,1.1,VERTEX.y));
+		VERTEX.xz*=1.-damage*damaged_zone(VERTEX)*edge*fold*.124*(1.-smoothstep(.52,1.1,VERTEX.y));
 	}
 }
 void fragment() {
@@ -157,7 +157,7 @@ void fragment() {
 
 	if (damage > .001 && !tinted) {
 		float groove = abs(fract((local_pos.y + .056*local_pos.z + .012*sin(local_pos.z*5.))*23.)-.5);
-		float worn = (1.-smoothstep(.015,.085,groove))*smoothstep(.32,.85,dn)*low*damage*1.45*damaged_zone(local_pos);
+		float worn = (1.-smoothstep(.015,.085,groove))*smoothstep(.32,.85,dn)*low*damage*2.6*damaged_zone(local_pos);
 		base = mix(base,vec3(.32,.30,.27),worn);
 		dirt_mask = max(dirt_mask,worn);
 	}
@@ -181,7 +181,9 @@ void fragment() {
 	vec3 bounce = base*(.04+.067*max(0.,wn.y))*(.3+.7*daylight);
 	// Darker lower panels pick up occlusion from the sill and road.
 	float sill = smoothstep(.11,.62,local_pos.y);
-	AO = mix(.46,1.,sill);
+	float arch=length(vec2(abs(local_pos.z)-1.37,local_pos.y-.36));
+	float recess=(1.-smoothstep(.35,.59,arch))*smoothstep(.53,.85,abs(local_pos.x));
+	AO = mix(.39,1.,sill)*(1.-.36*recess);
 	AO_LIGHT_AFFECT = .24;
 #ifdef CABIN
 	ALPHA = clamp(.66+.38*fres+.15*wet, .66, .97);

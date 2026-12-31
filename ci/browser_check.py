@@ -2,6 +2,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
 from pathlib import Path
+import base64
+import struct
+import zlib
 import os
 import shutil
 import time
@@ -24,6 +27,10 @@ site.mkdir()
 version = os.environ["GITHUB_SHA"]
 (site / version).symlink_to(Path("web").resolve(), target_is_directory=True)
 html = Path("web/index.html").read_text()
+# Exercise the private mesh bridge without uploading third-party geometry.
+triangle = struct.pack("<II18f3I", 3, 3, 0,0,0, 1,0,0, 0,1,0, *([0,0,1]*3), 0,1,2)
+probe = base64.b64encode(zlib.compress(triangle*6)).decode()
+html = html.replace("</head>", '<script>window.roadModels={suv0:"'+probe+'"}</script></head>', 1)
 (site / "index.html").write_text(html.replace("<head>", f'<head><base href="/{version}/">', 1))
 
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
@@ -53,4 +60,5 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     browser.close()
     server.shutdown()
     assert any("Echo Roads driving" in m for m in messages), "No motion"
+    assert any("Local coachwork loaded suv0" in m for m in messages), "Local model bridge failed"
     assert not errors, errors[:3]

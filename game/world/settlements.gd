@@ -280,7 +280,7 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 		var level:=pos+UP*foundation
 		if local_grade>.04:g.box("stripe",pos-UP*.16,Vector3(half.x*2.+.68,local_grade+.39,half.y*2.+.68),Color("807767"))
 		var facing:=Basis(UP,0. if z<0. else PI)
-		if j==0 and grade<.15 and not world.low and highway:
+		if j==0 and grade<.15 and not world.low and (highway or close):
 			var market:=pos+facing.z*(1. if seed_id%3==0 else 4.)
 			shops_at=market
 			if seed_id%3==1:
@@ -316,6 +316,13 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 			gardens.append([pos,half,j+seed_id,house])
 	if not world.low:
 		if highway:roadside(world,c,q)
+		if close and grade<.15 and seed_id%3==0:
+			var stop:=q+Vector2(13.,7.5)
+			if vacant(world,c,stop,Vector2(3.,1.65)):
+				var site:Vector3=world.surface(stop,.025)
+				world.Neighborhood.place(node,"bus_stop_shelter",site,PI,90.)
+				world.block(c,stop,Vector2(2.62,1.23))
+				world.signboard(node,site+Vector3(0.,2.67,-1.29),DINERS[n],PI)
 		if not gardens.is_empty():
 			var buildings:MeshInstance3D=g.finish(node,"Rural skyline")
 			buildings.layers|=4

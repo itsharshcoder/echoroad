@@ -531,6 +531,7 @@ func start(idx:int,second:bool=false,storm:bool=false)->void:
 	if storm:run.start_storm(profile.data)
 	else:run.begin(idx,profile.data,second)
 	start_d=run.job.start*road.length
+	motor.open_coast=run.index<0
 	motor.place(start_d)
 	motor.hits=0;motor.jumps=0;motor.drift_time=0;motor.boost_time=0
 	motor.nitro=1; motor.travelled=0;previous_hits=0;prev_jumps=0
@@ -1092,7 +1093,7 @@ func step_game(dt:float)->void:
 		prev_jumps=motor.jumps
 		sfx.play("nitro",-6.0,1.3)
 		memory(0,7,1,0)
-	if motor.drift and not drift_announced and motor.drift_time>.35:
+	if motor.drift and not drift_announced and motor.slide_time>.45:
 		drift_announced=true
 		hud.popup("DRIFT")
 		profile.data.style=clampi(int(profile.data.style)+2,0,100)
@@ -1165,21 +1166,29 @@ func fx_update(dt:float)->void:
 	var drifting:=motor.drift and sp>8.0
 	var dusty:=motor.sand and sp>6.0
 	var spraying:=motor.wet>0.25 and sp>13.0 and (drifting or motor.boosting or sp>22.0)
-	var flooded:=road.flooding and motor.along/road.length>.86 and motor.along/road.length<.93 and sp>6.0
-	var on:=drifting or dusty or spraying or flooded
+	var flooded:=motor.submerged or not atlas and road.flooding and motor.along/road.length>.86 and motor.along/road.length<.93 and sp>6.0
+	var exhaust:=not (drifting or dusty or spraying or flooded) and sp>2. and motor.throttle>.12
+	var on:=(drifting or dusty or spraying or flooded or exhaust) and not motor.airborne
 	var half_axle:=float(motor.spec.wheelbase)*.5+.06
 	if smoke_l and smoke_r:
 		var rear:=driver.basis
 		smoke_l.global_position=driver.position+rear*Vector3(-.84,.12,half_axle)
 		smoke_r.global_position=driver.position+rear*Vector3(.84,.12,half_axle)
-		smoke_l.emitting=on;smoke_r.emitting=on
+		if exhaust:
+			smoke_l.global_position=driver.position+rear*Vector3(-.55,.32,driver.body_mesh.mesh.get_aabb().end.z)
+		smoke_l.emitting=on
+		smoke_r.emitting=on and not exhaust
+		for emitter:CPUParticles3D in [smoke_l,smoke_r]:
+			emitter.scale_amount_min=.13 if exhaust else .36
+			emitter.scale_amount_max=.44 if exhaust else (1.28 if dusty else 1.84)
 		var col:=Color(.9,.9,.93,.6)
 		if flooded or (spraying and not drifting):col=Color(.82,.9,.96,.5)
-		elif dusty:col=Color(.85,.76,.6,.55)
+		elif dusty:col=Color(.72,.65,.53,.31)
+		elif exhaust:col=Color(.78,.82,.86,.23)
 		if spraying or flooded:col.a+=.12
 		smoke_mat_l.set_shader_parameter("tint",col)
 		smoke_mat_r.set_shader_parameter("tint",col)
-		var speedpush:=2.5+clampf(sp*.045,0,1.8)
+		var speedpush:=.82 if exhaust else 1.56+clampf(sp*.045,0,1.8)
 		smoke_l.initial_velocity_max=speedpush;smoke_r.initial_velocity_max=speedpush
 	# Water ripple pulses from the car and crashing traffic.
 	if (motor.wet>0.25 or road.flooding) and sp>9.0:

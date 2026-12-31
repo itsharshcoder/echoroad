@@ -18,7 +18,17 @@ const Bharat=preload("res://world/bharat.gd")
 var detail:=preload("res://world/detail_kit.gd").new()
 var sprint:=preload("res://missions/sprint.gd").new()
 
+# The river bed follows the same linear grade as the water mesh.
+static func river_depth(at:Vector2)->float:
+	if at.x<2537. or at.x>2623. or at.y< -5280. or at.y>=-4320.:return 0.
+	var z:=floorf(at.y/120.)*120.
+	var t:=at.y-z
+	if t<=10. or t>=110.:return 0.
+	var level:=lerpf(height(z+10.),height(z+110.),(t-10.)*.01)
+	return (height(at.y)-level+2.48)*smoothstep(0.,8.,43.-absf(at.x-2580.))
+
 func wheel_ground(at:Vector2)->float:
+	if at.x>=2537. and at.x<=2623.:return height(at.y)-river_depth(at)
 	if Boundary.margin(at)<120.:
 		if Boundary.pier(at):return .24*clampf((at.x-4134.)/6.,0.,1.)
 		return Boundary.altitude(self,at)
@@ -161,7 +171,10 @@ func setup(road:Node3D)->void:
 	for j in 56:
 		var a:=Vector3.RIGHT.rotated(UP,j*TAU/56.)
 		var b:=Vector3.RIGHT.rotated(UP,(j+1)*TAU/56.)
-		g.quad("gold",a,b,b*.976,a*.976)
+		g.quad("gold",a,b,b*.956,a*.956)
+		if j%7==0:
+			g.rod("gold",a,a+UP*1.38,.018,.009)
+			g.rod("gold",a+UP*1.38,a*.92+UP*1.15,.021)
 	marker=g.finish(self,"Destination")
 	marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -280,13 +293,12 @@ func court(c:Vector2i,p:Vector3,parent:Node3D,n:int)->void:
 	parent.add_child(depot)
 	signboard(parent,p+Vector3(-40.83,4.57,0),FUELS[n]+" Fuel",-PI*.5)
 	block(c,flat(p)+Vector2(-34.,0.),Vector2(6.,8.))
-	for side in [-1.,1.]:
-		if not low:block(c,flat(p)+Vector2(side*19.8,41.),Vector2(.94,2.26))
-		block(c,flat(p)+Vector2(0,side*44.7),Vector2(25.,.16))
 
 func tower(p:Vector3,s:Vector2,height:float,n:int,style:int,alley_side:float=0.,skyline_shadow:bool=false)->void:
 	var hue:=posmod(roundi(p.x*7.+p.z*13.+height*31.),homes.PAINT.size())
-	var tone:=Color(District.COLORS[n][hue%2]).lerp(Color(homes.PAINT[hue]),.15+style*.055)
+	var finishes:=["86acb7","b6ccc6","c47564","728ca9","e5d8ba","789e91","aca0bc","e4b56d","577681","e0e4da"]
+	var tint:=Color(finishes[posmod(hash(Vector2i(roundi(p.x),roundi(p.z))),finishes.size())])
+	var tone:=Color(District.COLORS[n][hue%2]).lerp(tint,.48+style*.075)
 	var steps:=3 if style>1 and not low else 1
 	var radius:=minf(s.x,s.y)*(.09 if n in [9,10,11] else (.12+.105*style if n in [1,3,4,6,7] else .075+.046*style))
 	var rim:Array[Vector3]=[]
@@ -474,13 +486,13 @@ func build_cell(c:Vector2i)->void:
 	if not city or residential:undergrowth(node,c,grove,planted)
 
 func undergrowth(parent:Node3D,c:Vector2i,grove:MultiMesh,count:int,ridge:bool=false)->void:
-	if low or count==0:return
+	if low or count==0 or posmod(c.x*11+c.y*7,5)<2:return
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=hash(c)+8361
 	var b:=MultiMesh.new()
 	b.transform_format=MultiMesh.TRANSFORM_3D
 	b.mesh=shrubs
-	b.instance_count=mini(36,count*3)
+	b.instance_count=mini(22,count*2)
 	var planted:=0
 	for j in b.instance_count:
 		var trunk:=flat(grove.get_instance_transform(j%count).origin)
@@ -521,13 +533,19 @@ func grass(q:Vector2)->bool:
 
 func nearby_blocks(at:Vector2)->Array:
 	var key:=tile(at)
-	var boxes:Array=obstacles[key]
+	var boxes:Array=obstacles.get(key,[])
+	var edge:=at-Vector2(key)*CELL
+	var dx:=-1 if edge.x<1.1 else (1 if edge.x>CELL-1.1 else 0)
+	var dz:=-1 if edge.y<1.1 else (1 if edge.y>CELL-1.1 else 0)
+	if dx:boxes=boxes+obstacles.get(key+Vector2i(dx,0),[])
+	if dz:boxes=boxes+obstacles.get(key+Vector2i(0,dz),[])
+	if dx and dz:boxes=boxes+obstacles.get(key+Vector2i(dx,dz),[])
 	var n:=nearest(at)
 	var rel:=at-Lanes.origin(self,n)
 	if rel.y<0. and rel.y> -240. and absf(rel.x)<43.:
 		# Both sides of a curved market can occupy the same streaming cell.
 		var other:=tile(Vector2(at.x-2.*rel.x-signf(rel.x+.00001)*.001,at.y))
-		if other!=key and obstacles.has(other):return boxes+obstacles[other]
+		if other!=key and other!=key+Vector2i(dx,0) and obstacles.has(other):return boxes+obstacles[other]
 	return boxes
 
 func drive(m:RefCounted,p:Vector3)->Vector3:
@@ -535,24 +553,14 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 	stream(pos)
 	if Boundary.margin(pos)<0.:return coast.drive(self,m,pos)
 	var axis:=Vector2(sin(m.heading),cos(m.heading))
-	# Three discs follow the chassis, including the front and rear overhang.
-	for t in [0.,1.42,-1.42]:
-		var at:Vector2=pos+axis*t
-		var radial:=at-CLOCK
-		if radial.length_squared()<21.16:
-			var outward:=radial.normalized()
-			m.crash(point(outward),absf(flat(m.velocity).dot(outward)))
-			pos+=outward*4.6-radial
-		for box:Rect2 in nearby_blocks(at):
-			var diff:=at-at.clamp(box.position,box.end)
-			if diff.length_squared()>=1. or diff.is_zero_approx():continue
-			var n:=diff.normalized()
-			pos+=n-diff
-			var hard:=maxf(0.,-flat(m.velocity).dot(n))
-			var prior:int=m.hits
-			m.crash(point(n),hard)
-			if hard>3. and m.hits>prior and maxf(box.size.x,box.size.y)>4. and minf(box.size.x,box.size.y)>1.:
-				damage_fx.add(chunks[tile(at)],surface(at-diff,.81),point(n),hard)
+	var previous:=flat(m.car.position)
+	var travel:=pos-previous
+	# Subdivide normal driving only. Fast travel and recovery are explicit placements.
+	var steps:=ceili(travel.length()/.52) if travel.length_squared()<16. else 1
+	if steps>1:
+		pos=previous
+		for step in steps:pos=resolve_contact(m,pos+travel/steps,axis)
+	else:pos=resolve_contact(m,pos,axis)
 	if Boundary.margin(pos)<120.:return coast.drive(self,m,pos)
 	if Trips.kind(pos)==1:
 		var side:=Vector2(axis.y,-axis.x)
@@ -561,7 +569,7 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 		m.car.rotation.x=atan(pitch)
 		m.car.rotation.z=atan(bank)
 		return point(pos,Trips.level(self,pos)+.004)
-	var y:=height(pos.y)
+	var y:=height(pos.y)-river_depth(pos)
 	var slope:float=(height(pos.y-1.)-height(pos.y+1.))*.5
 	if task==4 and trial:
 		var z:=pos.y-trial.position.z
@@ -570,6 +578,33 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 	m.car.rotation.x=atan(slope*axis.y)
 	m.car.rotation.z=atan(slope*axis.x)
 	return point(pos,y+.004)
+
+func resolve_contact(m:RefCounted,pos:Vector2,axis:Vector2)->Vector2:
+	# Three discs follow the chassis, including the front and rear overhang.
+	var extent:=maxf(1.42,m.car.axle)
+	for t in [0.,extent,-extent]:
+		var at:Vector2=pos+axis*t
+		var radial:=at-CLOCK
+		if radial.length_squared()<21.16:
+			var outward:=radial.normalized()
+			m.crash(point(outward),absf(flat(m.velocity).dot(outward)))
+			pos+=outward*4.6-radial
+		for box:Rect2 in nearby_blocks(at):
+			at=pos+axis*t
+			var diff:=at-at.clamp(box.position,box.end)
+			if diff.length_squared()>=1.:continue
+			var n:=diff.normalized()
+			if diff.is_zero_approx():
+				var local:=at-box.get_center()
+				var room:=box.size*.5-local.abs()
+				n=Vector2.RIGHT*signf(local.x+.00001) if room.x<room.y else Vector2.DOWN*signf(local.y+.00001)
+			pos+=(n-diff).limit_length(.62)
+			var hard:=maxf(0.,-flat(m.velocity).dot(n))
+			var prior:int=m.hits
+			m.crash(point(n),hard)
+			if hard>3. and m.hits>prior and maxf(box.size.x,box.size.y)>4. and minf(box.size.x,box.size.y)>1.:
+				damage_fx.add(chunks[tile(at)],surface(at-diff,.81),point(n),hard)
+	return pos
 
 func spawn(m:RefCounted,i:int)->void:
 	stunts.reset()
@@ -697,7 +732,8 @@ func trial_tick(game:Node,dt:float)->bool:
 
 func aim()->void:
 	goal=route[stage]
-	marker.position=surface(goal,.041)
+	marker.position=surface(goal,.068)
+	marker.rotation.x=atan((height(goal.y-1.)-height(goal.y+1.))*.5)
 	var r:=1.55 if parking() else (27. if task==1 else (2.8 if task==4 else 7.))
 	if task in [7,8]:r=5.
 	marker.scale=Vector3(r,1,r*1.8 if parking() else r)

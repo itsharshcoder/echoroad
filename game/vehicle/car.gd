@@ -26,6 +26,8 @@ var blur_mat:ShaderMaterial
 var head_mat:StandardMaterial3D
 var rim_mat:StandardMaterial3D
 var wheel_y:=0.38
+var custom_body:=false
+const Coach=preload("res://vehicle/coach.gd")
 var calipers:Array[MeshInstance3D]=[]
 var body_mesh:MeshInstance3D
 var full_mesh:Mesh
@@ -113,7 +115,20 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 	else:
 		blur_mat=null
 
-	if body=="mustang":
+	mobile_mesh=Coach.mesh(body,0,g.mats)
+	custom_body=mobile_mesh!=null
+	if custom_body:
+		var fit:Array=Coach.FIT[body]
+		axle=fit[0]
+		track=fit[1]
+		wheel_y=fit[2]
+		full_mesh=Coach.mesh(body,1,g.mats) if detail else mobile_mesh
+		if not full_mesh:full_mesh=mobile_mesh
+		body_mesh=MeshInstance3D.new()
+		body_mesh.mesh=full_mesh
+		shell.add_child(body_mesh)
+		head_mat.emission_energy_multiplier=1.1
+	elif body=="mustang":
 		brake.albedo_color=Color("810510")
 		brake.emission=Color("ec0016")
 		track=.816
@@ -166,6 +181,9 @@ func build(spec:Dictionary,tone:String,detail:bool=true) -> void:
 func signal_lenses(spec:Dictionary)->void:
 	var front:=Vector3(spec.front_lens[0],spec.front_lens[1],spec.front_lens[2])
 	var rear:=Vector3(spec.rear_lens[0],spec.rear_lens[1],spec.rear_lens[2])
+	if custom_body:
+		front=Coach.FIT[body][3]
+		rear=Coach.FIT[body][4]
 	g.mat("turn_led","ff7809",.23,.18,2.8)
 	g.mat("reverse_led","e4f6ff",.18,.16,1.75)
 	for side in [-1.,1.]:
@@ -500,6 +518,7 @@ func animate(speed:float,steer:float,stopping:bool,dt:float)->void:
 	spin=fmod(spin-speed*dt/wheel_y,TAU)
 	for i in wheels.size():
 		wheels[i].basis=Basis(Vector3.UP,steer if i<2 else 0.0)*Basis(Vector3.RIGHT,spin)*Basis(Vector3.UP,PI if i%2==0 else 0.)
+		if custom_body:wheels[i].scale=Vector3.ONE*(wheel_y/.37)
 		if body=="mustang" and simple_wheel and wheels[i].mesh==simple_wheel:
 			wheels[i].scale=Vector3.ONE*.908
 		if i<calipers.size():

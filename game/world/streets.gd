@@ -16,7 +16,7 @@ func init(owner:Node3D)->void:
 func shopfront(parent:Node3D,p:Vector3,b:Basis,seed_id:int,word:String,upper_owned:bool=false)->void:
 	var address:=posmod(roundi(p.x*3.+p.z*7.)+seed_id,17)
 	var kind:=posmod(word.hash()+(0 if world.low else address),5)
-	var palette:=["a54e36","2e6561","9c6a39","434661","967054","853d58","385669","59643d","9d775d","865139"]
+	var palette:=["c84c41","137972","dda137","414b88","418db1","9c3560","235875","65945c","7962a3","db7444","197f98","334453"]
 	var tone:=Color(palette[posmod(word.hash()+roundi(p.x+p.z),palette.size())])
 	var raised:=not upper_owned and kind in [3,4]
 	if raised:
@@ -245,7 +245,9 @@ func crossing(c:Vector2i,p:Vector3)->void:
 	for side in [-1.,1.]:
 		var sx:=float(side)
 		var bank:=p+Vector3(43*sx,0,0)
-		world.block(c,Vector2(bank.x-sx*24.,bank.z),Vector2(24.,49.))
+		# Breaks in the promenade allow access to the shallow steps.
+		for segment in [-33.,0.,33.]:
+			world.block(c,Vector2(bank.x+sx*1.1,bank.z+segment),Vector2(.085,11.))
 		for j in 7:
 			g.box("kerb",bank-Vector3.RIGHT*(sx*j*1.27)-UP*(.28+j*.42),Vector3(1.36,.56,100.),CREAM,slope)
 		if not world.low:
@@ -295,12 +297,13 @@ func crossing(c:Vector2i,p:Vector3)->void:
 			var pos:=bank+Vector3(1.1*sx,0,(j-4)*11.)
 			pos.y=p.y+grade*(pos.z-p.z)
 			g.rod("stripe",pos,pos+UP*.95,.07,.062,IRON,6)
-			if j<8:
+			if j<8 and j not in [2,5]:
 				var next:=pos+Vector3.BACK*11.
 				next.y=p.y+grade*(next.z-p.z)
 				g.rod("stripe",pos+UP*.9,next+UP*.9,.048,.048,IRON,5)
 		var rail:=p+Vector3(0,0,sx*49.8)
 		rail.y=world.height(rail.z)
+		world.block(c,world.flat(rail),Vector2(43.5,.34))
 		g.box("kerb",rail-UP*.53,Vector3(87.,1.,.67),CREAM)
 		g.box("stripe",rail+UP*.53,Vector3(87.,.16,.14),IRON)
 		for j in 21:
@@ -319,6 +322,7 @@ func crossing(c:Vector2i,p:Vector3)->void:
 			prev=end
 		for s in [-1.,1.]:
 			var pier:Vector3=rail+Vector3.RIGHT*41.*s
+			world.block(c,world.flat(pier),Vector2.ONE*.76)
 			g.rod("stripe",pier-UP*1.,pier+UP*14.,.72,.48,CREAM,8)
 			for h in [1.,11.86,13.68]:
 				g.rod("stripe",pier+UP*h,pier+UP*(h+.26),.86,.83,IRON,12)
