@@ -50,6 +50,7 @@ var recover:float
 var wrong_way:bool
 var speed_limit:float
 var submerged:bool
+var brake_pressure:=0.
 var throttle:float
 var travelled:float
 var prev_transform:Transform3D
@@ -81,7 +82,7 @@ func place(at:float,lane:float=-1.8)->void:
 	along=fposmod(at,road.length)
 	offset=lane
 	load_front=.52; wheel_load=1
-	gear=1; crash_cd=0; throttle=0; compression=0; jump_spot=false; engine_rpm=.18
+	gear=1; crash_cd=0; throttle=0; brake_pressure=0.; compression=0; jump_spot=false; engine_rpm=.18
 	steer=0; yaw_rate=0; gas=0; bounce=0; lift=0; shake=0; speed=0; lean=0; pitch=0
 	body_roll=0; shift_cut=0; squeal=0; slip_rear=0; slip_front=0; lateral_g=0; nitro_flame=0
 	tire_slip=0; accel=0; wheel_spin_rate=0; distance_delta=0
@@ -162,7 +163,10 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 			look=(road.pos(along+10,road.bypass(along+10))-road.pos(along,path)).normalized()
 			aim=forward.signed_angle_to(look,Vector3.UP)
 		target-=clampf(aim*2.3+(offset-lane)*.061,-.84,.84)*assist*(1.0-absf(target))
-	steer=move_toward(steer,clampf(target,-1,1),dt*(4.3 if absf(target)>.05 else 6.4))
+	# Soften small corrections while keeping a quick return through centre.
+	var limit:=4.3 if absf(target)>.05 and steer*target>=0. else 6.4
+	var response:=1.-exp(-dt*(22. if absf(target)>.05 else 31.))
+	steer=move_toward(steer,clampf(target,-1,1),minf(dt*limit,absf(steer-target)*response))
 	var wheel_angle:=clampf(steer*steering_gain,-1.,1.)*deg_to_rad(float(spec.steer))/(1+v*v*.00235)
 	throttle=move_toward(throttle,input.y,dt*5.2)
 	braking=input.z>.1 or handbrake
@@ -181,7 +185,9 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var torque:=.78+.42*engine_rpm-.42*engine_rpm*engine_rpm
 	var force:=throttle*float(spec.drive)*torque*(1.0-.1*vr*vr)*float(vr<1.04)
 	if shift_cut>0:force*=.35
-	if input.z>0:force=-mass*(14.6 if speed>1.0 else (5.0 if speed> -9 else 0.0))*input.z
+	# Three physics ticks to load the front axle from a digital brake press.
+	brake_pressure=move_toward(brake_pressure,input.z,dt*20.) if input.z>0. else 0.
+	if input.z>0:force=-mass*(14.6 if speed>1.0 else (5.0 if speed> -9 else 0.0))*brake_pressure
 	if handbrake:force-=signf(speed)*mass*4.15
 	if boosting:force+=mass*9.1
 	var drag:=signf(speed)*(v*v*(float(spec.drive)*.56/(speed_limit*speed_limit))+.3*mass)

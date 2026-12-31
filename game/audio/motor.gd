@@ -33,6 +33,7 @@ const DIESEL:=Vector4(.89,.72,.39,.16)
 const VOICES:={"sport":SIX,"coupe":COMPACT,"rally":COMPACT,"mustang":V8,"suv":V8,"luxury":V8,"exotic":GT,"sedan":SIX,"pickup":DIESEL,"utility":DIESEL,"trail":DIESEL}
 
 func _ready()->void:
+	if OS.has_feature("web"):playback_type=AudioServer.PLAYBACK_TYPE_STREAM
 	var generator:=AudioStreamGenerator.new()
 	generator.mix_rate=mix_rate
 	generator.buffer_length=.14

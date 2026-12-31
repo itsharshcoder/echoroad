@@ -27,6 +27,9 @@ vram_texture_compression/for_desktop=true
 html/canvas_resize_policy=2
 html/focus_canvas_on_start=true
 EOF
+# Keep the full texture dimensions. Encode the PC pack for GPU sampling
+# without generating unused Android variants in this disposable checkout.
+sed -i -e 's|import_etc2_astc=true|import_s3tc_bptc=true|' -e '/^texture={/a "compress/mode": 2,' game/project.godot
 "$g" --headless --path game --editor --import > checks/import.log 2>&1
 "$g" --headless --path game --export-release Web "$PWD/web/index.html" > checks/export.log 2>&1 || { tail -40 checks/export.log; exit 1; }
 du -h web/*

@@ -40,6 +40,8 @@ func setup(owner_mesh:MultiMeshInstance3D,impostor:Mesh)->void:
 	name="TreeBudget"
 	owner_mesh.add_child(self)
 	add_to_group("tree_batches")
+	# Spread movement checks for blocks streamed together across several frames.
+	next_frame=Engine.get_process_frames()+posmod(get_instance_id(),6)
 
 func set_limit(count:int,reach:float)->void:
 	budget=count if count>=0 else poses.size()

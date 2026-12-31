@@ -194,7 +194,7 @@ func _draw()->void:
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*ratio)
 	targets.clear()
 	if controls_only:
-		instruments(game.profile.data.size)
+		instruments(game.profile.data.size*.9)
 		return
 	if game.mode=="layout":
 		draw_rect(Rect2(0,0,W,H),INK)
@@ -345,6 +345,7 @@ func speedo(c:Vector2,state:RefCounted)->void:
 	draw_rect(Rect2(c.x-110,c.y+21,220*state.nitro,4),BLUE)
 
 func controls(scale_pad:float)->void:
+	if OS.has_feature("web") and game.mode=="drive" and not DisplayServer.is_touchscreen_available():return
 	disc("left",Vector2(margin+62,pad-62),55*scale_pad)
 	disc("right",Vector2(margin+62+127*scale_pad,pad-62),55*scale_pad)
 	for pedal in ["gas","brake"]:

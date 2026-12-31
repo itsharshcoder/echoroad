@@ -27,7 +27,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     def log(msg):
         print(msg.text[:500])
         messages.append(msg.text)
-        if "SCRIPT ERROR" in msg.text or "SHADER ERROR" in msg.text:
+        if "ERROR:" in msg.text or "cannot be sampled" in msg.text:
             errors.append(msg.text)
     page.on("console", log)
     page.on("pageerror", lambda e: (print(e), errors.append(str(e))))
