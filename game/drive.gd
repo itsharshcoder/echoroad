@@ -1557,14 +1557,14 @@ func finish_benchmark()->void:
 	benchmark_primitives.sort()
 	var count:=timings.size()
 	var budget:=1000./benchmark_budget
-	report=[OS.get_model_name()+"   ·   %.1f Hz   ·   %d to %d FPS target"%[DisplayServer.screen_get_refresh_rate(),initial_budget,benchmark_budget],
-		"%.1f FPS   ·   1%% low %.1f FPS   ·   %.2f ms budget"%[count/maxf(.000001,total),n/maxf(.000001,low),budget],
+	report=[OS.get_model_name()+"   Â·   %.1f Hz   Â·   %d to %d FPS target"%[DisplayServer.screen_get_refresh_rate(),initial_budget,benchmark_budget],
+		"%.1f FPS   Â·   1%% low %.1f FPS   Â·   %.2f ms budget"%[count/maxf(.000001,total),n/maxf(.000001,low),budget],
 		"Frame ms   p50 %.2f   p95 %.2f   p99 %.2f"%[timings[count/2]*1000.,timings[floori(count*.95)]*1000.,timings[floori(count*.99)]*1000.],
-		"Worst %.2f ms   ·   %.1f%% over budget by >5%%"%[timings[-1]*1000.,100.*missed_deadlines/count]]
+		"Worst %.2f ms   Â·   %.1f%% over budget by >5%%"%[timings[-1]*1000.,100.*missed_deadlines/count]]
 	if not benchmark_draws.is_empty():
 		var mid:=benchmark_draws.size()/2
-		report.append("Median   %d calls   ·   %d k primitives   ·   %.0f%% scale"%[benchmark_draws[mid],benchmark_primitives[mid]/1000,get_viewport().scaling_3d_scale*100.])
-		report.append("Peak   %d calls   ·   %d k primitives   ·   %.1f MB static"%[benchmark_draws[-1],benchmark_primitives[-1]/1000,OS.get_static_memory_usage()/1048576.])
+		report.append("Median   %d calls   Â·   %d k primitives   Â·   %.0f%% scale"%[benchmark_draws[mid],benchmark_primitives[mid]/1000,get_viewport().scaling_3d_scale*100.])
+		report.append("Peak   %d calls   Â·   %d k primitives   Â·   %.1f MB static"%[benchmark_draws[-1],benchmark_primitives[-1]/1000,OS.get_static_memory_usage()/1048576.])
 	change("report")
 
 func lighting()->void:
