@@ -49,6 +49,7 @@ var report:Array[String]=[]
 var timings:Array[float]=[]
 var frame_count:=0
 var sample_seconds:=0.
+var late_frames:=0
 var slow_windows:=0
 var fast_windows:=0
 var selected:int
@@ -292,14 +293,17 @@ func tune_android(dt:float)->void:
 	if not OS.has_feature("android") or profile.data.quality>=0 or not race_started or benchmark:return
 	if dt>.25:return
 	sample_seconds+=dt
+	if dt*maxi(30,Engine.max_fps)>1.32:late_frames+=1
 	frame_count+=1
 	if sample_seconds<3.:return
 	var rate:=frame_count/sample_seconds
+	var missed_ratio:=float(late_frames)/maxi(frame_count,1)
+	late_frames=0
 	sample_seconds=0.
 	frame_count=0
 	var target:=float(maxi(30,Engine.max_fps))
-	slow_windows=slow_windows+1 if rate<target*.9 else 0
-	fast_windows=fast_windows+1 if rate>target*.977 else 0
+	slow_windows=slow_windows+1 if rate<target*.934 or missed_ratio>.085 else 0
+	fast_windows=fast_windows+1 if rate>target*.977 and missed_ratio<.013 else 0
 	var viewport:=get_viewport()
 	var floor_scale:=.62 if quality==0 else .75
 	var ceiling:=.79 if quality==0 else .9
@@ -323,7 +327,7 @@ func apply_quality(override_tier:int=-1)->void:
 	if quality<0:quality=0 if mobile_budget else 1
 	if review and profile.data.quality<0:quality=2
 	if override_tier>=0:quality=override_tier
-	slow_windows=0;fast_windows=0;frame_count=0;sample_seconds=0.
+	late_frames=0;slow_windows=0;fast_windows=0;frame_count=0;sample_seconds=0.
 	driver.set_detail(quality)
 	get_viewport().mesh_lod_threshold=[4.,2.1,1.25][quality]
 	get_viewport().scaling_3d_scale=[.79,.9,1.0][quality]
@@ -1281,9 +1285,10 @@ func _process(dt:float)->void:
 		camera.fov=52
 		motor_audio.volume_db=-80
 		ambience.update(rain,0,0,night,0,0.8,profile.data.audio,road.valley(motor.along)*.6)
-	road.turn_wheel(dt)
-	road.swing_at_anchor(dt)
-	for t in road.turbines:t.rotation.z+=dt*.9
+	if not atlas:
+		road.turn_wheel(dt)
+		road.swing_at_anchor(dt)
+		for t in road.turbines:t.rotation.z+=dt*.9
 	if birds:
 		birds.roam(driver.position,atlas!=null,night)
 		birds.update(dt)
@@ -1293,7 +1298,6 @@ func _process(dt:float)->void:
 	update_post()
 	update_reflection()
 	if is_instance_valid(motor_audio):motor_audio.stream_paused=mode!="drive"
-	hud.queue_redraw()
 
 func finish_benchmark()->void:
 	if timings.is_empty():timings.append(1.0)
@@ -1305,6 +1309,8 @@ func finish_benchmark()->void:
 	var n:=maxi(1,ceili(.01*timings.size()))
 	for i in n:low+=timings[-1-i]
 	report=[OS.get_model_name(),"%.1f FPS  ·  1%% low %.1f FPS"%[timings.size()/total,n/low],"%.1f MB  ·  %d calls  ·  %d k tris"%[OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)/1000.0)]]
+	var percentile:=timings[mini(timings.size()-1,floori(timings.size()*.99))]*1000.
+	report.append("99th percentile  %.1f ms    /    60 FPS budget  16.7 ms"%percentile)
 	change("report")
 
 func lighting()->void:
@@ -1624,6 +1630,10 @@ func shots()->void:
 	camera.look_at(driver.position+Vector3.UP*.62)
 	camera.fov=52
 	await take("garage")
+	change("home")
+	await take("home")
+	change("pause")
+	await take("pause")
 	change("map")
 	await take("map")
 	change("settings")

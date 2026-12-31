@@ -30,7 +30,8 @@ static func raised(p:Vector2)->float:
 	var edge:=smoothstep(12.,115.,minf(300.-d.x,600.-d.y))
 	if edge==0.:return 0.
 	var strip:=absf(lateral(p))
-	var mass:=30.+14.*sin(p.x*.041+p.y*.014)+8.*cos(p.y*.087)+3.*sin(p.x*.136-p.y*.081)
+	var ridge_detail:=absf(sin(.074*p.x-.051*p.y)+.45*sin(.143*p.x+.11*p.y))
+	var mass:=28.+ridge_detail*6.+.93*sin(.31*p.x+.17*p.y)+14.*sin(p.x*.041+p.y*.014)+8.*cos(p.y*.087)+3.*sin(p.x*.136-p.y*.081)
 	var crest:=46.*sin(PI*clampf((-p.y-3000.)/1200.,0.,1.))
 	var bank:=sin((p.y+3000.)*.015708)*clampf(lateral(p),-10.,10.)*.03
 	return edge*(crest+bank+mass*smoothstep(12.,76.,strip))
@@ -56,6 +57,9 @@ func setup(g:RefCounted)->void:
 	for key in ["pavement","field"]:
 		material.set_shader_parameter(key,g.mats.avenue.get_shader_parameter(key))
 	material.set_shader_parameter("crags",preload("res://assets/tex/coast_land_rocks_01_diff_1k.jpg"))
+	material.set_shader_parameter("rock_ao",preload("res://assets/tex/coast_land_rocks_01_ao_1k.jpg"))
+	material.set_shader_parameter("rock_normal",preload("res://assets/tex/coast_land_rocks_01_nor_gl_1k.jpg"))
+	material.set_shader_parameter("rock_rough",preload("res://assets/tex/coast_land_rocks_01_rough_1k.jpg"))
 	g.mats["trips"]=material
 
 func build(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,zone:int)->void:
@@ -91,13 +95,17 @@ func build(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,zone:int)->void:
 		var grove:=MultiMesh.new()
 		grove.transform_format=MultiMesh.TRANSFORM_3D
 		grove.mesh=world.tree if world.low else world.Neighborhood.mesh("tree_pine")
-		grove.instance_count=8 if world.low else 26
+		grove.instance_count=10 if world.low else 52
 		var used:=0
 		for j in grove.instance_count:
 			var at:=q+Vector2(rng.randf_range(-56.,56.),rng.randf_range(-56.,56.))
+			if used>0 and j%3!=0:
+				var near_tree:=grove.get_instance_transform(used-1).origin
+				at=Vector2(near_tree.x,near_tree.z)+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(4.8,10.2)
+			if world.tile(at)!=c or not world.Settlements.vacant(world,c,at,Vector2.ONE*2.8):continue
 			if absf(lateral(at))<11. or absf(at.x-RIDGE.x)>286. or absf(at.y-RIDGE.y)>586.:continue
 			var foot:Vector3=world.point(at,level(world,at)-.62)
-			if j%5==0:
+			if j%9==0:
 				g.ball("gravel",foot,rng.randf_range(2.1,4.3),Color("96877b"),7,4,Vector3(1.,1.3,1.))
 				world.block(c,at,Vector2.ONE*2.2)
 			else:
@@ -111,6 +119,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,zone:int)->void:
 		forest.visibility_range_end=82. if world.low else 164.
 		node.add_child(forest)
 		if not world.low:world.Neighborhood.lod(forest)
+		world.undergrowth(node,c,grove,used,true)
 	var finish_z:=(580. if zone==1 else 500.)*signf(q.y-(RIDGE.y if zone==1 else 0.))
 	var gate_x:=route(finish_z+RIDGE.y).x if zone==1 else FIELD.x
 	var gate_z:=finish_z+(RIDGE.y if zone==1 else 0.)

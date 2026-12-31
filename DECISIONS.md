@@ -155,3 +155,8 @@ Expanded the atlas bounds to 8.4 × 10.8 km and the built area of Doonpur to 1.9
 - Four alpha-tested crossed cards (eight triangles) baked from our oak, pine and two reduced CC0 tree models. The high mesh returns within 53 m and swaps out beyond 62 m in mixed batches. Fixed tree colliders stay active. Isolated trees use renderer visibility ranges. Low retains simple forest geometry.
 - Removed eight baked vehicles from seven regional assets. Adjusted ground proxies. Crash scars layer chipped aggregate over a branching fracture.
 - Independent render camera samples the interpolated car. Keep 60 Hz physics and selectable display caps. 120 Hz requires 8.33 ms per frame, sustained device profiling is still needed.
+
+## Street lighting, foliage and instruments
+- Barlow Medium, Bold and Barlow Condensed Bold Italic from https://github.com/google/fonts/tree/main/ofl/barlow and https://github.com/google/fonts/tree/main/ofl/barlowcondensed. SIL Open Font License 1.1 copies are in game/ui/fonts.
+- Baked single-channel ground masks per 120 m block. Shared streamed texture on main streets, market lanes and reserve roads. Existing PBR occlusion for coastal scenery. Cliff normal, roughness and AO reuse the existing coast_land_rocks_01 maps.
+- Surface detail is camera-dependent. Physics stays at 60 Hz. Automatic graphics use sustained frame times and late frames. Explicit low settings keep the existing geometry limits. Phone verification is independent of CI.

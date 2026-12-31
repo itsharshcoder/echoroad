@@ -2,15 +2,15 @@ extends Control
 # HUD and menu screens drawn immediately: compact speed readout and
 # gear, NOS arc, minimap, objective banner, radio subtitles, drift combo,
 # countdown/delta, touch controls, garage, mission map, settings and results.
-const WHITE:=Color("fff9ed")
-const INK:=Color("081520dc")
-const GOLD:=Color("ffbf39")
-const BLUE:=Color("54e8f4")
+const WHITE:=Color("f6f6f0")
+const INK:=Color("10171de8")
+const GOLD:=Color("def56a")
+const BLUE:=Color("7bdace")
 const RED:=Color("ff5a3c")
-const MUTED:=Color("abbed1")
+const MUTED:=Color("afbdc5")
 var game:Node
 var font:Font
-var bold:FontVariation
+var bold:Font
 var pointers:Dictionary={}
 var targets:Dictionary={}
 var W:float
@@ -23,7 +23,7 @@ var subtitle_who:String=""
 var subtitle_time:float=0.0
 var popup_text:String=""
 var popup_time:float=0.0
-var speed_shown:float=0.0
+
 var controls_only:=false
 var control_view:SubViewport
 var panel:Control
@@ -32,11 +32,8 @@ var panel_state:Array=[]
 func _ready()->void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	font=ThemeDB.fallback_font
-	bold=FontVariation.new()
-	bold.base_font=font
-	bold.variation_embolden=1.08
-	bold.variation_transform=Transform2D(Vector2(1,.09),Vector2.UP*-1,Vector2.ZERO)
+	font=preload("res://ui/fonts/Barlow-Medium.ttf")
+	bold=preload("res://ui/fonts/Barlow-Bold.ttf")
 
 func say(who:String,line:String,sec:float=4.6)->void:
 	subtitle_who=who
@@ -56,26 +53,60 @@ func label(pos:Vector2,s:String,px:int,tint:Color=WHITE,heavy:bool=false,center:
 		pt=maxi(10,int(pt*limit/length))
 		length=f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
 	if center:pos.x-=length*.5
-	draw_string(f,pos+Vector2(0,2),s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,Color("03111c99"))
+	if game.mode=="drive" and px>=23:draw_string(f,pos+Vector2(0,1),s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,Color("08101490"))
 	draw_string(f,pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,tint)
 
 func width(s:String,px:int,heavy:bool=false)->float:
 	return (bold if heavy else font).get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 
+const DISPLAY:Font=preload("res://ui/fonts/BarlowCondensed-BoldItalic.ttf")
+const PANEL:=Color("141c23f7")
+const ACTIVE:=Color("e1fb65")
+var boxes:Dictionary={}
+
+func headline(p:Vector2,s:String,px:int,col:Color=WHITE)->void:
+	draw_string(DISPLAY,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,col)
+
 func section(r:Rect2,c:Color=INK,rad:int=14)->void:
-	var box:=StyleBoxFlat.new()
-	box.bg_color=c
-	box.set_corner_radius_all(rad)
-	box.border_color=Color("ffffff1f")
-	box.set_border_width_all(1)
+	var radius:=mini(rad,8)
+	var key:=int(c.to_rgba32())*16+radius
+	var box:=boxes.get(key) as StyleBoxFlat
+	if not box:
+		box=StyleBoxFlat.new()
+		box.bg_color=c
+		box.set_corner_radius_all(radius)
+		box.border_color=Color("ffffff21")
+		box.set_border_width_all(1)
+		if boxes.size()<64:boxes[key]=box
 	draw_style_box(box,r)
 
 func action(id:String,txt:String,x:float,y:float,w:float,h:float=59,hot:bool=false)->void:
 	var r:=Rect2(x,y,w,h)
 	targets[id]=r
-	section(r,GOLD if hot else Color("17303fe8"),18)
-	if not hot:draw_rect(Rect2(x+18,y+h-3,w-36,3),Color(GOLD,.75))
-	label(r.get_center()+Vector2(0,h*.3),txt,23,Color("10222c") if hot else WHITE,true,true,w-24)
+	var primary:=hot and h>=60.
+	var tint:=Color("0f1919") if hot else WHITE
+	section(r,ACTIVE if hot else Color("202931f7"),6)
+	var pt:=21 if h<60 else 24
+	if primary:
+		var tip:=r.end-Vector2(23,h*.5)
+		draw_polyline([tip+Vector2(-7,-7),tip,tip+Vector2(-7,7)],tint,2.5,true)
+		label(Vector2(x+20,y+h*.5+8),txt,pt,tint,true,false,w-61)
+	else:
+		label(r.get_center()+Vector2(0,pt*.34),txt,pt,tint,true,true,w-20)
+
+func preference_row(key:String,title:String,at:Vector2)->void:
+	var value:String=game.preference(key)
+	var rect:=Rect2(at,Vector2(474,65))
+	targets[key]=rect
+	draw_line(at+Vector2(0,64),at+rect.size-Vector2(0,1),Color("ffffff21"),1.)
+	label(at+Vector2(10,41),title,22,WHITE,false,false,254)
+	label(at+Vector2(368,41),value,22,ACTIVE if value!="Off" else MUTED,true,true,145)
+	draw_polyline([at+Vector2(449,26),at+Vector2(455,32),at+Vector2(449,38)],MUTED,2.,true)
+
+func stripe_mark(at:Vector2,tint:Color)->void:
+	for j in 3:
+		var p:=at+Vector2(j*11,0)
+		draw_colored_polygon([p,p+Vector2(7,0),p+Vector2(17,-20),p+Vector2(10,-20)],tint)
 
 func held(id:String)->bool:
 	return pointers.values().has(id)
@@ -92,7 +123,7 @@ func disc(id:String,p:Vector2,r:float,txt:String="")->void:
 	var c:=GOLD if held(id) else WHITE
 	var opacity:float=game.profile.data.opacity
 	c.a=opacity
-	draw_circle(p,r,Color(.024,.061,.087,.71*opacity))
+	draw_circle(p,r,Color(.03,.052,.065,.84*opacity))
 	draw_arc(p,r,0,TAU,48,Color(c,.42*opacity),1.5,true)
 	if txt!="":label(p+Vector2(0,6),txt,19,c,true,true,r*1.62)
 	match id:
@@ -110,8 +141,8 @@ func disc(id:String,p:Vector2,r:float,txt:String="")->void:
 			draw_set_transform(Vector2.ZERO,0,Vector2.ONE*ratio)
 		"left","right":
 			var sign_x:=1 if id=="right" else -1
-			for x in [-10,10]:
-				draw_polyline(PackedVector2Array([p+Vector2(x-8*sign_x,-18),p+Vector2(x+8*sign_x,0),p+Vector2(x-8*sign_x,18)]),c,6,true)
+			for x in [0]:
+				draw_polyline(PackedVector2Array([p+Vector2(x-12*sign_x,-20),p+Vector2(x+9*sign_x,0),p+Vector2(x-12*sign_x,20)]),c,6,true)
 		"pause":
 			for i in [-1,1]:draw_rect(Rect2(p+Vector2(i*6-3,-10),Vector2(6,20)),c)
 		"camera":
@@ -151,7 +182,7 @@ func touch(id:int,pos:Vector2,down:bool,moving:bool=false)->void:
 func _process(dt:float)->void:
 	if subtitle_time>0:subtitle_time-=dt
 	if popup_time>0:popup_time-=dt
-	if game and game.hud_visible():
+	if game and game.mode=="drive" and game.hud_visible():
 		queue_redraw()
 
 func _draw()->void:
@@ -178,8 +209,7 @@ func _draw()->void:
 func hud()->void:
 	var state:RefCounted=game.motor
 	var run:RefCounted=game.run
-	var kmh:=roundi(absf(state.speed)*3.6)
-	speed_shown=lerpf(speed_shown,float(kmh),.25)
+
 	var scale_pad:float=game.profile.data.size
 	if game.quality==0 and game.rain>.35:
 		var time:float=game.world_time
@@ -210,7 +240,7 @@ func hud()->void:
 		label(Vector2(W*.5,68),tr("BENCH")+"    "+str(ceili(60-run.elapsed))+" s",26,WHITE,true,true)
 	elif run.index>=0:
 		var p:=Vector2(W*.5,24)
-		section(Rect2(p.x-237,p.y,474,86),Color("071826e6"),16)
+		section(Rect2(p.x-237,p.y,474,86),Color("11191fee"),16)
 		label(p+Vector2(-212,34),game.objective(),26,WHITE,true,false,300)
 		draw_string(bold,p+Vector2(227-width(str(roundi(maxf(0,run.goal()-run.distance)))+" m",25,true)+2,34),str(roundi(maxf(0,run.goal()-run.distance)))+" m",HORIZONTAL_ALIGNMENT_LEFT,-1,25,GOLD)
 		label(p+Vector2(-211,66),game.status_text(),18,BLUE,false,false,444)
@@ -237,7 +267,7 @@ func hud()->void:
 		section(Rect2(W*.5-260,y,520,62 if cut>0 else 39),Color("061422cf"),10)
 		label(Vector2(W*.5,y+25),subtitle.left(cut) if cut>0 else subtitle,17,WHITE,false,true,494)
 		if cut>0:label(Vector2(W*.5,y+48),subtitle.substr(cut+1),17,WHITE,false,true,494)
-	if game.quality==0:cached_controls(scale_pad)
+	if game.quality<=1:cached_controls(scale_pad)
 	else:instruments(scale_pad)
 	if game.quality>0 and targets.has("nitro") and state.nitro>.001:
 		var tank:Rect2=targets.nitro
@@ -302,13 +332,17 @@ func arrow(run:RefCounted,state:RefCounted)->void:
 	draw_arc(at-d*4,24,0,TAU,24,Color(GOLD,.5),2,true)
 
 func speedo(c:Vector2,state:RefCounted)->void:
-	section(Rect2(c.x-111,c.y-37,222,71),Color("04121eda"),14)
-	label(c+Vector2(-49,10),str(roundi(absf(state.speed)*3.6)),41,WHITE,true,true,96)
-	label(c+Vector2(21,7),"KM/H",15,MUTED,true,true)
-	draw_line(c+Vector2(52,-22),c+Vector2(52,11),Color("ffffff50"),2)
-	label(c+Vector2(76,10),"R" if state.speed<-.5 else str(state.gear),24,GOLD,true,true)
-	draw_rect(Rect2(c.x-95,c.y+20,190,4),Color("345463"))
-	draw_rect(Rect2(c.x-95,c.y+20,190*state.nitro,4),BLUE)
+	section(Rect2(c.x-129,c.y-41,258,76),Color("10181ff2"),8)
+	headline(c+Vector2(-109,14),"%03d"%roundi(absf(state.speed)*3.6),55)
+	label(c+Vector2(-27,11),"KM/H",15,MUTED,true)
+	var gear:="R" if state.speed<-.5 else str(state.gear)
+	label(c+Vector2(94,8),gear,29,ACTIVE,true,true)
+	draw_line(c+Vector2(69,-30),c+Vector2(69,13),Color("ffffff40"),1)
+	for i in 9:
+		var at:=c+Vector2(-25.+9.3*i,-20.)
+		draw_rect(Rect2(at,Vector2(7,5)),(RED if i>6 else WHITE) if state.engine_rpm*9.>i else Color("39454b"))
+	draw_rect(Rect2(c.x-110,c.y+21,220,4),Color("364249"))
+	draw_rect(Rect2(c.x-110,c.y+21,220*state.nitro,4),BLUE)
 
 func controls(scale_pad:float)->void:
 	disc("left",Vector2(margin+62,pad-62),55*scale_pad)
@@ -322,8 +356,8 @@ func controls(scale_pad:float)->void:
 		r.position=control_at(pedal,r.get_center())-r.size*.5
 		section(r.grow(1.5),Color(.72,.83,.91,game.profile.data.opacity*.38),14)
 		section(r,fill,13)
-		for i in 5:
-			var q:=r.position+Vector2(w*(i+1)/6,14)
+		for i in 3:
+			var q:=r.position+Vector2(w*(i+1)/4,14)
 			draw_line(q,q+Vector2(0,h-28),Color(.8,.87,.89,.71*game.profile.data.opacity) if not held(pedal) else Color("2c3943"),3,true)
 		targets[pedal]=r.grow(9)
 	disc("drift",Vector2(W-margin-167*scale_pad,pad-162*scale_pad),47*scale_pad)
@@ -388,7 +422,7 @@ func draw_map(center:Vector2,r:float,full:bool)->void:
 const Region=preload("res://world/atlas.gd")
 const Park=preload("res://world/stunts.gd")
 const LAND:=Rect2(-Region.EDGE,-Region.EDGE-2400.,Region.EDGE*2.,Region.EDGE*2.+2400.)
-const SEA:=Color("0d405a")
+const SEA:=Color("183842")
 
 func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 	var land:=Rect2(origin+Vector2(43,21),Vector2(454,378))
@@ -450,8 +484,8 @@ func atlas_menu(x:float,y:float)->void:
 	var left:=x-526.
 	var pos:=Region.flat(game.driver.position)
 	var id:int=game.city
-	section(Rect2(left-24,y+28,1100,658),Color("071822f6"),24)
-	label(Vector2(left,y+96),"OPEN WORLD",43,WHITE,true)
+	section(Rect2(left-24,y+28,1100,658),Color("0d151bf9"),24)
+	headline(Vector2(left,y+98),"OPEN WORLD",50)
 	action("back","RESUME",x+332,y+54,192,55)
 	action("ridge_run","CLOUD PASS",x-222,y+54,167,55)
 	action("airstrip","AIRFIELD",x-45,y+54,142,55)
@@ -589,16 +623,16 @@ func atlas_hud(center:Vector2)->void:
 		draw_circle(center+pin,6,GOLD)
 	if a.task<0:
 		if reserve>0 and not a.marker.visible:
-			section(Rect2(W*.5-194,24,388,51),Color("061421cf"),14)
+			section(Rect2(W*.5-194,24,388,51),Color("10171ded"),14)
 			var caption:String="Cloud Pass" if reserve==1 else "Raven Field"
 			if a.sprint.active:caption=a.sprint.status()
 			label(Vector2(W*.5,57),caption,21,WHITE,true,true,368)
 		if a.marker.visible:
-			section(Rect2(W*.5-160,24,320,51),Color("061421cf"),14)
+			section(Rect2(W*.5-160,24,320,51),Color("10171ded"),14)
 			label(Vector2(W*.5,57),a.summary(p),21,WHITE,true,true,294)
 		return
 	var origin:=Vector2(W*.5-232,24)
-	section(Rect2(origin,Vector2(464,86)),Color("071826e6"))
+	section(Rect2(origin,Vector2(464,86)),Color("11191fee"))
 	var title:String=Region.TASKS[a.task] if a.task>=0 else Region.NAMES[Region.nearest(p)]
 	if a.task==3 and a.stage>0:title+="   %ds   %d hits left"%[ceili(a.clock),3-game.motor.hits+a.damage]
 	label(origin+Vector2(232,35),title,24,GOLD,true,true,434)
@@ -611,15 +645,15 @@ func menu()->void:
 	var data:Dictionary=game.profile.data
 	var run:RefCounted=game.run
 	var mode:String=game.mode
-	draw_rect(Rect2(0,0,W,H),Color("0413210a") if mode=="garage" else Color("041321b8"))
+	draw_rect(Rect2(0,0,W,H),Color("0d121919") if mode=="garage" else Color("080d13d7"))
 	if mode=="atlas":
 		atlas_menu(x,y)
 		return
 	if mode=="garage":
 		var c:=StyleBoxFlat.new()
-		c.bg_color=Color("061624c4")
-		c.set_corner_radius_all(20)
-		c.border_color=Color(GOLD,.5)
+		c.bg_color=PANEL
+		c.set_corner_radius_all(8)
+		c.border_color=Color("ffffff24")
 		c.set_border_width_all(1)
 		draw_style_box(c,Rect2(l-26,y+128,330,300))
 		var spec:Dictionary=game.profile.tuned(game.specs[data.car])
@@ -631,7 +665,7 @@ func menu()->void:
 		label(Vector2(l,y+376),str(int(data.coins))+"  "+tr("COINS"),20,GOLD,true)
 		label(Vector2(l,y+406),"BOOST  /  %.1f s"%(float(spec.tank)/.3),18,BLUE)
 		var start:=x+202.
-		section(Rect2(start-14,y+136,314,330),Color("061624ed"))
+		section(Rect2(start-14,y+136,314,330),PANEL)
 		for part in 3:
 			var n:int=game.profile.level(part)
 			var cost:String="MAX" if n==3 else str(game.profile.PRICES[n])+" HM"
@@ -640,18 +674,23 @@ func menu()->void:
 			label(Vector2(start+6,y+227+part*98),game.profile.GAINS[part],17,WHITE,false,false,273)
 		label(Vector2(start+5,y+452),game.garage_note if game.garage_note!="" else "Tap a car twice to buy",17,GOLD,true,false,277)
 	if mode=="home":
-		label(Vector2(l,y+172),"ECHO",112,WHITE,true)
-		label(Vector2(l,y+266),"ROADS",112,GOLD,true)
-		label(Vector2(l,y+300),"COASTAL CITY  /  OFFLINE",16,MUTED,true)
-		action("resume",tr("CRUISE"),l,y+334,424,80,true)
-		action("map",tr("JOBS"),l,y+432,174)
-		action("explore","OPEN WORLD",l+186,y+432,238)
-		action("garage",tr("GARAGE"),l,y+506,204)
-		action("settings",tr("SETTINGS"),l+220,y+506,204)
-		action("credits",tr("CREDITS"),l,y+580,204)
-		action("stunt_park","STUNT PARK",l+220,y+580,204)
+		draw_rect(Rect2(0,0,l+425,H),Color("091118f0"))
+		stripe_mark(Vector2(l,y+91),ACTIVE)
+		label(Vector2(l+57,y+90),"DRIVER  /  %s"%str(game.specs[data.car].name),19,WHITE,true,false,312)
+		headline(Vector2(l-3,y+203),"ECHO",118)
+		headline(Vector2(l-3,y+298),"ROADS",118,ACTIVE)
+		action("resume","Continue drive",l,y+337,370,72,true)
+		action("map","Missions",l,y+423,178)
+		action("explore","World map",l+192,y+423,178)
+		action("garage","Garage",l,y+495,178)
+		action("stunt_park","Stunt park",l+192,y+495,178)
+		action("settings",tr("SETTINGS"),l,y+588,178,48)
+		action("credits",tr("CREDITS"),l+192,y+588,178,48)
 		return
-	label(Vector2(l,96+y),tr(mode.to_upper()),46,GOLD,true)
+	if mode=="garage":draw_rect(Rect2(0,y+20,W,103),Color("0d131bf2"))
+	stripe_mark(Vector2(l,y+90),GOLD)
+	headline(Vector2(l+55,96+y),tr(mode.to_upper()).to_upper(),50)
+	if mode!="garage":draw_line(Vector2(l,y+120),Vector2(x+490,y+120),Color("ffffff32"),1.)
 	var back:="resume" if mode=="pause" else "back"
 	action(back,tr("RESUME" if mode=="pause" else "BACK"),x+301,48+y,190)
 	match mode:
@@ -682,9 +721,17 @@ func menu()->void:
 		"garage":
 			for i in 4:
 				var id:String=game.CATALOG[game.garage_page*4+i]
-				var title:String=game.specs[id].name
-				if not data.owned.has(id):title+=("  •  %d HM"%game.profile.COST[id])
-				action(id,title,l+i*248,y+570,236,68,data.car==id)
+				var at_card:=Vector2(l+i*248,y+567)
+				var selected:bool=data.car==id
+				var owned:bool=data.owned.has(id)
+				var box:=Rect2(at_card,Vector2(236,92))
+				targets[id]=box
+				section(box,PANEL,6)
+				if selected:draw_rect(Rect2(at_card,Vector2(236,4)),ACTIVE)
+				label(at_card+Vector2(17,37),game.specs[id].name,23,WHITE,true,false,206)
+				var cost:String="Equipped" if selected else ("Owned" if owned else "%d HM"%game.profile.COST[id])
+				if game.confirm_car==id:cost="Buy  •  "+cost
+				label(at_card+Vector2(17,69),cost,19,ACTIVE if selected or not owned else MUTED,true)
 			if game.profile.condition_loss()>0:
 				action("repair","Repair  •  %d HM"%(game.profile.condition_loss()*2),l+310,y+420,214,49)
 			action("prev_class","‹",l+540,y+482,79,54)
@@ -699,19 +746,19 @@ func menu()->void:
 			for j in 5:
 				var key:String=["layout","opacity","frame_cap","steering","fov_gain"][j]
 				var title:String=[tr("LAYOUT"),"Opacity","FPS","Steer","FOV"][j]
-				action(key,title+(" "+game.preference(key) if j>0 else ""),l+j*198,627+y,188,52)
+				action(key,title+("  "+game.preference(key) if j>0 else ""),l+j*198,623+y,188,58)
 			var keys:=[["quality",tr("QUALITY")],["camera",tr("CAMERA")],["assist",tr("ASSIST")],["tilt",tr("TILT")],["auto",tr("AUTO")],["size",tr("SIZE")],["audio",tr("AUDIO")],["vibrate",tr("VIBRATE")],["shake",tr("SHAKE")],["large",tr("LARGE")],["difficulty",tr("DIFFICULTY")],["debug",tr("DEBUG")]]
 			for i in keys.size():
 				var k:String=keys[i][0]
-				action(k,keys[i][1]+"    "+game.preference(k),l+(i%2)*500,y+143+(i/2)*82,481,67)
+				preference_row(k,keys[i][1],Vector2(l+(i%2)*510,y+158+(i/2)*73))
 		"result":
-			label(Vector2(l,198+y),tr(("STORM_WIN" if run.storm else "WIN") if run.solved else run.reason),45,WHITE,true)
+			headline(Vector2(l,218+y),tr(("STORM_WIN" if run.storm else "WIN") if run.solved else run.reason).to_upper(),62)
 			label(Vector2(l,277+y),"%.2f s    ·    +%d "%[run.elapsed,run.cash]+tr("COINS"),33,BLUE,true)
 			var st:String=""
 			for i in 3:st+="★" if i<run.stars else "☆"
 			for i in 3:
-				draw_circle(Vector2(l+26+i*62,358+y),22,GOLD if i<run.stars else Color("ffffff22"))
-				draw_circle(Vector2(l+26+i*62,358+y),15,GOLD.lightened(.4) if i<run.stars else Color("071826"))
+				var base:=Vector2(l+i*59,368+y)
+				draw_colored_polygon([base,base+Vector2(42,0),base+Vector2(54,-29),base+Vector2(12,-29)],GOLD if i<run.stars else Color("ffffff33"))
 			label(Vector2(l+210,372+y),str(run.stars)+"/3",30,GOLD,true)
 			label(Vector2(l,420+y),game.result_note,22,WHITE,false,false,975)
 			if run.can_rematch():

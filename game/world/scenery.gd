@@ -183,6 +183,20 @@ func foliage_meshes()->void:
 		if x<0. and (absf(d-road.length*.012)<3.25 or absf(d-road.length*.026)<3.25):continue
 		if x<0. and (absf(d-25.)<3. or absf(d-44.)<3. or absf(d-94.)<3. or absf(d-113.)<3.):continue
 		bushy.append(Transform3D(axes,p-Vector3.UP*.16))
+	# Small wind-swept clumps on open shoulders, away from the driving line.
+	var fringe:=RandomNumberGenerator.new()
+	fringe.seed=7883
+	for j in 185:
+		var along:=fringe.randf_range(136.,n-15.)
+		if road.is_town(along):continue
+		var gap:=fringe.randf_range(13.,31.)*(1. if j%2 else -1.)
+		if absf(gap-road.bypass(along))<7. or (gap<0. and road.valley(along)>.1):continue
+		for k in 4:
+			var root:Vector3=road.land(along+fringe.randf_range(-2.,2.),gap+fringe.randf_range(-1.,1.))
+			if root.y<.08:continue
+			var pose:=Transform3D(Basis(Vector3.UP,j+k).scaled(Vector3.ONE*fringe.randf_range(.5,1.08)),root-Vector3.UP*.06)
+			if k==0:bushy.append(pose)
+			else:tufts.append(pose)
 	instances(palms,palm_mesh,160.0)
 	instances(trees,tree_mesh,190.0,true)
 	instances(bushy,bush_mesh,90.0)

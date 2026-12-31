@@ -17,7 +17,11 @@ func _ready()->void:
 		var m:=MultiMesh.new()
 		m.transform_format=MultiMesh.TRANSFORM_3D
 		m.mesh=mesh
+		m.use_custom_data=true
 		m.instance_count=counts[f]
+		for j in m.instance_count:
+			m.set_instance_transform(j,Transform3D(Basis.IDENTITY,centers[f]))
+			m.set_instance_custom_data(j,Color(speeds[f],radii[f]/100.,float(f)/4.,1.))
 		var n:=MultiMeshInstance3D.new()
 		n.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 		n.multimesh=m
@@ -56,30 +60,33 @@ func bird_mesh()->ArrayMesh:
 	st.commit(mesh)
 	return mesh
 
+var tracked:=Vector3.INF
+var open_world:=false
+
 func roam(here:Vector3,active:bool,night:float)->void:
 	visible=night<.62
+	if not visible or (active==open_world and here.distance_squared_to(tracked)<36.):return
+	tracked=here
+	open_world=active
 	for f in mm.size():
 		var flock:=mm[f]
-		if not active:
+		# Keep the lighthouse's roosts. Recycle the outer flocks across the
+		# long coast and the island without tying their altitude to suspension.
+		if not active and f<2:
 			flock.position=Vector3.ZERO
 			continue
-		# Only wrap flocks at the far edge of the player's surroundings.
-		var span:=318.
+		var span:=304.+f*19.
 		var x:=snappedf(here.x-f*77.,span)+f*77.
 		var z:=snappedf(here.z-f*113.,span)+f*113.
-		flock.position=Vector3(x,here.y+36.+f*6.,z)-centers[f]
+		var ground:=0.
+		if active:
+			var site:=Vector2(x,z)
+			ground=preload("res://world/atlas.gd").height(z)
+			if preload("res://world/trips.gd").kind(site)==1:ground+=preload("res://world/trips.gd").raised(site)+27.
+		var level:=ground+23.+f*7.+5.*sin(x*.021+z*.044)
+		flock.position=Vector3(x,level,z)-centers[f]
 
 func update(dt:float)->void:
+	if not visible:return
 	clock+=dt
 	mat.set_shader_parameter("seconds",clock)
-	for f in mm.size():
-		var m:MultiMesh=mm[f].multimesh
-		var c:Vector3=centers[f]
-		for i in m.instance_count:
-			var t:float=clock*speeds[f]+i*.36+f*1.3+.12*sin(i+clock*.66)
-			var r:float=radii[f]*(.79+.2*sin(i*2.1+f+clock*.27))
-			var p:=Vector3(c.x+cos(t)*r,c.y+sin(t*2.3+i*1.7)*3.4,c.z+sin(t)*r)
-			var dir:=Vector3(-sin(t),.13*cos(t*2.3+i*1.7),cos(t)).normalized()
-			var roll:=clampf(cos(t*2.3+i*1.7)*.32,-.4,.4)
-			var b:=Basis.looking_at(dir,Vector3.UP)*Basis(Vector3.BACK,roll-.18)
-			m.set_instance_transform(i,Transform3D(b,p))

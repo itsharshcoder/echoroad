@@ -16,8 +16,11 @@ static func frontage(world:Node3D,c:Vector2i,p:Vector3,id:String,style:int)->voi
 	var g:RefCounted=world.g
 	var node:Node3D=world.chunks[c]
 	var is_shop:=id in SHOPS
+	var lot_seed:=posmod(c.x*31+c.y*47+style,11)
+	var masonry:String=["brick","plaster","kerb","brick"][lot_seed%4]
+	var finish:=Color(world.TONES[world.nearest(world.flat(p))]).lerp(Color("a69680"),.52)
 	var rear:=p+Vector3(0.,0.,-9.2)
-	g.box("brick",rear+Vector3.UP*.69,Vector3(21.,1.38,.32),Color("988172"))
+	g.box(masonry,rear+Vector3.UP*.69,Vector3(21.,1.38,.32),finish)
 	g.box("kerb",rear+Vector3.UP*1.42,Vector3(21.15,.12,.41),Color("b2a89a"))
 	world.block(c,world.flat(rear),Vector2(10.5,.16))
 	for side:float in [-1.,1.]:
@@ -25,14 +28,15 @@ static func frontage(world:Node3D,c:Vector2i,p:Vector3,id:String,style:int)->voi
 		g.box("kerb",bed+Vector3.UP*.14,Vector3(1.5,.28,16.65),Color("968575"))
 		g.box("brown_mud_leaves_01",bed+Vector3.UP*.28,Vector3(1.25,.05,16.46))
 		world.block(c,world.flat(bed),Vector2(.75,8.33))
-		var species:="tree_tree_small_02" if side<0. else "tree_island_tree_01"
-		for j in 2:
+		var species:="tree_tree_small_02" if (side<0.)==(lot_seed%2==0) else "tree_island_tree_01"
+		if lot_seed%3==1 and side<0.:species="tree_pine"
+		for j in (1 if lot_seed%3==0 and side>0. else 2):
 			var root:=bed+Vector3(0,.22,-6.3+8.35*j+side*.93)
-			world.Neighborhood.place(node,species,root,side*style+.81*j,91.,1.36+.18*posmod(c.x+j,3))
+			world.Neighborhood.place(node,species,root,side*style+.81*j,91.,.86 if species=="tree_pine" else 1.19+.16*posmod(lot_seed+j,4))
 		world.detail.beds(bed+Vector3(0,.26,-2.1),style+int(side),6.,Basis(Vector3.UP,PI*.5))
 		for j in 3:world.verge.add("shrub",bed+Vector3(0.,.24,4.1+j*1.53),j+side,.84+.14*j)
 		var seat:=p+Vector3(7.7*side,.096,7.9)
-		if side<0. or id!="auto_garage":
+		if side<0. or (is_shop and id!="auto_garage" and lot_seed%3==2):
 			world.verge.add("bench" if not is_shop or side<0. else "bistro",seat,-side*.45,.92)
 		world.verge.add("potted",seat-Vector3.RIGHT*side*1.68,.32*style,1.13)
 	if is_shop:
@@ -44,7 +48,7 @@ static func frontage(world:Node3D,c:Vector2i,p:Vector3,id:String,style:int)->voi
 	else:
 		for sign_x:float in [-1.,1.]:
 			var wall:=p+Vector3(sign_x*6.45,.36,10.1)
-			g.box("brick",wall,Vector3(7.1,.72,.26),Color("867267"))
+			g.box(masonry,wall,Vector3(7.1,.72,.26),finish.darkened(.09))
 			g.box("kerb",wall+Vector3.UP*.39,Vector3(7.18,.096,.34),Color("b9b19f"))
 			world.block(c,world.flat(wall),Vector2(3.55,.13))
 			world.detail.beds(wall+Vector3(0,-.34,.56),style,6.5,Basis.IDENTITY)

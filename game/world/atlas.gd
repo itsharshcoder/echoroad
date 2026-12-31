@@ -65,6 +65,8 @@ var damage:=0
 var parked:=0.
 var low:=false
 var asphalt:ShaderMaterial
+var contacts:=preload("res://world/ground_contact.gd").new()
+var shrubs:Mesh
 
 # A continuous rise toward the northern ridge. Central plazas stay level.
 static func elevation(z:float)->float:
@@ -134,6 +136,7 @@ func setup(road:Node3D)->void:
 	flora.random.seed=616
 	palm=flora.make_palm()
 	tree=flora.make_tree(2)
+	shrubs=flora.make_bush()
 	var depot:=road.get_node("Bay Fuel") as MeshInstance3D
 	station=depot.mesh
 	station_pose=Transform3D(Basis(Vector3.UP,road.orient(62.).get_euler().y),road.pos(62.,-17.3,.035))
@@ -145,7 +148,7 @@ func setup(road:Node3D)->void:
 	for pair in [["grass_normal","nor_gl"],["grass_rough","rough"],["grass_ao","ao"]]:
 		asphalt.set_shader_parameter(pair[0],load("res://assets/tex/leafy_grass_"+pair[1]+"_1k.jpg"))
 	trips.setup(g)
-	for surface_mat in [asphalt,lanes.mat]:
+	for surface_mat in [asphalt,lanes.mat,trips.material]:
 		surface_mat.set_shader_parameter("road_detail",not low)
 		surface_mat.set_shader_parameter("grain_normal",preload("res://assets/tex/asphalt_02_nor_gl_1k.jpg"))
 		surface_mat.set_shader_parameter("grain_rough",preload("res://assets/tex/asphalt_02_rough_1k.jpg"))
@@ -161,13 +164,14 @@ func setup(road:Node3D)->void:
 func set_detail(reduced:bool,q:Vector2)->void:
 	if reduced==low:return
 	low=reduced
-	for surface_mat in [asphalt,lanes.mat]:surface_mat.set_shader_parameter("road_detail",not low)
+	for surface_mat in [asphalt,lanes.mat,trips.material]:surface_mat.set_shader_parameter("road_detail",not low)
 	for node in chunks.values():
 		node.visible=false
 		node.queue_free()
 	chunks.clear()
 	life.anchors.clear()
 	obstacles.clear()
+	contacts.cells.clear()
 	forecourts.clear()
 	last=Vector2i(999,999)
 	stream(q)
@@ -207,6 +211,7 @@ func stream(q:Vector2)->void:
 			var c:=key+Vector2i(x,z)
 			if not chunks.has(c):build(c)
 			else:chunks[c].visible=true
+	contacts.sync(self,key)
 
 func block(c:Vector2i,q:Vector2,s:Vector2)->void:
 	obstacles[c].append(Rect2(q-s,s*2.))
@@ -304,6 +309,7 @@ func build(c:Vector2i)->void:
 	if not low:detail.prepare()
 	build_cell(c)
 	if not low:detail.flush(chunks[c])
+	contacts.bake(c,obstacles[c])
 
 func build_cell(c:Vector2i)->void:
 	var node:=Node3D.new()
@@ -441,6 +447,35 @@ func build_cell(c:Vector2i)->void:
 	trees.visibility_range_end=82. if low else 176.
 	node.add_child(trees)
 	if not low:Neighborhood.lod(trees)
+	if not city or residential:undergrowth(node,c,grove,planted)
+
+func undergrowth(parent:Node3D,c:Vector2i,grove:MultiMesh,count:int,ridge:bool=false)->void:
+	if low or count==0:return
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=hash(c)+8361
+	var b:=MultiMesh.new()
+	b.transform_format=MultiMesh.TRANSFORM_3D
+	b.mesh=shrubs
+	b.instance_count=mini(36,count*3)
+	var planted:=0
+	for j in b.instance_count:
+		var trunk:=flat(grove.get_instance_transform(j%count).origin)
+		var at:=trunk+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(1.3,3.5)
+		if tile(at)!=c or not Settlements.vacant(self,c,at,Vector2.ONE*.61):continue
+		if ridge and absf(Trips.lateral(at))<9.:continue
+		var y:=wheel_ground(at)
+		var scale_y:=rng.randf_range(.36,1.02)
+		var frame:=Basis(UP,rng.randf()*TAU).scaled(Vector3(scale_y*1.24,scale_y,scale_y*1.24))
+		b.set_instance_transform(planted,Transform3D(frame,point(at,y-.1)))
+		planted+=1
+	if planted==0:return
+	b.visible_instance_count=planted
+	var layer:=MultiMeshInstance3D.new()
+	layer.multimesh=b
+	layer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layer.visibility_range_end=73.
+	layer.visibility_range_end_margin=5.
+	parent.add_child(layer)
 
 func grass(q:Vector2)->bool:
 	if stunts.contains(q):return false

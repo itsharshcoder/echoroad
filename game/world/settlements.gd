@@ -17,7 +17,7 @@ static func vacant(world:Node3D,c:Vector2i,q:Vector2,r:Vector2)->bool:
 	return true
 
 static func tree_count(c:Vector2i,n:int,low:bool)->int:
-	var count:=23 if n in [0,6,9] else (9 if n in [2,5] else 16)
+	var count:=33 if n in [0,6,9] else (13 if n in [2,5] else 21)
 	count+=posmod(c.x*23+c.y*53,7)
 	return mini(10,count) if low else count
 

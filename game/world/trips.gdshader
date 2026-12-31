@@ -4,9 +4,16 @@ uniform sampler2D pavement:source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D field:source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D crags:source_color,repeat_enable,filter_linear_mipmap;
 uniform float wetness;
+#include "res://world/ground_contact.gdshaderinc"
+#include "res://world/road_surface.gdshaderinc"
+uniform sampler2D rock_ao : repeat_enable,filter_linear_mipmap;
+uniform sampler2D rock_rough : repeat_enable,filter_linear_mipmap;
+uniform sampler2D rock_normal : hint_normal,repeat_enable,filter_linear_mipmap;
+varying float altitude;
 varying vec2 p;
 varying float incline;
 void vertex(){
+	altitude=VERTEX.y;
 	p=VERTEX.xz;
 	incline=1.-abs(NORMAL.y);
 }
@@ -30,9 +37,12 @@ void fragment(){
 	vec3 grain=texture(pavement,p*.19).rgb;
 	vec3 moss=texture(field,p*.108).rgb;
 	float patch=texture(field,p*.012).r;
-	vec3 soil=texture(crags,p*.098).rgb*vec3(.72,.71,.72);
+	vec2 rock_uv=p*.13+altitude*vec2(.021,.091);
+	vec3 soil=texture(crags,rock_uv).rgb*vec3(.52,.57,.6);
+	float strata=sin(altitude*.83+p.x*.21+patch*6.);
+	soil*=.85+.14*strata+.17*patch;
 	float mask=smoothstep(-.09,.53,road+(moss.r-.4)*.42);
-	vec3 turf=mix(moss*vec3(.48,.62,.47)*(.77+patch),soil,smoothstep(.035,.29,incline+patch*.046));
+	vec3 turf=mix(moss*vec3(.32,.48,.34)*(.57+patch*.91),soil,smoothstep(.035,.29,incline+patch*.046));
 	vec3 terrain=mix(soil*.8,turf,smoothstep(.25,2.7,road+patch));
 	float line=1.-smoothstep(.08,.1+aa,abs(across-radius+.54));
 	float divider=(1.-smoothstep(.09,.115+aa,abs(across-.14)))*(ridge?1.:step(7.,mod(p.y,26.)));
@@ -49,4 +59,16 @@ void fragment(){
 	vec3 asphalt=mix(grain*(.64+.18*patch-tyre),paint,max(line,divider)*(.45+.46*grain.r)*smoothstep(9.,12.,junction));
 	ALBEDO=mix(asphalt*(1.-wetness*.32),terrain,mask);
 	ROUGHNESS=mix(.73-.46*wetness+.13*grain.r,.92,mask);
+	float shadow=ground_contact(p);
+	AO=1.-.62*shadow;
+	ALBEDO*=1.-.39*shadow;
+	float dist=length(VERTEX);
+	asphalt_finish(p*.19,1.-mask,wetness,mat3(VIEW_MATRIX),dist,NORMAL,ROUGHNESS,ALBEDO);
+	float cliff=mask*smoothstep(.03,.25,incline)*(1.-smoothstep(43.,96.,dist));
+	if(road_detail && cliff>.001){
+		vec2 slope=texture(rock_normal,rock_uv).rg*2.-1.;
+		NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(slope.x,0.,-slope.y)*cliff*.48);
+		AO*=mix(1.,texture(rock_ao,rock_uv).r,cliff);
+		ROUGHNESS=mix(ROUGHNESS,texture(rock_rough,rock_uv).r,cliff);
+	}
 }

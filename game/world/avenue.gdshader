@@ -8,6 +8,7 @@ uniform sampler2D grass_ao : repeat_enable, filter_linear_mipmap;
 uniform float wetness;
 uniform float evening;
 #include "res://world/road_surface.gdshaderinc"
+#include "res://world/ground_contact.gdshaderinc"
 varying vec2 p;
 // Large patches follow the land rather than resetting at streaming seams.
 float patch_hash(vec2 v){
@@ -119,7 +120,9 @@ void fragment(){
 	ALBEDO*=1.-market*(edge_ao*.57+stain*.16);
 	EMISSION+=vec3(.35,.18,.065)*market*lamps*evening;
 	ROUGHNESS=mix(.72+patch*.21-.48*wetness,rough,curb);
-	AO=clamp(ao*(1.-.23*shade),.34,1.);
+	float contact=ground_contact(p);
+	ALBEDO*=1.-.39*contact;
+	AO=clamp(ao*(1.-.23*shade)*(1.-.56*contact),.23,1.);
 	AO_LIGHT_AFFECT=.19;
 	asphalt_finish(p*.18,1.-curb,wetness,mat3(VIEW_MATRIX),length(VERTEX),NORMAL,ROUGHNESS,ALBEDO);
 }
