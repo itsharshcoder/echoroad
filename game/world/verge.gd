@@ -43,7 +43,7 @@ func flush(node:Node3D)->void:
 		if MASS.has(id):
 			for j in batch[id].size():
 				var pose:Transform3D=batch[id][j]
-				loose.append({"owner":node,"parts":pieces,"index":j,"pose":pose,"v":Vector3.ZERO,"spin":0.,"mass":MASS[id],"radius":clampf(pose.basis.x.length()*.65,.32,1.06)})
+				loose.append({"kind":id,"crushed":false,"owner":node,"parts":pieces,"index":j,"pose":pose,"v":Vector3.ZERO,"spin":0.,"mass":MASS[id],"radius":clampf(pose.basis.x.length()*.65,.32,1.06)})
 	batch.clear()
 
 func tick(world:Node3D,game:Node,dt:float)->void:
@@ -75,6 +75,9 @@ func tick(world:Node3D,game:Node,dt:float)->void:
 				item.spin=clampf(m.velocity.cross(n).y+offset*2.,-9.,9.)
 				m.velocity-=n*(impulse/float(m.spec.mass))
 				m.yaw_rate+=clampf(offset*n.dot(m.car.basis.x)*impulse/2800.,-.4,.4)
+				if closing>8. and item.kind=="crate" and not item.crushed:
+					pose.basis=pose.basis.scaled_local(Vector3(1.12,.42,1.05))
+					item.crushed=true
 				if closing>2. and cooldown<=0.:
 					game.sfx.play("wood",-4.,clampf(1.18-item.mass*.005,.77,1.2))
 					m.shake=maxf(m.shake,minf(.46,closing*.023))

@@ -248,24 +248,24 @@ func verify()->void:
 	m.velocity=Vector3.ZERO
 	m.car.position=atlas.surface(atlas.goal,.004)
 	for i in 130:atlas.update_job(game,1./60)
-	check(data.coins==balance+90,"park once")
+	check(data.coins==balance+40,"park once")
 	game.command("contract_1")
 	m.car.position=atlas.surface(atlas.goal,.004)
 	m.drift=true
 	m.speed=12.
 	for i in 490:atlas.update_job(game,1./60)
-	check(data.coins==balance+260,"drift zone")
+	check(data.coins==balance+115,"drift zone")
 	game.command("contract_2")
 	for i in 5:
 		m.car.position=atlas.surface(atlas.goal,.004)
 		atlas.update_job(game,.1)
-	check(data.coins==balance+520,"sprint gates")
+	check(data.coins==balance+235,"sprint gates")
 	game.command("contract_3")
 	m.car.position=atlas.surface(atlas.goal,.004)
 	atlas.update_job(game,.1)
 	m.hits+=3
 	atlas.update_job(game,.1)
-	check(atlas.task==-1 and data.coins==balance+520,"damaged delivery")
+	check(atlas.task==-1 and data.coins==balance+235,"damaged delivery")
 	game.command("contract_4")
 	check(not other.visible,"ramp closed to traffic")
 	var ramp:Node3D=atlas.trial
@@ -280,18 +280,18 @@ func verify()->void:
 			m.car.position=ramp.position+Vector3(0,ramp.deck(offset)+.03,offset)
 			m.speed=4.*direction
 			atlas.update_job(game,.01)
-	check(atlas.task==-1 and data.coins==balance+880,"reverse and clean bonus")
+	check(atlas.task==-1 and data.coins==balance+400,"reverse and clean bonus")
 	game.command("contract_5")
 	atlas.update_job(game,3.1)
 	for i in 4:
 		m.car.position=atlas.surface(atlas.goal,.004)
 		atlas.update_job(game,.1)
-	check(atlas.task==-1 and data.coins==balance+1060,"drag gates")
+	check(atlas.task==-1 and data.coins==balance+480,"drag gates")
 	game.command("contract_6")
 	for i in 180:
 		if atlas.task<0:break
 		atlas.update_job(game,1.)
-	check(atlas.task==-1 and data.coins==balance+1060,"rival can win")
+	check(atlas.task==-1 and data.coins==balance+480,"rival can win")
 	var fare_start:int=data.coins
 	for incidents in 3:
 		game.command("contract_7")
@@ -302,12 +302,12 @@ func verify()->void:
 		m.hits+=incidents
 		m.car.position=atlas.surface(atlas.goal,.004)
 		atlas.update_job(game,1.1)
-		check(atlas.task==-1 and data.coins==fare_start+(600 if incidents==0 else 1000),"VIP fare "+str(incidents))
+		check(atlas.task==-1 and data.coins==fare_start+(250 if incidents==0 else 410),"VIP fare "+str(incidents))
 	game.command("contract_8")
 	for i in 4:
 		m.car.position=atlas.surface(atlas.goal,.004)
 		atlas.update_job(game,1.1)
-	check(data.coins==fare_start+1320,"shuttle paid")
+	check(data.coins==fare_start+555,"shuttle paid")
 	game.command("contract_9")
 	m.speed=10.
 	m.car.position=atlas.surface(atlas.goal,.004)
@@ -317,11 +317,11 @@ func verify()->void:
 	for i in 4:
 		m.car.position=atlas.surface(atlas.goal,.004)
 		atlas.update_job(game,.1)
-	check(data.coins==fare_start+1600,"speed traps paid")
+	check(data.coins==fare_start+660,"speed traps paid")
 	game.command("contract_7")
 	atlas.crossing.start(atlas,atlas.flat(m.car.position),Vector2.RIGHT,false)
 	atlas.crossing.tick(atlas,game,.01)
-	check(atlas.crossing.fallen and atlas.task==-1 and data.coins==fare_start+1600,"crossing cancels trip")
+	check(atlas.crossing.fallen and atlas.task==-1 and data.coins==fare_start+660,"crossing cancels trip")
 	check(not atlas.verge.loose.is_empty(),"movable props")
 	for item in atlas.verge.loose:
 		if not is_instance_valid(item.owner) or item.owner.is_queued_for_deletion():continue
@@ -332,13 +332,25 @@ func verify()->void:
 		atlas.verge.tick(atlas,game,.016)
 		check(item.pose.origin.distance_to(item_start)>.05 and m.velocity.length()<9.,"prop impact transfers momentum")
 		break
+	var test_chunk:Node3D=atlas.chunks.values()[0]
+	atlas.damage_fx.add(test_chunk,Vector3(5.,1.,2.),Vector3.RIGHT,13.)
+	check(not atlas.damage_fx.scars.is_empty() and atlas.damage_fx.scars.back().mesh.get_surface_count()==1,"fracture mesh")
 	game.change("garage")
-	data.coins=90
+	data.coins=999
+	check(not game.profile.buy("hatch") and data.coins==999,"shop blocks debt")
+	data.coins=1000
+	check(game.profile.buy("hatch") and game.profile.buy("hatch") and data.coins==0,"permanent unlock charged once")
+	game.profile.impact(12.)
+	check(not game.profile.repair(),"no free repairs")
+	data.coins=game.profile.condition_loss()*2
+	game.command("repair")
+	check(game.profile.condition_loss()==0 and data.coins==0,"repair charged once")
+	data.coins=150
 	var stock:float=game.specs[data.car].drive
 	game.command("fit_0")
 	check(m.spec.drive>stock and data.coins==0 and game.profile.level(0)==1 and m.free_map==atlas,"engine fitted")
 	check(not game.profile.install(1) and game.profile.level(1)==0,"insufficient balance")
-	data.coins=520
+	data.coins=950
 	check(game.profile.install(0) and game.profile.install(0) and not game.profile.install(0) and data.coins==0,"upgrade cap")
 	game.go_park()
 	check(atlas.stunts.self_test(m),"stunt loop, drop and flight")
@@ -349,21 +361,24 @@ func verify()->void:
 	game.park_events(.016)
 	var earned:int=data.coins
 	game.park_events(.016)
-	check(earned>=50 and earned==data.coins,"loop paid once")
+	check(earned>=22 and earned==data.coins,"loop paid once")
 	var traffic_car:Node3D=game.fleet.street_pool[0]
 	traffic_car.transform=Transform3D.IDENTITY
 	traffic_car.visible=true
 	for frame in 100:game.fleet.approach(0,Vector2(0,-5.),1./60.)
 	check(game.fleet.flow[0]<.01,"traffic stops behind driver")
+	data.coins=650
 	for shore:Vector2 in [Vector2(4201.,600.),Vector2(-4201.,-4201.),Vector2(0.,-6601.),Vector2(0.,4201.),Vector2(4201.,4201.)]:
 		m.velocity=Vector3.ZERO
 		m.car.position=atlas.drive(m,atlas.point(shore))
 		check(atlas.coast.visible and atlas.coast.falling,"sea boundary "+str(shore))
+		var prior_hm:int=data.coins
 		var went_under:=false
 		for frame in 520:
 			atlas.coast.tick(game,1./60.)
 			if m.submerged:went_under=true
 			if not atlas.coast.falling:break
+		check(data.coins==maxi(0,prior_hm-500),"single rescue charge")
 		check(went_under and not atlas.coast.falling and atlas.Boundary.margin(atlas.flat(m.car.position))>15.,"shore recovery "+str(shore))
 	atlas.spawn(m,3)
 	check(not atlas.coast.visible,"no inland sea draw")
@@ -422,7 +437,7 @@ func verify()->void:
 	game.profile.save(path)
 	data.coins=0
 	game.profile.load_profile(path)
-	check(game.profile.data.coins==766 and game.profile.level(0)==3,"save reload")
+	check(game.profile.data.owned.has("hatch") and game.profile.data.coins==766 and game.profile.level(0)==3,"save reload")
 	var file:=FileAccess.open(path,FileAccess.WRITE)
 	file.store_string("{}")
 	file.close()

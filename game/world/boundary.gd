@@ -196,7 +196,8 @@ func tick(game:Node,dt:float)->void:
 			m.submerged=true
 			surf.set_shader_parameter("age",0.)
 			m.shake=.37
-			game.notify("Car submerged • Returning to shore")
+			game.notify("Sea rescue • −%d HM"%game.profile.tow())
+			if not game.review:game.profile.save()
 			game.motor_audio.hit=.65
 			surf.set_shader_parameter("impact",Vector3(p.x,p.z,.001))
 	else:

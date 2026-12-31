@@ -1,9 +1,36 @@
 extends RefCounted
 const FILE:="user://echo-data.json"
-const DEFAULTS:={"version":1,"tuning":{},"layout":{},"coins":0,"care":60,"style":0,"help":0,"jumps":0,"stars":{},"best":{},"times":{},"sprint_records":{},"car":"sport","paint":"","audio":true,"assist":true,"large":false,"shake":true,"vibrate":true,"quality":-1,"tilt":false,"auto":false,"size":1.0,"opacity":.8,"frame_cap":0,"stunt_best":0,"steering":1.0,"fov_gain":1.0,"difficulty":1,"camera":0,"secrets":0,"first":true}
+const DEFAULTS:={"version":1,"owned":{"sport":true},"wear":{},"visited":{},"tuning":{},"layout":{},"coins":0,"care":60,"style":0,"help":0,"jumps":0,"stars":{},"best":{},"times":{},"sprint_records":{},"car":"sport","paint":"","audio":true,"assist":true,"large":false,"shake":true,"vibrate":true,"quality":-1,"tilt":false,"auto":false,"size":1.0,"opacity":.8,"frame_cap":0,"stunt_best":0,"steering":1.0,"fov_gain":1.0,"difficulty":1,"camera":0,"secrets":0,"first":true}
 var data:Dictionary=DEFAULTS.duplicate(true)
 
-const PRICES:=[90,180,340]
+const COST:={"sport":0,"hatch":1000,"rally":2100,"mustang":3600,"sedan":1450,"suv":2250,"exotic":6400,"luxury":4900,"pickup":1750,"trail":2900,"coupe":3200,"utility":1250}
+const PRICES:=[150,325,625]
+
+func buy(id:String)->bool:
+	if not COST.has(id):return false
+	if data.owned.has(id):return true
+	if data.coins<COST[id]:return false
+	data.coins-=COST[id]
+	data.owned[id]=true
+	return true
+
+func condition_loss()->int:
+	return clampi(int(data.wear.get(data.car,0)),0,100)
+
+func impact(speed:float)->void:
+	data.wear[data.car]=mini(100,condition_loss()+clampi(roundi(speed*.82),2,26))
+
+func repair()->bool:
+	var fee:=condition_loss()*2
+	if fee==0 or data.coins<fee:return false
+	data.coins-=fee
+	data.wear.erase(data.car)
+	return true
+
+func tow()->int:
+	var lost:=clampi(int(data.coins),0,500)
+	data.coins-=lost
+	return lost
 const PARTS:=["Engine","Tyres","Nitro"]
 const GAINS:=["+12% power  /  +5% top speed","+7% grip  /  bronze rims","+25% boost duration"]
 func level(part:int)->int:
@@ -36,6 +63,8 @@ func load_profile(path:String=FILE)->void:
 		if saved is Dictionary and saved.get("version")==1:
 			data=DEFAULTS.duplicate(true)
 			data.merge(saved,true)
+			data.owned[data.car]=true
+			for key:String in data.tuning:data.owned[key.get_slice("_",0)]=true
 			return
 
 func save(path:String=FILE)->void:

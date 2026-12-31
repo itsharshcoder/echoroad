@@ -10,9 +10,12 @@ const Geo=preload("res://core/geometry.gd")
 const CELL:=120.
 const EDGE:=4200.
 const Boundary=preload("res://world/boundary.gd")
+var damage_fx:=preload("res://world/fractures.gd").new()
 var coast:=Boundary.new()
 const Trips=preload("res://world/trips.gd")
 var trips:=Trips.new()
+const Bharat=preload("res://world/bharat.gd")
+var detail:=preload("res://world/detail_kit.gd").new()
 var sprint:=preload("res://missions/sprint.gd").new()
 
 func wheel_ground(at:Vector2)->float:
@@ -37,7 +40,7 @@ const PLACES:=["Forest lodge","Observatory","Freight terminal","Palm court","Cen
 const FUELS:=["Evergreen","Summit","Forge","Suncrest","Meridian","Copperline","Lagoon","Harbour","Crown","Cedar Pass","Doon Valley","Riverbend"]
 const TONES:=["8c7257","b5b8b4","784737","cb9366","75929a","a86e50","92a985","449097","bda078","997759","cb8662","db9761"]
 const TASKS:=["Park in the gold bay","Drift in the marked yard","Checkpoint sprint","Intercity delivery","Reverse ramp","Drag race","Street circuit","VIP transfer","City shuttle","Speed traps"]
-const PAY:=[90,170,260,400,300,180,340,600,320,280]
+const PAY:=[40,75,120,185,135,80,165,250,145,105]
 var streets:=preload("res://world/streets.gd").new()
 var g:=Geo.new()
 var chunks:Dictionary={}
@@ -298,6 +301,11 @@ func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
 	District.crown(self,p,s,height,n,style,tone)
 
 func build(c:Vector2i)->void:
+	if not low:detail.prepare()
+	build_cell(c)
+	if not low:detail.flush(chunks[c])
+
+func build_cell(c:Vector2i)->void:
 	var node:=Node3D.new()
 	add_child(node)
 	chunks[c]=node
@@ -363,7 +371,17 @@ func build(c:Vector2i)->void:
 				var h:=rng.randf_range(8.,high)
 				if pos.z< -3600.:
 					g.box("kerb",pos-UP*1.22,Vector3(s.x*2.,3.5,s.y*2.))
-				tower(pos,s,h,n,rng.randi_range(0,4))
+				var style:=rng.randi_range(0,4)
+				if not low and x==1. and z==-1. and posmod(c.x*3+c.y+n,4)!=0 and absf(height(pos.z+9.)-height(pos.z-9.))<.2:
+					var selection:=posmod(c.x+3*c.y+n,7)
+					var shop_id:String=Bharat.SHOPS[selection] if selection%2==0 else Bharat.HOMES[n]
+					g.box("cobble",pos,Vector3(19.,.18,20.),Color("a3998e"))
+					Bharat.place(self,c,shop_id,pos+UP*.094,Basis.IDENTITY)
+					var hydrant:=pos+Vector3(-8.8,.09,9.)
+					Neighborhood.place(node,"fire_hydrant",hydrant,PI*.4,52.)
+					block(c,flat(hydrant),Vector2.ONE*.21)
+					continue
+				tower(pos,s,h,n,style)
 				block(c,flat(pos),s)
 				if not low:entries.append([pos,s,h,Vector2(x,z)])
 				if low and z>0 and x<0:signboard(node,pos+Vector3(0,2.1,s.y+.21),streets.SHOPS[n])
@@ -386,7 +404,10 @@ func build(c:Vector2i)->void:
 	grove.transform_format=MultiMesh.TRANSFORM_3D
 	grove.mesh=palm if n in [3,4,6,7] else tree
 	if not low and not lot and (not city or posmod(c.x*3+c.y,4)!=0):
-		grove.mesh=Neighborhood.mesh("tree_pine" if n in [0,1,9] else "tree_oak")
+		var species:="tree_pine" if n in [0,1,9] else "tree_oak"
+		if posmod(c.x*13+c.y*7+n,5)<2:
+			species="tree_island_tree_01" if n in [3,5,6,7,11] else "tree_tree_small_02"
+		grove.mesh=Neighborhood.mesh(species)
 	var amount:=4 if lot else ((16 if not low and n in [0,6,9] else 8) if city else Settlements.tree_count(c,n,low))
 	grove.instance_count=amount
 	var planted:=0
@@ -407,6 +428,7 @@ func build(c:Vector2i)->void:
 			tr=Settlements.plant_site(self,c,q,rng,j)
 			if tr==Vector2.INF:continue
 		var size:=rng.randf_range(.73,1.27)*(1.24 if n in [0,9] else (.77 if n in [2,5] else 1.))
+		if not low and grove.mesh.get_aabb().size.y<4.8:size*=1.56
 		if residential:size*=.76
 		grove.set_instance_transform(planted,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),surface(tr,-.11)))
 		planted+=1
@@ -465,7 +487,11 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 			if diff.length_squared()>=1. or diff.is_zero_approx():continue
 			var n:=diff.normalized()
 			pos+=n-diff
-			m.crash(point(n),absf(flat(m.velocity).dot(n)))
+			var hard:=maxf(0.,-flat(m.velocity).dot(n))
+			var prior:int=m.hits
+			m.crash(point(n),hard)
+			if hard>3. and m.hits>prior and maxf(box.size.x,box.size.y)>4. and minf(box.size.x,box.size.y)>1.:
+				damage_fx.add(chunks[tile(at)],surface(at-diff,.81),point(n),hard)
 	if Boundary.margin(pos)<120.:return coast.drive(self,m,pos)
 	if Trips.kind(pos)==1:
 		var side:=Vector2(axis.y,-axis.x)
@@ -572,12 +598,12 @@ func finish_job(game:Node,won:bool,reason:String="")->void:
 	var m:RefCounted=game.motor
 	if won and task>=0:
 		var payout:int=PAY[task]
-		if task==7:payout-=200*clampi(m.hits-damage,0,1)
-		if task==4:payout+=maxi(0,3-trial.strikes)*30
-		if task==3 and m.hits==damage:payout+=100
+		if task==7:payout-=90*clampi(m.hits-damage,0,1)
+		if task==4:payout+=maxi(0,3-trial.strikes)*15
+		if task==3 and m.hits==damage:payout+=40
 		game.profile.data.coins+=payout
 		if not game.review:game.profile.save()
-		game.notify("Finished   +%d coins   •   Garage to upgrade"%payout,4.)
+		game.notify("Finished   +%d HM   •   Garage to upgrade"%payout,4.)
 		game.sfx.play("chime",-3.)
 	elif won:game.notify(PLACES[destination])
 	else:game.notify(reason,3.)
@@ -628,7 +654,7 @@ func summary(q:Vector2)->String:
 		return "Gate %d/%d • %s • %.1f s"%[stage+1,route.size(),dist,trial.elapsed]
 	if task==7:
 		if stage==0:return "Stop to collect VIP • "+dist
-		return "Drop off • %s • %ds • %d coins"%[dist,ceili(clock),600-200*int(progress)]
+		return "Drop off • %s • %ds • %d HM"%[dist,ceili(clock),PAY[7]-90*int(progress)]
 	if task==8:return "Stop %d/4 • Hold 1 s • %s"%[stage+1,dist]
 	if task==9:return "Gate %d/4 • 75 km/h or faster • %s"%[stage+1,dist]
 	if parking() and d<16.:return "Centre the car in the bay and stop for 2 s"

@@ -552,7 +552,7 @@ func weather()->void:
 	fleet.lighting(pano_ref,1.-.8*night-.5*rain,rain,sun_dir)
 	if is_instance_valid(driver):
 		for mat in driver.coatings:
-			mat.set_shader_parameter("damage",minf(1.,motor.hits*.17))
+			mat.set_shader_parameter("damage",sqrt(profile.condition_loss()*.01))
 			mat.set_shader_parameter("scenery",pano_ref)
 			mat.set_shader_parameter("daylight",1.0-.8*night-.5*rain)
 			mat.set_shader_parameter("dirt",dirt)
@@ -580,7 +580,17 @@ func _notification(what:int)->void:
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:command("pause" if mode=="drive" else "back")
 
 var garage_note:=""
+var confirm_car:=""
 func command(k:String)->void:
+	if k!=confirm_car:confirm_car=""
+	if k=="repair" and mode=="garage":
+		if profile.repair():
+			garage_note="Bodywork restored"
+			weather()
+			if not review:profile.save()
+		else:garage_note="Need %d more HM"%maxi(0,profile.condition_loss()*2-int(profile.data.coins))
+		hud.queue_redraw()
+		return
 	if k=="garage":
 		garage_note=""
 		garage_page=maxi(0,CATALOG.find(profile.data.car))/4
@@ -602,7 +612,7 @@ func command(k:String)->void:
 			sfx.play("chime",-3.)
 			if not review:profile.save()
 		elif profile.level(part)<3:
-			garage_note="Earn %d more coins"%(Profile.PRICES[profile.level(part)]-profile.data.coins)
+			garage_note="Earn %d more HM"%(Profile.PRICES[profile.level(part)]-profile.data.coins)
 		else:garage_note="Already fully upgraded"
 		hud.queue_redraw()
 		return
@@ -732,6 +742,21 @@ func command(k:String)->void:
 		"steering":data.steering=1.25 if data.steering==1. else (.75 if data.steering>1. else 1.)
 		"fov_gain":data.fov_gain=1.25 if data.fov_gain==1. else (.5 if data.fov_gain>1. else 1.)
 		var id when id in CATALOG:
+			if not data.owned.has(k):
+				var cost:int=Profile.COST[k]
+				if mode!="garage":return
+				if data.coins<cost:
+					garage_note="Earn %d more HM"%(cost-data.coins)
+					hud.queue_redraw()
+					return
+				if confirm_car!=k:
+					confirm_car=k
+					garage_note="Tap again to buy • %d HM"%cost
+					hud.queue_redraw()
+					return
+				if not profile.buy(k):return
+				sfx.play("chime",-3.)
+			confirm_car=""
 			garage_note=""
 			data.car=k;data.paint=""
 			replace_car()
@@ -883,6 +908,10 @@ func step_game(dt:float)->void:
 				mark.position=driver.transform*Vector3(x,.018,driver.axle)
 	fx_update(dt)
 	if motor.hits!=previous_hits:
+		if motor.hits>previous_hits:
+			profile.impact(motor.impact_speed if motor.impact_speed>0. else 4.)
+			motor.impact_speed=0.
+			if not review:profile.save()
 		motor_audio.hit=1.0
 		previous_hits=motor.hits
 		flash=.65
@@ -903,11 +932,20 @@ func step_game(dt:float)->void:
 	if motor.nitro<.2:nitro_low=true
 	elif nitro_low and motor.nitro>.95:nitro_low=false;voice.say("nitro")
 	if atlas:
+		if frames_since_reset%30==0 and atlas.task<0:
+			var here:=Atlas.flat(driver.position)
+			var district_id:=Atlas.nearest(here)
+			var town:String=Atlas.NAMES[district_id]
+			if not profile.data.visited.has(town) and here.distance_to(Atlas.centre(district_id))<Atlas.radius(district_id):
+				profile.data.visited[town]=true
+				notify("Discovered %s   •   %d / %d"%[town,profile.data.visited.size(),Atlas.NAMES.size()])
+				if not review:profile.save()
 		atlas.update_job(self,dt)
 		return
 	if run.index<0 and motor.submerged:
 		motor.place(motor.along,road.bypass(motor.along))
-		notify("RESET")
+		notify("Tow • −%d HM"%profile.tow())
+		if not review:profile.save()
 	if run.index<0 and motor.travelled>float(turn_count+1)*500:
 		turn_count+=1;memory(4,int(motor.drift_time),0,0)
 	if run.index<0:
@@ -1029,11 +1067,11 @@ func go_park()->void:
 func park_events(dt:float)->void:
 	var park:Node3D=atlas.stunts
 	if park.score>stunt_paid:
-		var reward:=maxi(1,roundi((park.score-stunt_paid)*.1))
+		var reward:=maxi(1,roundi((park.score-stunt_paid)*.045))
 		stunt_paid=park.score
 		profile.data.coins+=reward
 		profile.data.stunt_best=maxi(profile.data.stunt_best,park.score)
-		hud.popup("+%d COINS"%reward)
+		hud.popup("+%d HM"%reward)
 		sfx.play("chime",-6.)
 		if not review:profile.save()
 	elif park.score<stunt_paid:stunt_paid=park.score
@@ -1744,6 +1782,23 @@ func shots()->void:
 	camera.look_at(Vector3(-2311,2.8,682))
 	camera.fov=48.
 	await take("suburb")
+	var shown:Dictionary={}
+	for district in [3,0,8,6,5,2,4]:
+		driver.position=Atlas.surface(Atlas.centre(district)+Vector2(120,120),.004)
+		atlas.stream(Atlas.flat(driver.position))
+		for chunk:Node3D in atlas.chunks.values():
+			if not chunk.visible:continue
+			for building in chunk.get_children():
+				if not building.is_in_group("regional"):continue
+				var tag:=String(building.name)
+				if shown.has(tag) or shown.size()>=7:continue
+				shown[tag]=true
+				var frontage:Vector3=building.basis.z
+				camera.position=building.position+frontage*20.-building.basis.x*7.+Vector3.UP*3.3
+				camera.look_at(building.position+Vector3.UP*4.2)
+				camera.fov=43.
+				await take("district_"+tag)
+		if shown.size()>=7:break
 	go_trip(false)
 	notice_time=0.
 	await take("runway")
@@ -1804,6 +1859,7 @@ func shots()->void:
 	await take("race")
 	change("garage")
 	profile.data.coins=390
+	profile.impact(24.)
 	command("fit_1")
 	camera.position=driver.position+Vector3(6.3,2.15,5.48)
 	camera.fov=52.

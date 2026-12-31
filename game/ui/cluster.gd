@@ -203,7 +203,7 @@ func hud()->void:
 		var park:Node3D=game.atlas.stunts
 		section(Rect2(W*.5-205,22,410,79),Color("071826de"),16)
 		label(Vector2(W*.5,53),"STUNT PARK     %d    /    BEST %d"%[park.score,game.profile.data.stunt_best],21,GOLD,true,true,385)
-		label(Vector2(W*.5,83),park.notice if not park.notice.is_empty() else "Clean landings earn coins",18,WHITE,false,true,385)
+		label(Vector2(W*.5,83),park.notice if not park.notice.is_empty() else "Clean landings earn HM",18,WHITE,false,true,385)
 	# Top centre banner.
 	if game.benchmark:
 		section(Rect2(W*.5-230,28,460,60))
@@ -634,7 +634,7 @@ func menu()->void:
 		section(Rect2(start-14,y+136,314,330),Color("061624ed"))
 		for part in 3:
 			var n:int=game.profile.level(part)
-			var cost:String="MAX" if n==3 else str(game.profile.PRICES[n])+" coins"
+			var cost:String="MAX" if n==3 else str(game.profile.PRICES[n])+" HM"
 			var txt:String=game.profile.PARTS[part]+" "+str(n)+"/3   •   "+cost
 			action("fit_"+str(part),txt,start,y+150+part*98,286,52,n<3 and data.coins>=game.profile.PRICES[n])
 			label(Vector2(start+6,y+227+part*98),game.profile.GAINS[part],17,WHITE,false,false,273)
@@ -682,7 +682,11 @@ func menu()->void:
 		"garage":
 			for i in 4:
 				var id:String=game.CATALOG[game.garage_page*4+i]
-				action(id,game.specs[id].name,l+i*248,y+570,236,68,data.car==id)
+				var title:String=game.specs[id].name
+				if not data.owned.has(id):title+=("  •  %d HM"%game.profile.COST[id])
+				action(id,title,l+i*248,y+570,236,68,data.car==id)
+			if game.profile.condition_loss()>0:
+				action("repair","Repair  •  %d HM"%(game.profile.condition_loss()*2),l+310,y+420,214,49)
 			action("prev_class","‹",l+540,y+482,79,54)
 			label(Vector2(l+750,y+518),"CARS  %02d–%02d  /  12"%[game.garage_page*4+1,game.garage_page*4+4],20,WHITE,true,true)
 			action("next_class","›",l+887,y+482,79,54)

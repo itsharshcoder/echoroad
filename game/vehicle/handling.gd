@@ -99,10 +99,12 @@ func place(at:float,lane:float=-1.8)->void:
 	wrong_way=false; recover=0; grace=1; surface="asphalt"
 	car.reset_physics_interpolation()
 
+var impact_speed:=0.
 func crash(normal:Vector3,hard:float)->void:
 	var toward:=velocity.dot(normal)
 	if toward<0:velocity-=normal*toward*1.22
 	if crash_cd>0 or grace>0 or hard<1.8:return
+	impact_speed=hard
 	hits+=1
 	crash_cd=.83
 	velocity*=.78

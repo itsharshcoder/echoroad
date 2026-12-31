@@ -27,7 +27,15 @@ float hash13(vec3 p) {
 }
 
 varying vec3 local_pos;
-void vertex(){local_pos=VERTEX;}
+void vertex(){
+	local_pos=VERTEX;
+	if(damage>0.0 && !tinted){
+		float ends=smoothstep(1.34,2.13,abs(VERTEX.z));
+		float edge=max(ends,smoothstep(.78,.99,abs(VERTEX.x))*.58);
+		float fold=.52+.26*sin(VERTEX.y*24.+VERTEX.x*7.)+.22*cos(VERTEX.z*13.);
+		VERTEX.xz*=1.-damage*edge*fold*.065*(1.-smoothstep(.52,1.1,VERTEX.y));
+	}
+}
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	vec3 v = normalize(VIEW);
@@ -143,7 +151,7 @@ void fragment() {
 
 	if (damage > .001 && !tinted) {
 		float groove = abs(fract((local_pos.y + .056*local_pos.z + .012*sin(local_pos.z*5.))*23.)-.5);
-		float worn = (1.-smoothstep(.015,.085,groove))*smoothstep(.56,1.,dn)*low*damage;
+		float worn = (1.-smoothstep(.015,.085,groove))*smoothstep(.32,.85,dn)*low*damage*1.45;
 		base = mix(base,vec3(.32,.30,.27),worn);
 		dirt_mask = max(dirt_mask,worn);
 	}

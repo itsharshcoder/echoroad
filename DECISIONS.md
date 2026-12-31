@@ -145,3 +145,8 @@ Reuse the existing Poly Haven CC0 glTF sources and imported LODs in streamed cel
 
 ### Doonpur visual study
 Expanded the atlas bounds to 8.4 × 10.8 km and the built area of Doonpur to 1.92 × 1.92 km. The inner 960 m square uses original procedural architecture, diagonal market road and clock junction. Reference only: Dehradun Clock Tower and Rajpur Road on Google Maps and MDDA master plan. No map imagery, geodata or third-party models imported. Reuses existing CC0 brick and clay plaster textures. Street detail fades by distance. Low batches the simpler building kit. Keep the rectangular race routes and their original driving lanes clear.
+
+## Regional streets and HM
+- Supplied Driftline Bharat pack. Selected nine house and seven shop GLBs, normalized materials and derived ground profiles from collision GLBs. Neighborhood pack adds fire_hydrant only. User must confirm redistribution rights before store publication. Hero archive uses the existing CarConcept source and was skipped.
+- CC0 per https://polyhaven.com/license • https://polyhaven.com/a/modular_urban_apartments_facade and https://polyhaven.com/a/modular_factory_facade supply instanced architectural details. https://polyhaven.com/a/shrub_03 supplies planted borders. https://polyhaven.com/a/island_tree_01 and https://polyhaven.com/a/tree_small_02 have foliage baked into layered cards and simplified trunks. Keep expensive props off the Low path.
+- Retain coins on disk for v1 compatibility. HM is the display unit. Preserve the current and previously tuned cars. A drowning costs up to 500 HM, never creates debt. Repairs are optional. Marks expire with their block, car condition persists.

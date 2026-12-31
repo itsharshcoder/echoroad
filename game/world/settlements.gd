@@ -1,4 +1,5 @@
 extends RefCounted
+const Bharat=preload("res://world/bharat.gd")
 # One 120 m parcel per chunk. The 14 m setback reserves through roads
 # and shoulders regardless of which side of a seam loads first.
 const UP:=Vector3.UP
@@ -58,8 +59,14 @@ static func podium(world:Node3D,c:Vector2i,site:Vector3,s:Vector2,h:float,corner
 	var warm:=Color(world.District.COLORS[n][variant%2]).lerp(LIGHT,.19+.072*variant)
 	var w:=minf(6.8,s.x*(.42+.035*variant))
 	g.box(material,door+UP*1.8,Vector3(2.*w,3.6,.78),warm,frame)
-	g.box("window",door+UP*1.49+frame.z*.41,Vector3(w,2.81,.099),Color("90b7beac"),frame)
-	g.box("stripe",door+UP*1.46+frame.z*.473,Vector3(.089,2.9,.12),STEEL,frame)
+	if n in [2,5,7]:
+		world.detail.put("workshop",door+frame.z*.41,frame)
+	elif variant%2==0:
+		world.detail.put("entry",door+frame.z*.41,frame)
+		for flank in [-1.,1.]:world.detail.put("slim",door+frame.x*flank*2.16+frame.z*.42+UP*.31,frame)
+	else:
+		g.box("window",door+UP*1.49+frame.z*.41,Vector3(w,2.81,.099),Color("90b7beac"),frame)
+		g.box("stripe",door+UP*1.46+frame.z*.473,Vector3(.089,2.9,.12),STEEL,frame)
 	var reach:=2.97 if variant%2==0 else 1.43
 	g.box("stripe",door+UP*3.24+frame.z*reach*.5,Vector3(w*2.14,.26,reach+.29),STEEL,frame)
 	g.box("bulb",door+UP*3.084+frame.z*reach,Vector3(w*1.43,.061,.097),LIGHT,frame)
@@ -214,7 +221,8 @@ static func garden(world:Node3D,c:Vector2i,q:Vector2,pos:Vector3,half:Vector2,st
 			for post in 3:g.box("stripe",center+UP*(high+.2)+Vector3.RIGHT*(post-1)*wall*.48,Vector3(.08,.43,.08),STEEL)
 		var bed:=center-Vector3.BACK*side*1.18
 		g.box("brown_mud_leaves_01",bed,Vector3(wall,.079,1.76))
-		for k in 3:world.verge.add("shrub",bed+Vector3.RIGHT*wall*(k-1)*.31,k+style,.75+.18*((style+k)%4))
+		world.detail.beds(bed+UP*.03,style,wall,Basis.IDENTITY)
+		for k in 2:world.verge.add("shrub",bed+Vector3.RIGHT*wall*(k-.5)*.53,k+style,.86+.18*((style+k)%4))
 		if house:world.verge.add("potted",front+Vector3(direction*(width*.5+.6),.02,side*(length-1.52)),direction,1.31)
 
 static func side_yard(world:Node3D,c:Vector2i,q:Vector2,site:Vector3,half:Vector2,style:int,house:bool)->void:
@@ -275,7 +283,10 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 		if j==0 and grade<.15 and not world.low and highway:
 			var market:=pos+facing.z*(1. if seed_id%3==0 else 4.)
 			shops_at=market
-			if seed_id%3==0:
+			if seed_id%3==1:
+				Bharat.place(world,c,Bharat.SHOPS[posmod(c.x+c.y*3+n,7)],market,facing)
+				world.life.register(c,market+facing.z*5.+UP*3.)
+			elif seed_id%3==0:
 				world.Neighborhood.place(node,"corner_store",market,facing.get_euler().y,125.)
 				world.life.register(c,market+facing.z*6.+UP*3.1)
 				world.block(c,world.flat(market),Vector2(7.42,5.64))
@@ -286,7 +297,11 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 			continue
 		var height:=rng.randf_range(5.3,11.5) if not close else rng.randf_range(7.2,17.4)
 		var house:bool=(j in [1,5] or (j==2 and close and seed_id%2==0)) and grade<.15 and not world.low and n not in [2,4]
-		if house:
+		if j==1 and not world.low and local_grade<.14 and seed_id%4!=0:
+			var region:=n if seed_id%4!=2 else posmod(n+c.x+3*c.y,12)
+			half=Bharat.place(world,c,Bharat.HOMES[region],pos+UP*.095,facing)
+			house=true
+		elif house:
 			var id:int=world.District.HOME[n][(seed_id+int(j==5))%2]
 			if j==5 and seed_id%3==0:id=(id+1+n%4)%6
 			if j==2:id=(id+3)%6

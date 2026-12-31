@@ -184,7 +184,14 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 		var tall:=style not in [1,5]
 		world.streets.shopfront(node,loc+UP*.116,frame,j+n,word,tall)
 		if tall:
-			var upper:=store+UP*6.55
+			var storeys:=1 if style==2 and n not in [0,5,9,10] else 0
+			var upper:=store+UP*(6.55+storeys*2.98)
+			if storeys:
+				var middle:=upper-UP*4.4
+				g.box("brick",middle,Vector3(8.77,3.,4.2),TRIM.lerp(tone,.52),frame)
+				g.box("kerb",middle+UP*1.41,Vector3(9.12,.15,4.81),TRIM,frame)
+				for bay in [-1.,1.]:
+					world.detail.put("pair",middle+frame.x*bay*1.97+face*2.11-UP*1.24,frame)
 			if n in [0,5,9,10]:
 				var ridge:=upper+UP*(4.08+.27*float(style%4))
 				var r:=frame.x*4.82
@@ -213,15 +220,19 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 			g.box("metal",upper+UP*2.91,Vector3(9.41,.23,5.01),IRON,frame)
 			for k in 3:
 				var pane:=upper+frame.x*(k-1)*2.69+face*2.17+UP*.92
-				g.box("window",pane,Vector3(1.94,1.99,.12),Color("9eafbd9a"),frame)
+				var id:="steel" if n in [2,5,7] else ("slim" if style==3 else "sash")
+				if style%2==0 or k==1:
+					world.detail.put(id,pane-UP*1.17-face*.052,frame)
+				else:
+					g.box("window",pane,Vector3(1.94,1.99,.12),Color("9eafbd9a"),frame)
 				g.box("kerb",pane-UP*1.04,Vector3(2.15,.13,.52),TRIM,frame)
 			g.box("kerb",upper-UP*.37+face*2.65,Vector3(9.,.19,1.3),TRIM,frame)
 			g.box("metal",upper+UP*.58+face*3.26,Vector3(8.91,.07,.09),IRON,frame)
 			for k in 14:g.box("metal",upper+UP*.08+face*3.26+frame.x*(k-6.5)*.67,Vector3(.059,.97,.06),IRON,frame)
-		if j in [1,6] and side!=branch(n,d):
+		if (j in [1,6] or (n in [0,1,3,6,9,10] and j==4)) and not (side==branch(n,d) and absf(d-start-60.)<18.):
 			var garden:=loc+frame.x*4.79+face*2.85
 			g.box("kerb",garden,Vector3(.99,.78,1.),TRIM,frame)
-			world.Neighborhood.place(node,"tree_oak",garden+UP*.35,d,83.,.58)
+			world.Neighborhood.place(node,"tree_island_tree_01" if n in [3,5,6,7] else "tree_tree_small_02",garden+UP*.35,d,97.,.96+float(style)*.073)
 			world.block(c,world.flat(garden),Vector2.ONE*.42)
 		var pole:=loc+face*3.96+frame.x*2.42
 		if j%3==0:

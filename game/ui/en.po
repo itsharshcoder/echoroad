@@ -85,7 +85,7 @@ msgid "LAUNCH"
 msgstr "Start drive"
 
 msgid "COINS"
-msgstr "coins"
+msgstr "HM"
 
 msgid "BENCH"
 msgstr "Test route"
