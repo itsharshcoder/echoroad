@@ -85,3 +85,8 @@ The following 2K glTF models use the [Poly Haven CC0 licence](https://polyhaven.
 - [Utility Box 01](https://polyhaven.com/a/utility_box_01) by James Ray Cock
 - [Planter Box 02](https://polyhaven.com/a/planter_box_02) by James Ray Cock
 - [Shrub 02](https://polyhaven.com/a/shrub_02) by Rico Cilliers
+
+## Ironbridge
+
+Quaternius, Downtown City MegaKit Standard, Building_Large_2 and its brick, metal/concrete and trim textures. Supplied archive License_Standard.txt dedicates the kit to CC0 1.0. https://quaternius.com/ · https://creativecommons.org/publicdomain/zero/1.0/
+The adapted foundry.glb recentres the walls, packs the PBR maps at up to 1024 px, combines surfaces and substitutes Echo Roads' sky and room material for the original glass and interior previews.

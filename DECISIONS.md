@@ -168,3 +168,9 @@ Expanded the atlas bounds to 8.4 × 10.8 km and the built area of Doonpur to 1.9
 - Low beds preserve the view across Shivghat. Bank steps, planting and handrails follow the same grade as the rendered shore strip.
 - In rain on Medium and High, project the existing reflection viewport onto district asphalt and market lanes. Water keeps priority near the river. Pavement uses layer 1 to avoid sampling itself in the layer 4 capture. The local tangent plane is approximate on changing grades. Paint falls back to its sky lighting while the viewport serves roads or water.
 - Keep the original bridge views, add both chase approaches and capture wet_avenue from the open_world viewpoint. No new art dependencies.
+
+## Ironbridge and curved markets
+
+Keep the brick works unique to Ironbridge's industrial street. One streamed 44,038-triangle shell uses shared time-of-day glazing on Medium and High. Low retains the district tower generator with matching height and footprint. Check the day and night captures for fit. No remote model or HTML viewer is required.
+
+Use the curb at either end of a shop to determine its facing. Project furniture back onto that walk, sample the local elevation, and seat sloping plots on masonry. Collision stays in the existing rectangular broad phase with four slices per storefront.

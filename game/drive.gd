@@ -1753,6 +1753,20 @@ func shots()->void:
 		atlas.stream(Atlas.flat(driver.position))
 		camera.fov=64.
 		await take(scene[1])
+		if city==2:
+			var site:=root+Vector2(49.,-142.5)
+			atlas.stream(site)
+			camera.position=Atlas.surface(root+Vector2(24.,-113.),3.15)
+			camera.look_at(Atlas.surface(site,10.))
+			camera.fov=57.
+			await take("foundry_day")
+			world_time=575.
+			await take("foundry_night")
+			var landmark:=atlas.chunks[Atlas.tile(site)].get_node("foundry") as MeshInstance3D
+			var glazed:=false
+			for k in landmark.mesh.get_surface_count():
+				if landmark.get_surface_override_material(k)==atlas.g.mats["window"]:glazed=true
+			if not glazed:push_error("Foundry glazing missing")
 		if city in [0,4]:
 			var yard:=root-Vector2(0.,300.)
 			driver.position=Atlas.surface(yard+Vector2(-3.,31.),.004)

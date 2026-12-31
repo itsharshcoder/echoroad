@@ -51,6 +51,43 @@ func ground(world:Node3D,hub:Vector2,n:int,side:float,start:float)->void:
 			var tint:=Color(.5+bend(n,uv.y)/80.,width(n,uv.y)/10.,1. if branch(n,start+60.)>0. else 0.)
 			world.g.point(st,world.surface(hub+Vector2(uv.x,-uv.y)),UP,uv,tint)
 
+# Follow the curb vertices, including the flare into each intersection.
+static func curb(n:int,d:float,side:float)->float:
+	var a:=floorf(d*.5)*2.
+	var b:=a+2.
+	return lerpf(bend(n,a)+side*width(n,a),bend(n,b)+side*width(n,b),(d-a)*.5)
+
+static func on_walk(world:Node3D,hub:Vector2,n:int,side:float,at:Vector3,inset:float)->Vector3:
+	var depth:=hub.y-at.z
+	at.x=hub.x+curb(n,depth,side)+side*inset
+	at.y=world.height(at.z)+.135
+	return at
+
+static func shop_footprint(world:Node3D,c:Vector2i,store:Vector3,frame:Basis)->void:
+	# Four slices along the 8.7 m facade. Rotate their projected half extents
+	# with the shop, without extending box corners into the walking strip.
+	var along:=Vector2(frame.x.x,frame.x.z)
+	var across:=Vector2(frame.z.x,frame.z.z)
+	var half_size:=along.abs()*1.09+across.abs()*2.18
+	half_size-=Vector2.ONE*absf(along.x*along.y)*1.25
+	for k in 4:
+		world.block(c,world.flat(store)+along*(k-1.5)*2.175,half_size)
+
+func foundry(world:Node3D,node:Node3D,c:Vector2i,site:Vector3)->void:
+	# One brick works on Ironbridge's flat cross street. The mesh is centred
+	# on its 20 x 16 m walls. The projecting cornice is above the car.
+	var g:RefCounted=world.g
+	g.box("kerb",site+UP*.035,Vector3(21.,.19,16.95),TRIM)
+	world.Neighborhood.place(node,"foundry",site+UP*.13,0.,175.)
+	var building:=node.get_node("foundry") as MeshInstance3D
+	for i in building.mesh.get_surface_count():
+		if building.mesh.surface_get_material(i).resource_name=="Rooms":
+			building.set_surface_override_material(i,g.mats["window"])
+	world.block(c,world.flat(site),Vector2(10.,8.))
+	var entrance:=site+Vector3(-1.,0.,8.66)
+	g.box("kerb",entrance+UP*.032,Vector3(3.7,.085,.64),TRIM)
+	world.life.register(c,entrance+UP*2.76)
+
 func sidewalk(world:Node3D,hub:Vector2,n:int,side:float,start:float)->void:
 	var g:RefCounted=world.g
 	for j in range(7,53):
@@ -150,7 +187,18 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 				world.verge.flush(node)
 				continue
 			var h:=rng.randf_range(7.,maxf(9.,Profile.HEIGHT[n]))*(.66 if row else 1.)
-			world.tower(site,size,h,n,rng.randi_range(0,4))
+			var style:=rng.randi_range(0,4)
+			if n==2 and side>0. and start==120. and row==1 and j==0:
+				if not world.low:
+					foundry(world,node,c,site)
+					continue
+				size=Vector2(10.,8.)
+				h=28.
+				style=0
+			var drop:float=site.y-world.height(site.z+size.y)
+			if drop>.02:
+				g.box("kerb",site-UP*(drop*.5),Vector3(size.x*2.,drop+.12,size.y*2.),TRIM)
+			world.tower(site,size,h,n,style)
 			world.block(c,world.flat(site),size)
 	if not world.low:
 		var stop:Vector3=world.surface(hub+Vector2(side*13.,-start-11.3),.025)
@@ -168,17 +216,18 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 	for j in 8:
 		var d:=start+18.+12.*j
 		if side==branch(n,d) and absf(d-start-60.)<10.:continue
-		var tangent:=Vector3(bend(n,d+1.)-bend(n,d-1.),0,-2.).normalized()
+		var tangent:=Vector3(curb(n,d+4.,side)-curb(n,d-4.,side),0,-8.).normalized()
 		var face:=tangent.cross(UP)*(-side)
 		var frame:=Basis(UP,atan2(face.x,face.z))
-		var loc:Vector3=world.surface(hub+Vector2(bend(n,d)+side*(width(n,d)+4.78),-d))
+		var loc:Vector3=world.surface(hub+Vector2(curb(n,d,side)+side*4.78,-d))
 		var store:=loc-face*2.
 		var index:=posmod(j+int(side)*2+c.y,5)
 		var word:String=Profile.SHOPS[n][index] if j<5 else world.streets.MARKET[posmod(n+j+int(side),12)]
-		# Small boxes follow the wall instead of blocking the inside of a bend.
-		for k in 4:
-			var at:=store+frame.x*(k-1.5)*2.12
-			world.block(c,world.flat(at),Vector2(2.05,1.27))
+		shop_footprint(world,c,store,frame)
+		var downhill:=store.z+absf(frame.x.z)*4.35+absf(face.z)*2.23
+		var depth:float=loc.y-world.height(downhill)
+		if depth>.015:
+			g.box("kerb",store-UP*(depth*.5),Vector3(8.71,depth+.25,4.47),TRIM,frame)
 		var tone:=Color(Profile.COLORS[n][j%2])
 		if world.low:
 			g.box("stripe",store+UP*1.78,Vector3(8.91,3.77,4.36),tone,frame)
@@ -235,11 +284,11 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 			g.box("metal",upper+UP*.58+face*3.26,Vector3(8.91,.07,.09),IRON,frame)
 			for k in 14:g.box("metal",upper+UP*.08+face*3.26+frame.x*(k-6.5)*.67,Vector3(.059,.97,.06),IRON,frame)
 		if (j in [1,6] or (n in [0,1,3,6,9,10] and j==4)) and not (side==branch(n,d) and absf(d-start-60.)<18.):
-			var garden:=loc+frame.x*4.79+face*2.85
+			var garden:=on_walk(world,hub,n,side,loc+frame.x*4.79+face*2.85,1.72)+UP*.32
 			g.box("kerb",garden,Vector3(.99,.78,1.),TRIM,frame)
 			world.Neighborhood.place(node,"tree_island_tree_01" if n in [3,5,6,7] else "tree_tree_small_02",garden+UP*.35,d,97.,.96+float(style)*.073)
 			world.block(c,world.flat(garden),Vector2.ONE*.42)
-		var pole:=loc+face*3.96+frame.x*2.42
+		var pole:=on_walk(world,hub,n,side,loc+face*3.96+frame.x*2.42,.68)
 		if j%3==0:
 			g.rod("metal",pole,pole+UP*5.1,.083,.054,IRON,7)
 			g.rod("metal",pole+UP*4.76,pole+UP*5.26+face,.062,.04,IRON,7)
@@ -249,10 +298,10 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 		if style in [1,4,5]:
 			world.life.register(c,loc+face*1.73+UP*2.66)
 		if style in [2,4]:
-			world.verge.add("potted",loc+face*2.46-frame.x*3.41+UP*.14,0.,1.32)
-			world.verge.add("basket",loc+face*2.08+frame.x*2.09+UP*.14,0.,.62)
+			world.verge.add("potted",on_walk(world,hub,n,side,loc+face*2.46-frame.x*3.41,2.25),0.,1.32)
+			world.verge.add("basket",on_walk(world,hub,n,side,loc+face*2.08+frame.x*2.09,2.72),0.,.62)
 		elif style in [0,3] and absf(d-start-60.)>12.:
-			world.verge.add("bench",loc+face*1.98-frame.x*2.61+UP*.14,frame.get_euler().y,.87)
+			world.verge.add("bench",on_walk(world,hub,n,side,loc+face*1.98-frame.x*2.61,2.65),frame.get_euler().y,.87)
 		if j%2==1 and absf(d-start-60.)>10. and n in [0,3,5,6,9,10,11] and side<0.:
 			var last:=loc+UP*5.85
 			for k in 18:
