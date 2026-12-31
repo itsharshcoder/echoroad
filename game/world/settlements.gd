@@ -319,7 +319,7 @@ static func rural(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,n:int,rng:Random
 		if not gardens.is_empty():
 			var buildings:MeshInstance3D=g.finish(node,"Rural skyline")
 			buildings.layers|=4
-			if shops_at!=Vector3.ZERO:shops(world,c,shops_at,q,seed_id%3==0)
+			if shops_at!=Vector3.ZERO and seed_id%3!=1:shops(world,c,shops_at,q,seed_id%3==0)
 			for plot:Array in gardens:garden(world,c,q,plot[0],plot[1],plot[2],plot[3])
 			for plot:Array in gardens:
 				if plot[3] or plot[2]%4==0:side_yard(world,c,q,plot[0],plot[1],plot[2],plot[3])

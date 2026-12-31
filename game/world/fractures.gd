@@ -75,7 +75,7 @@ func add(node:Node3D,hit:Vector3,normal:Vector3,speed:float)->void:
 func stroke(surface:SurfaceTool,n:Vector3,a:Vector3,b:Vector3,w:float)->void:
 	var side:=n.cross(b-a).normalized()*w
 	surface.set_normal(n)
-	for offset in [0.,1.]:
+	for offset:float in [0.,1.]:
 		var x:=a+side*offset
 		var y:=b+side*offset
 		var width:=side*(.42 if offset else 1.)

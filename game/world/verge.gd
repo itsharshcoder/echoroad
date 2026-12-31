@@ -150,6 +150,8 @@ func dress(world:Node3D,node:Node3D,c:Vector2i,p:Vector3,city:bool,river:bool,lo
 				if diagonal and absf(pos.x+pos.z+4920.)<32.:continue
 				pos.y=world.height(pos.z)+(.118 if i%2==1 and paved else 0.)
 				var id:String=["trough","potted","service","bench","hydrant","shrub","bin","ceramic"][rng.randi_range(0,7)]
+				if id in ["service","hydrant"]:
+					world.block(c,world.flat(pos),Vector2.ONE*(.34 if id=="service" else .18))
 				add(id,pos,b.get_euler().y,.68 if id in ["crate","ceramic"] else 1.06)
 			flush(node)
 		if diagonal:

@@ -1,6 +1,6 @@
 extends RefCounted
 const FILE:="user://echo-data.json"
-const DEFAULTS:={"version":1,"owned":{"sport":true},"wear":{},"visited":{},"tuning":{},"layout":{},"coins":0,"care":60,"style":0,"help":0,"jumps":0,"stars":{},"best":{},"times":{},"sprint_records":{},"car":"sport","paint":"","audio":true,"assist":true,"large":false,"shake":true,"vibrate":true,"quality":-1,"tilt":false,"auto":false,"size":1.0,"opacity":.8,"frame_cap":0,"stunt_best":0,"steering":1.0,"fov_gain":1.0,"difficulty":1,"camera":0,"secrets":0,"first":true}
+const DEFAULTS:={"version":1,"owned":{"sport":true},"wear":{},"panels":{},"visited":{},"tuning":{},"layout":{},"coins":0,"care":60,"style":0,"help":0,"jumps":0,"stars":{},"best":{},"times":{},"sprint_records":{},"car":"sport","paint":"","audio":true,"assist":true,"large":false,"shake":true,"vibrate":true,"quality":-1,"tilt":false,"auto":false,"size":1.0,"opacity":.8,"frame_cap":0,"stunt_best":0,"steering":1.0,"fov_gain":1.0,"difficulty":1,"camera":0,"secrets":0,"first":true}
 var data:Dictionary=DEFAULTS.duplicate(true)
 
 const COST:={"sport":0,"hatch":1000,"rally":2100,"mustang":3600,"sedan":1450,"suv":2250,"exotic":6400,"luxury":4900,"pickup":1750,"trail":2900,"coupe":3200,"utility":1250}
@@ -17,7 +17,12 @@ func buy(id:String)->bool:
 func condition_loss()->int:
 	return clampi(int(data.wear.get(data.car,0)),0,100)
 
-func impact(speed:float)->void:
+func panels()->Vector4:
+	var mask:=int(data.panels.get(data.car,1))
+	return Vector4(mask&1,(mask>>1)&1,(mask>>2)&1,(mask>>3)&1)
+
+func impact(speed:float,panel:int=0)->void:
+	data.panels[data.car]=int(data.panels.get(data.car,0)) | (1<<panel)
 	data.wear[data.car]=mini(100,condition_loss()+clampi(roundi(speed*.82),2,26))
 
 func repair()->bool:
@@ -25,6 +30,7 @@ func repair()->bool:
 	if fee==0 or data.coins<fee:return false
 	data.coins-=fee
 	data.wear.erase(data.car)
+	data.panels.erase(data.car)
 	return true
 
 func tow()->int:

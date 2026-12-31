@@ -462,7 +462,7 @@ func atlas_menu(x:float,y:float)->void:
 	if a.marker.visible:
 		draw_arc(Vector2(left+234,y+570),6.,0.,TAU,16,GOLD,2.,true)
 		label(Vector2(left+246,y+577),"Goal",17,GOLD,true)
-	label(Vector2(left+440,y+577),"Tap a city to select",17,MUTED,false,true,194.)
+	label(Vector2(left+440,y+577),"%d / 12 visited"%game.profile.data.visited.size(),17,MUTED,false,true,194.)
 	action("coastal_jobs","COASTAL JOBS",left,y+598,257,55)
 	action("coast","RETURN TO COAST",left+268,y+598,270,55)
 	var r:=x+57.
@@ -473,8 +473,8 @@ func atlas_menu(x:float,y:float)->void:
 	label(Vector2(r,y+352),"Jobs in "+Region.NAMES[id],23,BLUE,true)
 	for j in 10:
 		var text:String=["Parking","Drift yard","Time trial","Delivery","Reverse ramp","Drag race","Street circuit","VIP ride","Shuttle","Speed traps"][j]
-		action("contract_"+str(j),text+"  +"+str(Region.PAY[j]),r+(j%2)*239,y+367+(j/2)*57,231,50)
-	action("garage","GARAGE",r+285,y+309,182,48,true)
+		action("contract_"+str(j),text+"  +"+str(Region.PAY[j])+" HM",r+(j%2)*239,y+367+(j/2)*57,231,50)
+	action("garage","Garage • %d HM"%game.profile.data.coins,r+285,y+309,182,48,true)
 
 func street_segment(center:Vector2,start:Vector2,end:Vector2,width:float)->void:
 	var delta:=end-start
@@ -638,7 +638,7 @@ func menu()->void:
 			var txt:String=game.profile.PARTS[part]+" "+str(n)+"/3   •   "+cost
 			action("fit_"+str(part),txt,start,y+150+part*98,286,52,n<3 and data.coins>=game.profile.PRICES[n])
 			label(Vector2(start+6,y+227+part*98),game.profile.GAINS[part],17,WHITE,false,false,273)
-		label(Vector2(start+5,y+452),game.garage_note if game.garage_note!="" else "Tap a part to buy and fit",17,GOLD,true,false,277)
+		label(Vector2(start+5,y+452),game.garage_note if game.garage_note!="" else "Tap a car twice to buy",17,GOLD,true,false,277)
 	if mode=="home":
 		label(Vector2(l,y+172),"ECHO",112,WHITE,true)
 		label(Vector2(l,y+266),"ROADS",112,GOLD,true)

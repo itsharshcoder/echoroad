@@ -15,6 +15,11 @@ uniform bool use_planar = false;
 uniform sampler2D reflection_tex : filter_linear_mipmap, repeat_disable;
 uniform mat4 reflection_matrix = mat4(1.0);
 uniform float damage = 0.0;
+uniform vec4 panels = vec4(1.,0.,0.,0.);
+float damaged_zone(vec3 p){
+	vec4 ramp=vec4(-p.z,p.z,-p.x*1.9,p.x*1.9);
+	return min(1.,dot(smoothstep(vec4(.61),vec4(1.65),ramp),panels));
+}
 uniform float dirt = 0.0;
 uniform float wetness = 0.0;
 uniform vec3 sun_dir = vec3(0.35, 0.7, 0.3);
@@ -33,7 +38,7 @@ void vertex(){
 		float ends=smoothstep(1.34,2.13,abs(VERTEX.z));
 		float edge=max(ends,smoothstep(.78,.99,abs(VERTEX.x))*.58);
 		float fold=.52+.26*sin(VERTEX.y*24.+VERTEX.x*7.)+.22*cos(VERTEX.z*13.);
-		VERTEX.xz*=1.-damage*edge*fold*.065*(1.-smoothstep(.52,1.1,VERTEX.y));
+		VERTEX.xz*=1.-damage*damaged_zone(VERTEX)*edge*fold*.065*(1.-smoothstep(.52,1.1,VERTEX.y));
 	}
 }
 void fragment() {
@@ -151,7 +156,7 @@ void fragment() {
 
 	if (damage > .001 && !tinted) {
 		float groove = abs(fract((local_pos.y + .056*local_pos.z + .012*sin(local_pos.z*5.))*23.)-.5);
-		float worn = (1.-smoothstep(.015,.085,groove))*smoothstep(.32,.85,dn)*low*damage*1.45;
+		float worn = (1.-smoothstep(.015,.085,groove))*smoothstep(.32,.85,dn)*low*damage*1.45*damaged_zone(local_pos);
 		base = mix(base,vec3(.32,.30,.27),worn);
 		dirt_mask = max(dirt_mask,worn);
 	}

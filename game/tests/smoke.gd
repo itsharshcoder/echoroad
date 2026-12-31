@@ -157,6 +157,7 @@ func verify()->void:
 		check(run.solved,"mission "+str(idx))
 		if run.solved:
 			if idx==0:
+				check(run.cash==200,"first shift pays 200 HM")
 				var dry=run.tape
 				var record=data.best[run.name]
 				game.command("storm")
@@ -332,8 +333,14 @@ func verify()->void:
 		atlas.verge.tick(atlas,game,.016)
 		check(item.pose.origin.distance_to(item_start)>.05 and m.velocity.length()<9.,"prop impact transfers momentum")
 		break
-	var test_chunk:Node3D=atlas.chunks.values()[0]
-	atlas.damage_fx.add(test_chunk,Vector3(5.,1.,2.),Vector3.RIGHT,13.)
+	var before_hit:int=m.hits
+	m.grace=0.
+	m.crash_cd=0.
+	m.heading=-PI*.5
+	m.velocity=Vector3.RIGHT*20.
+	var contact:Vector3=atlas.surface(atlas.centre(3)+Vector2(92.,38.))
+	var stopped:Vector3=atlas.drive(m,contact-Vector3.RIGHT*2.22)
+	check(m.hits>before_hit and stopped.x<=contact.x-2.4 and m.velocity.x<=0.,"wall collision response")
 	check(not atlas.damage_fx.scars.is_empty() and atlas.damage_fx.scars.back().mesh.get_surface_count()==1,"fracture mesh")
 	game.change("garage")
 	data.coins=999

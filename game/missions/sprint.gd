@@ -58,7 +58,7 @@ func tick(game:Node,dt:float)->void:
 			game.profile.data.coins+=payout
 			if not game.review:game.profile.save()
 			game.sfx.play("chime",-6.)
-			game.notify("%s %.2f s   •   +%d coins"%["New best" if best else "Finish",elapsed,payout],5.)
+			game.notify("%s %.2f s   •   +%d HM"%["New best" if best else "Finish",elapsed,payout],5.)
 		elif gate>1:
 			split="Split %.2f"%elapsed
 			split_time=1.25

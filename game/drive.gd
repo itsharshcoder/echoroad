@@ -553,6 +553,7 @@ func weather()->void:
 	if is_instance_valid(driver):
 		for mat in driver.coatings:
 			mat.set_shader_parameter("damage",sqrt(profile.condition_loss()*.01))
+			mat.set_shader_parameter("panels",profile.panels())
 			mat.set_shader_parameter("scenery",pano_ref)
 			mat.set_shader_parameter("daylight",1.0-.8*night-.5*rain)
 			mat.set_shader_parameter("dirt",dirt)
@@ -909,8 +910,9 @@ func step_game(dt:float)->void:
 	fx_update(dt)
 	if motor.hits!=previous_hits:
 		if motor.hits>previous_hits:
-			profile.impact(motor.impact_speed if motor.impact_speed>0. else 4.)
+			profile.impact(motor.impact_speed if motor.impact_speed>0. else 4.,motor.impact_panel)
 			motor.impact_speed=0.
+			motor.impact_panel=0
 			if not review:profile.save()
 		motor_audio.hit=1.0
 		previous_hits=motor.hits
@@ -925,7 +927,7 @@ func step_game(dt:float)->void:
 		memory(0,7,1,0)
 	if motor.drift and not drift_announced and motor.drift_time>.35:
 		drift_announced=true
-		hud.popup("DRIFT" if atlas else "DRIFT +25")
+		hud.popup("DRIFT")
 		profile.data.style=clampi(int(profile.data.style)+2,0,100)
 		voice.say("drift_good")
 	elif not motor.drift:drift_announced=false
@@ -953,7 +955,7 @@ func step_game(dt:float)->void:
 			if int(profile.data.secrets)&(1<<i):continue
 			if absf(road.delta(motor.along,road.length*[.288,.645][i]))<9 and absf(motor.offset)>13:
 				profile.data.secrets=int(profile.data.secrets)|(1<<i)
-				profile.data.coins+=100;notify("HIDDEN")
+				profile.data.coins+=100;notify(tr("HIDDEN")+"   +100 HM")
 				voice.say("hidden")
 				if not review:profile.save()
 	var missed:=run.missed
@@ -982,7 +984,9 @@ func step_game(dt:float)->void:
 			elif run.reason=="CAUGHT":fk="fail_caught"
 			voice.say(fk,true)
 		result_note=tr("PRIZE")+"   "+str(mini(int(profile.data.help),3))+" / 3    ·    "+tr("COINS")+"   "+str(int(profile.data.coins))
-		if run.storm:result_note=tr("STORM_TIME")%[run.elapsed,run.par]
+		if run.reason=="FLOODED" and motor.submerged:
+			result_note="Rescue −%d HM   •   Balance %d HM"%[profile.tow(),profile.data.coins]
+		elif run.storm:result_note=tr("STORM_TIME")%[run.elapsed,run.par]
 		elif run.can_rematch():result_note=tr("STORM_TIP")
 		finished=true
 		if not review:profile.save()
@@ -1799,6 +1803,20 @@ func shots()->void:
 				camera.fov=43.
 				await take("district_"+tag)
 		if shown.size()>=7:break
+	# Drive the nose into the plaza wall, then pull back for the inspection view.
+	var wall:=Atlas.surface(Atlas.centre(3)+Vector2(92,38))
+	driver.transform=Transform3D(Basis(Vector3.UP,-PI*.5),wall-Vector3.RIGHT*2.22)
+	motor.heading=-PI*.5
+	motor.velocity=Vector3.RIGHT*20.
+	motor.grace=0.
+	motor.crash_cd=0.
+	driver.position=atlas.drive(motor,driver.position)-Vector3.RIGHT*.84
+	motor.velocity=Vector3.ZERO
+	profile.impact(motor.impact_speed,motor.impact_panel)
+	camera.position=wall+Vector3(-1.5,1.48,2.52)
+	camera.look_at(wall+Vector3(-.46,.74,0))
+	camera.fov=42.
+	await take("impact")
 	go_trip(false)
 	notice_time=0.
 	await take("runway")
@@ -1859,7 +1877,6 @@ func shots()->void:
 	await take("race")
 	change("garage")
 	profile.data.coins=390
-	profile.impact(24.)
 	command("fit_1")
 	camera.position=driver.position+Vector3(6.3,2.15,5.48)
 	camera.fov=52.

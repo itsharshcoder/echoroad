@@ -149,6 +149,7 @@ func tick(dt:float,physics:RefCounted,store:Dictionary)->String:
 	if index==2:bonus=alternate
 	stars=1+int((physics.hits==0) if index==2 else (elapsed<=par))+int(bonus)
 	cash=int(job.coins)+(0 if index==0 else (stars-1)*15)
+	if store.stars.has(job.id):cash=roundi(cash*.45)
 	store.coins+=cash
 	store.stars[job.id]=maxi(store.stars.get(job.id,0),stars)
 	if not store.times.has(name) or store.times[name].back()>elapsed:
