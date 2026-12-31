@@ -882,9 +882,7 @@ func bunting(d:float)->void:
 			var mid:=prev.lerp(cur,.5)
 			var dirv:=(cur-prev).normalized()
 			var w:=dirv*.3
-			road.solid(p,Vector2.ONE*.055)
-		road.solid(p+Vector3(cos(i)*1.2,.22,sin(i)*1.2),Vector2(.375,.95),Basis(Vector3.UP,i*1.3))
-		var col:Color=CLOTH[i%CLOTH.size()]
+			var col:Color=CLOTH[i%CLOTH.size()]
 			g.quad_uv("fabric",mid-w+Vector3.UP*.02,mid+w+Vector3.UP*.02,mid+w+Vector3.UP*.7,mid-w+Vector3.UP*.7,Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1),col)
 		prev=cur
 
@@ -919,6 +917,8 @@ func beach_and_rocks()->void:
 		var x:float=-random.randf_range(15.5,22.0)
 		var p:Vector3=road.land(d,x)
 		if p.y<-0.2 or absf(d-62.)<9.:continue
+		road.solid(p,Vector2.ONE*.055)
+		road.solid(p+Vector3(cos(i)*1.2,.22,sin(i)*1.2),Vector2(.375,.95),Basis(Vector3.UP,i*1.3))
 		var col:Color=CLOTH[i%CLOTH.size()]
 		g.rod("steel",p,p+Vector3.UP*2.5,.035,.035,Color.WHITE,5)
 		for k in 8:
