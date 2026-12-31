@@ -144,8 +144,8 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 				world.life.register(c,market+Vector3(0,3.,-6.3))
 				for k in 2:
 					var cone:=market+Vector3(k*15.-7.5,.135,-12.8)
-					world.Neighborhood.place(node,"traffic_cone",cone,0.,47.)
-					world.block(c,world.flat(cone),Vector2.ONE*.17)
+					world.verge.add("cone",cone,0.,1.)
+				world.verge.flush(node)
 				continue
 			var h:=rng.randf_range(7.,maxf(9.,Profile.HEIGHT[n]))*(.66 if row else 1.)
 			world.tower(site,size,h,n,rng.randi_range(0,4))

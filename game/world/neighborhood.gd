@@ -2,6 +2,7 @@ extends RefCounted
 const UP:=Vector3.UP
 # One imported, metre-scale mesh per design. All streamed blocks share it.
 static var library:Dictionary={}
+static var regional_mats:Dictionary={}
 
 static func mesh(id:String)->Mesh:
 	if library.has(id):return library[id]
@@ -14,6 +15,14 @@ static func mesh(id:String)->Mesh:
 	for k in asset.get_surface_count():
 		var source:=asset.surface_get_material(k) as BaseMaterial3D
 		if not source:continue
+		# These 16 GLBs share identical texture bytes and PBR settings per material name.
+		if preload("res://world/bharat.gd").BOXES.has(id) and not source.resource_name.is_empty():
+			var key:=source.resource_name
+			if regional_mats.has(key):
+				asset.surface_set_material(k,regional_mats[key])
+				continue
+			regional_mats[key]=source
+			if not source.emission_enabled:source.albedo_color*=Color(.78,.8,.82)
 		if id.begins_with("tree_") and k==1:
 			var leaves:=ShaderMaterial.new()
 			leaves.shader=preload("res://world/canopy.gdshader")

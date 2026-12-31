@@ -4,7 +4,7 @@ var models:Dictionary={}
 var batch:Dictionary={}
 var reach:=42.
 var loose:Array[Dictionary]=[]
-const MASS:={"bin":12.,"basket":4.,"crate":18.,"ceramic":8.,"potted":22.,"bench":66.,"bistro":38.,"trough":85.}
+const MASS:={"cone":2.4,"bin":12.,"basket":4.,"crate":18.,"ceramic":8.,"potted":22.,"bench":66.,"bistro":38.,"trough":85.}
 var cooldown:=0.
 const UP:=Vector3.UP
 
@@ -14,6 +14,7 @@ func prepare()->void:
 	for id in ["bin","bench","crate","basket","potted","hydrant","service","trough","shrub","rock","bistro","ceramic"]:
 		source.model_add(id,Vector3.ZERO,0.,1.)
 	source.flush_models(models)
+	models["cone"]=[[preload("res://world/neighborhood.gd").mesh("traffic_cone"),Transform3D.IDENTITY]]
 
 func add(id:String,p:Vector3,yaw:float,h:float)->void:
 	if not models.has(id):return
@@ -78,7 +79,7 @@ func tick(world:Node3D,game:Node,dt:float)->void:
 				if closing>8. and item.kind=="crate" and not item.crushed:
 					pose.basis=pose.basis.scaled_local(Vector3(1.12,.42,1.05))
 					item.crushed=true
-				if closing>2. and cooldown<=0.:
+				if closing>2. and item.kind!="cone" and cooldown<=0.:
 					game.sfx.play("wood",-4.,clampf(1.18-item.mass*.005,.77,1.2))
 					m.shake=maxf(m.shake,minf(.46,closing*.023))
 					m.hits+=1

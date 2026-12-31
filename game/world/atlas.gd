@@ -377,6 +377,7 @@ func build_cell(c:Vector2i)->void:
 					var shop_id:String=Bharat.SHOPS[selection] if selection%2==0 else Bharat.HOMES[n]
 					g.box("cobble",pos,Vector3(19.,.18,20.),Color("a3998e"))
 					Bharat.place(self,c,shop_id,pos+UP*.094,Basis.IDENTITY)
+					Bharat.frontage(self,c,pos,shop_id,selection)
 					var hydrant:=pos+Vector3(-8.8,.09,9.)
 					Neighborhood.place(node,"fire_hydrant",hydrant,PI*.4,52.)
 					block(c,flat(hydrant),Vector2.ONE*.21)
