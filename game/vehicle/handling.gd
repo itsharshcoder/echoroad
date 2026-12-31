@@ -163,10 +163,13 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 			look=(road.pos(along+10,road.bypass(along+10))-road.pos(along,path)).normalized()
 			aim=forward.signed_angle_to(look,Vector3.UP)
 		target-=clampf(aim*2.3+(offset-lane)*.061,-.84,.84)*assist*(1.0-absf(target))
-	# Soften small corrections while keeping a quick return through centre.
-	var limit:=4.3 if absf(target)>.05 and steer*target>=0. else 6.4
-	var response:=1.-exp(-dt*(22. if absf(target)>.05 else 31.))
-	steer=move_toward(steer,clampf(target,-1,1),minf(dt*limit,absf(steer-target)*response))
+	# Filter manual corrections only. The route assist needs its calibrated
+	# steering rate to hold the approach to narrow ramps and flood bypasses.
+	var step_size:=dt*(4.3 if absf(target)>.05 else 6.4)
+	if not is_zero_approx(input.x):
+		var response:=1.-exp(-dt*(22. if steer*target>=0. else 31.))
+		step_size=minf(step_size,absf(steer-target)*response)
+	steer=move_toward(steer,clampf(target,-1,1),step_size)
 	var wheel_angle:=clampf(steer*steering_gain,-1.,1.)*deg_to_rad(float(spec.steer))/(1+v*v*.00235)
 	throttle=move_toward(throttle,input.y,dt*5.2)
 	braking=input.z>.1 or handbrake

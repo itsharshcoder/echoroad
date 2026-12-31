@@ -1,6 +1,8 @@
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
+from pathlib import Path
+import os
 import shutil
 import time
 
@@ -13,8 +15,16 @@ class Preview(SimpleHTTPRequestHandler):
 
 
 def handler(*args, **kwargs):
-    return Preview(*args, directory="web", **kwargs)
+    return Preview(*args, directory="browser-test", **kwargs)
 
+
+# Reproduce the local server's versioned resource URLs on a clean page.
+site = Path("browser-test")
+site.mkdir()
+version = os.environ["GITHUB_SHA"]
+(site / version).symlink_to(Path("web").resolve(), target_is_directory=True)
+html = Path("web/index.html").read_text()
+(site / "index.html").write_text(html.replace("<head>", f'<head><base href="/{version}/">', 1))
 
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
@@ -41,5 +51,6 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     page.wait_for_timeout(2500)
     page.screenshot(path="checks/driving.png", timeout=90000)
     browser.close()
+    server.shutdown()
     assert any("Echo Roads driving" in m for m in messages), "No motion"
     assert not errors, errors[:3]
