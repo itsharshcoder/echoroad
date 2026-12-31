@@ -6,6 +6,7 @@ const SWEEP:=[21.,-27.,13.,-18.,24.,-29.,17.,-22.,27.,-25.,20.,-19.]
 const WIDTH:=[4.45,5.8,6.3,4.95,6.8,4.1,4.8,5.3,5.65,4.18,4.38,4.47]
 const TRIM:=Color("d9cdb1")
 const IRON:=Color("354144")
+var brick_row:=preload("res://world/brick_row.gd").new()
 var mat:=ShaderMaterial.new()
 
 func setup(g:RefCounted)->void:
@@ -73,21 +74,6 @@ static func shop_footprint(world:Node3D,c:Vector2i,store:Vector3,frame:Basis)->v
 	for k in 4:
 		world.block(c,world.flat(store)+along*(k-1.5)*2.175,half_size)
 
-func foundry(world:Node3D,node:Node3D,c:Vector2i,site:Vector3)->void:
-	# One brick works on Ironbridge's flat cross street. The mesh is centred
-	# on its 20 x 16 m walls. The projecting cornice is above the car.
-	var g:RefCounted=world.g
-	g.box("kerb",site+UP*.035,Vector3(21.,.19,16.95),TRIM)
-	world.Neighborhood.place(node,"foundry",site+UP*.13,0.,175.)
-	var building:=node.get_node("foundry") as MeshInstance3D
-	for i in building.mesh.get_surface_count():
-		if building.mesh.surface_get_material(i).resource_name=="Rooms":
-			building.set_surface_override_material(i,g.mats["window"])
-	world.block(c,world.flat(site),Vector2(10.,8.))
-	var entrance:=site+Vector3(-1.,0.,8.66)
-	g.box("kerb",entrance+UP*.032,Vector3(3.7,.085,.64),TRIM)
-	world.life.register(c,entrance+UP*2.76)
-
 func sidewalk(world:Node3D,hub:Vector2,n:int,side:float,start:float)->void:
 	var g:RefCounted=world.g
 	for j in range(7,53):
@@ -113,6 +99,11 @@ func courtyards(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,side:float
 	# Follow the back of the shop row. Sample its widest point over each parcel.
 	for parcel in 4:
 		var d:float=start+[21.,39.,81.,99.][parcel]
+		if n==2 and side>0. and start==120. and parcel<2:
+			# Step down from the mill to the low shops. Both doors face public space.
+			var plot:Vector3=world.surface(hub+Vector2(29.,-d))
+			brick_row.place(world,node,c,plot,"Exchange" if parcel==0 else "Lodge",0. if parcel==0 else -PI*.5)
+			continue
 		var edge:=0.
 		for j in 5:
 			var depth:=d+j*5.-10.
@@ -190,21 +181,28 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 			var style:=rng.randi_range(0,4)
 			if n==2 and side>0. and start==120. and row==1 and j==0:
 				if not world.low:
-					foundry(world,node,c,site)
+					brick_row.place(world,node,c,site,"Foundry",0.)
 					continue
 				size=Vector2(10.,8.)
 				h=28.
 				style=0
+			if not world.low and row==1 and start==0. and j==0:
+				if n==8 and side<0.:
+					brick_row.place(world,node,c,site,"Exchange",0.)
+					continue
+				if n==7 and side>0.:
+					brick_row.place(world,node,c,site,"Lodge",0.)
+					continue
 			var drop:float=site.y-world.height(site.z+size.y)
 			if drop>.02:
 				g.box("kerb",site-UP*(drop*.5),Vector3(size.x*2.,drop+.12,size.y*2.),TRIM)
 			world.tower(site,size,h,n,style)
 			world.block(c,world.flat(site),size)
 	if not world.low:
-		var stop:Vector3=world.surface(hub+Vector2(side*13.,-start-11.3),.025)
+		var stop:Vector3=world.surface(hub+Vector2(side*14.6,-start-12.3),.025)
 		world.Neighborhood.place(node,"bus_stop_shelter",stop,0.,66.)
 		world.block(c,world.flat(stop),Vector2(2.62,1.23))
-		var mast:Vector3=world.surface(hub+Vector2(side*11.5,-start-107.4))
+		var mast:Vector3=world.surface(hub+Vector2(side*12.5,-start-107.4))
 		world.Neighborhood.place(node,"street_lamp",mast,PI if side>0. else 0.,82.)
 		world.life.register(c,mast+Vector3(-side*3.06,8.32,0))
 		world.block(c,world.flat(mast),Vector2.ONE*.22)
@@ -212,6 +210,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 	base.layers|=4
 	if not world.low:
 		courtyards(world,node,c,hub,n,side,start)
+		brick_row.flush(node)
 		sidewalk(world,hub,n,side,start)
 	for j in 8:
 		var d:=start+18.+12.*j

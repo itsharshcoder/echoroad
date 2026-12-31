@@ -90,3 +90,5 @@ The following 2K glTF models use the [Poly Haven CC0 licence](https://polyhaven.
 
 Quaternius, Downtown City MegaKit Standard, Building_Large_2 and its brick, metal/concrete and trim textures. Supplied archive License_Standard.txt dedicates the kit to CC0 1.0. https://quaternius.com/ · https://creativecommons.org/publicdomain/zero/1.0/
 The adapted foundry.glb recentres the walls, packs the PBR maps at up to 1024 px, combines surfaces and substitutes Echo Roads' sky and room material for the original glass and interior previews.
+
+The same Quaternius CC0 Downtown City MegaKit Standard archive also supplies Building_Medium_2_001 and Building_Small_1 for the adjoining exchange and lodge. All three meshes share the original adapted trim, brick and metal/concrete texture set in foundry.glb.

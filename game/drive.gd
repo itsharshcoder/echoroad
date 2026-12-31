@@ -49,6 +49,10 @@ var report:Array[String]=[]
 var timings:Array[float]=[]
 var frame_count:=0
 var sample_seconds:=0.
+var power_checked:=false
+var power_service:Variant
+var heat_limit:=false
+var cool_samples:=0
 var late_frames:=0
 var slow_windows:=0
 var fast_windows:=0
@@ -287,6 +291,26 @@ static func frame_limit(hz:float,choice:int)->int:
 	var limit:=display_limit(hz)
 	return mini(limit,choice) if choice in [30,60,120] else limit
 
+# Android 10+ exposes thermal pressure without requesting a permission.
+# The existing Auto controller samples this once per three-second window.
+func thermal_status()->int:
+	if not power_checked:
+		power_checked=true
+		if Engine.has_singleton("AndroidRuntime") and Engine.has_singleton("JavaClassWrapper"):
+			var version:Variant=JavaClassWrapper.wrap("android.os.Build$VERSION")
+			if version and int(version.SDK_INT)>=29:
+				var runtime:Variant=Engine.get_singleton("AndroidRuntime")
+				power_service=runtime.getApplicationContext().getSystemService("power")
+	return int(power_service.getCurrentThermalStatus()) if power_service else -1
+
+func update_heat_limit(status:int)->void:
+	if status>=2:
+		heat_limit=true
+		cool_samples=0
+	elif heat_limit:
+		cool_samples+=1
+		if cool_samples>=6:heat_limit=false
+
 # Auto lowers rendering cost only after sustained missed frames. Leave the
 # controls, the 60 Hz vehicle simulation and explicit quality choices alone.
 func tune_android(dt:float)->void:
@@ -296,6 +320,7 @@ func tune_android(dt:float)->void:
 	if dt*maxi(30,Engine.max_fps)>1.32:late_frames+=1
 	frame_count+=1
 	if sample_seconds<3.:return
+	update_heat_limit(thermal_status())
 	var rate:=frame_count/sample_seconds
 	var missed_ratio:=float(late_frames)/maxi(frame_count,1)
 	late_frames=0
@@ -307,6 +332,11 @@ func tune_android(dt:float)->void:
 	var viewport:=get_viewport()
 	var floor_scale:=.62 if quality==0 else .75
 	var ceiling:=.79 if quality==0 else .9
+	if heat_limit:
+		fast_windows=0
+		if profile.data.frame_cap==0 and target>60.:Engine.max_fps=60
+		viewport.scaling_3d_scale=maxf(floor_scale,viewport.scaling_3d_scale-.055)
+
 	if slow_windows>=2:
 		slow_windows=0
 		if target>60. and profile.data.frame_cap==0 and rate<target*.76:
@@ -353,6 +383,7 @@ func apply_quality(override_tier:int=-1)->void:
 	road.apply_quality(quality)
 	if atlas:
 		camera.far=141. if quality==0 else 252.
+		get_viewport().use_occlusion_culling=quality>0
 		atlas.set_detail(quality==0,Atlas.flat(driver.position))
 	for mat in [smoke_mat_l,smoke_mat_r]:
 		if mat:mat.set_shader_parameter("volume",quality==2)
@@ -380,6 +411,7 @@ func enter_world(job:int,travel:bool=false)->void:
 		start(-1)
 		voice.stop_all()
 		hud.subtitle_time=0.
+		get_viewport().use_occlusion_culling=quality>0
 		atlas=Atlas.new()
 		add_child(atlas)
 		atlas.low=quality==0
@@ -410,6 +442,7 @@ func enter_world(job:int,travel:bool=false)->void:
 func start(idx:int,second:bool=false,storm:bool=false)->void:
 	if atlas:
 		atlas.visible=false
+		get_viewport().use_occlusion_culling=false
 		atlas.queue_free()
 		atlas=null
 		motor.free_map=null
@@ -1205,7 +1238,9 @@ func update_reflection()->void:
 		var interval:=2
 		if OS.has_feature("android"):
 			# Avoid doubling capture work on a high-refresh display.
-			interval=clampi(roundi(Engine.max_fps/(20. if quality==1 else 30.)),1,6)
+			var capture_rate:=20. if quality==1 else 30.
+			if heat_limit and profile.data.quality<0:capture_rate=12.
+			interval=clampi(roundi(Engine.max_fps/capture_rate),1,10)
 			if mode=="drive" and absf(motor.speed)<.5:interval=mini(interval*2,12)
 		if Engine.get_process_frames()%interval!=0:return
 	# Reuse the paint camera for puddles during rain. Never bind the
@@ -1762,6 +1797,12 @@ func shots()->void:
 			await take("foundry_day")
 			world_time=575.
 			await take("foundry_night")
+			world_time=115.
+			camera.position=Atlas.surface(root+Vector2(63.,-115.),4.3)
+			camera.look_at(Atlas.surface(root+Vector2(32.,-141.),9.))
+			await take("mill_row")
+			for id:String in ["exchange","lodge","Brick skyline"]:
+				if not atlas.chunks[Atlas.tile(site)].has_node(id):push_error("Missing mill row "+id)
 			var landmark:=atlas.chunks[Atlas.tile(site)].get_node("foundry") as MeshInstance3D
 			var glazed:=false
 			for k in landmark.mesh.get_surface_count():

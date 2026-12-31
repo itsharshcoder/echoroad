@@ -174,3 +174,9 @@ Expanded the atlas bounds to 8.4 × 10.8 km and the built area of Doonpur to 1.9
 Keep the brick works unique to Ironbridge's industrial street. One streamed 44,038-triangle shell uses shared time-of-day glazing on Medium and High. Low retains the district tower generator with matching height and footprint. Check the day and night captures for fit. No remote model or HTML viewer is required.
 
 Use the curb at either end of a shop to determine its facing. Project furniture back onto that walk, sample the local elevation, and seat sloping plots on masonry. Collision stays in the existing rectangular broad phase with four slices per storefront.
+
+## District facades, Ironbridge block and Auto heat response
+
+- Use real projecting galleries, piers, fins and balcony rails on straight facade spans. One shadowless relief batch per cell falls away at 92 m. Keep the existing mobile collision rectangles. The industrial block steps down from 28 m to 25 m to 17 m. The brick kit uses six shared materials, the existing interior shader and three sets of trim or tiled PBR maps.
+- Request the shared GLB on a background thread near the three relevant districts. A direct teleport can still wait for it. Scene assembly and collision registration remain on the main thread. The distant brick group replaces its detailed children at 94 m with 6 m hysteresis. Conservative occlusion boxes stay inside the walls. Compare CPU cost on hardware.
+- Android Auto samples PowerManager thermal status on API 29+ per timing window. Moderate pressure reduces scale and reflection cadence, then six cooler samples release the constraint. Manual presets retain control. Existing frame time logic remains available without thermal data. No added reflection views or lights.

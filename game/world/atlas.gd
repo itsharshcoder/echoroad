@@ -43,6 +43,7 @@ const TASKS:=["Park in the gold bay","Drift in the marked yard","Checkpoint spri
 const PAY:=[40,75,120,185,135,80,165,250,145,105]
 var streets:=preload("res://world/streets.gd").new()
 var g:=Geo.new()
+var fronts:=Geo.new()
 var chunks:Dictionary={}
 var obstacles:Dictionary={}
 var forecourts:Dictionary={}
@@ -153,6 +154,7 @@ func setup(road:Node3D)->void:
 		surface_mat.set_shader_parameter("grain_normal",preload("res://assets/tex/asphalt_02_nor_gl_1k.jpg"))
 		surface_mat.set_shader_parameter("grain_rough",preload("res://assets/tex/asphalt_02_rough_1k.jpg"))
 	g.mat("stripe","e6dfcb",.77)
+	fronts.mats=g.mats
 	g.mat("gold","f4ab45",.5,0,.52)
 	for j in 56:
 		var a:=Vector3.RIGHT.rotated(UP,j*TAU/56.)
@@ -197,6 +199,7 @@ func stream(q:Vector2)->void:
 	var key:=tile(q)
 	if last==key:return
 	last=key
+	if not low:preload("res://world/brick_row.gd").anticipate(q)
 	coast.stream(Vector2(key)*CELL+Vector2.ONE*60.,low)
 	var radius:=2
 	for c:Vector2i in chunks.keys():
@@ -279,7 +282,7 @@ func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
 	var hue:=posmod(roundi(p.x*7.+p.z*13.+height*31.),homes.PAINT.size())
 	var tone:=Color(District.COLORS[n][hue%2]).lerp(Color(homes.PAINT[hue]),.15+style*.055)
 	var steps:=3 if style>1 and not low else 1
-	var radius:=minf(s.x,s.y)*(.09 if n in [9,10,11] else (.24+.18*style))
+	var radius:=minf(s.x,s.y)*(.09 if n in [9,10,11] else (.12+.105*style if n in [1,3,4,6,7] else .075+.046*style))
 	var rim:Array[Vector3]=[]
 	for i in 4:
 		var a:=i*PI*.5
@@ -303,11 +306,17 @@ func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
 		if i%(steps+1)==0:
 			g.box("stripe",p+u+h*.5,Vector3(.43,height,.43),tone)
 		station_u=end
+	if not low:District.fronts(fronts,p,s,height,radius,n,style,tone)
 	District.crown(self,p,s,height,n,style,tone)
 
 func build(c:Vector2i)->void:
 	if not low:detail.prepare()
 	build_cell(c)
+	if not fronts.batches.is_empty():
+		var relief:=fronts.finish(chunks[c],"Facade relief")
+		relief.visibility_range_end=92.
+		relief.visibility_range_end_margin=6.
+		relief.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not low:detail.flush(chunks[c])
 	contacts.bake(c,obstacles[c])
 

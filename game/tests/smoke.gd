@@ -15,6 +15,11 @@ func verify()->void:
 	root.add_child(game)
 	await physics_frame
 	await physics_frame
+	game.update_heat_limit(2)
+	for i in 5:game.update_heat_limit(0)
+	check(game.heat_limit,"Auto holds through transient cooling")
+	game.update_heat_limit(1)
+	check(not game.heat_limit,"Auto releases after sustained cooling")
 	var m=game.motor
 	var road=game.road
 	var data=game.profile.data

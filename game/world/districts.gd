@@ -143,10 +143,6 @@ static func crown(world:Node3D,p:Vector3,s:Vector2,h:float,n:int,style:int,tone:
 		4:
 			g.box("stripe",top+UP*1.52,Vector3(s.x*1.35,3.04,s.y*1.35),IRON)
 			if style>1:g.rod("metal",top,top+UP*12.,.28,.08,IRON,6)
-			if detail:
-				for side in [-1.,1.]:
-					for j in 5:
-						g.box("metal",p+Vector3(side*s.x,h*.5,(j-2)*s.y*.32),Vector3(.44,h+1.,.18),Color("87969a"))
 		5:
 			g.box("stripe",top,wide,tone.darkened(.17))
 			g.box("stripe",top+UP*1.21,Vector3(s.x*.98,2.42,s.y*1.08),tone)
@@ -169,3 +165,59 @@ static func crown(world:Node3D,p:Vector3,s:Vector2,h:float,n:int,style:int,tone:
 			g.rod("stripe",top,top+UP*1.68,span*.37,span*.37,tone,8)
 			g.rod("roof",top+UP*1.68,top+UP*5.24,span*.46,.15,Color("ab4931"),8)
 			g.rod("gold",top+UP*5.,top+UP*6.2,.15,.04,TRIM,6)
+
+# Build only on the straight spans between rounded corners. All of this
+# relief is merged per block and drops out before the main skyline.
+static func fronts(g:RefCounted,p:Vector3,s:Vector2,h:float,radius:float,n:int,style:int,tone:Color)->void:
+	var key:=posmod(roundi(p.x*13.+p.z*7.+h)+style,17)
+	var floors:=maxi(2,roundi(h/3.36))
+	var level:=h/floors
+	var trim:=TRIM.lerp(tone,.17+.07*(key%4))
+	var timber:=Color("674531") if n==0 else Color("873e29")
+	for i in 2:
+		var sign_out:=signf(fposmod(p.x if i==1 else p.z,120.)-60.)
+		var face:=Basis(UP,(PI*.5 if i==1 else 0.)+(PI if sign_out<0. else 0.))
+		var width:=(s.x if i==0 else s.y)-radius
+		var mid:=p+face.z*(s.y if i==0 else s.x)
+		var span:=minf(width-.28,3.4+float(key%4)*.77)
+		if span<1.65:continue
+		var offset:=(width-span-.15)*(.66 if (key+i)%2==0 else -.66)
+		var bay:=mid+face.x*offset
+		match n:
+			0,9,10,11:
+				# Timber galleries, painted valley verandas and stone river balconies.
+				var paint:=timber if n in [0,9] else (Color("3d685e") if n==10 else Color("aa5138"))
+				var deck:=bay+UP*level+face.z*.49
+				g.box("stripe",deck,Vector3(span*2.,.22,1.14),trim,face)
+				g.box("stripe",deck+UP*.99+face.z*.51,Vector3(span*2.,.1,.1),paint,face)
+				for j in 7:
+					var post:=deck+face.x*(j-3)*span*.32+face.z*.51
+					var height:=level if j in [0,3,6] else .98
+					g.box("stripe",post+UP*height*.5,Vector3(.113,height,.13),paint,face)
+				g.box("stripe",deck+UP*level,Vector3(span*2.+.29,.17,1.39),paint,face)
+			2,5,8:
+				# Brick piers, ochre sun screens or classical capitals.
+				var paint:=tone.darkened(.24) if n==2 else trim
+				var rise:=minf(h,level*(2 if n!=8 else 3))
+				var count:=4 if n==5 else 2
+				for j in count+1:
+					var pier:=bay+face.x*span*(2.*j/count-1.)
+					g.box("stripe",pier+UP*rise*.5,Vector3(.23 if n==5 else .46,rise,.62),paint,face)
+					if n==8:g.box("stripe",pier+UP*(rise-.31),Vector3(.89,.48,.93),trim,face)
+				g.box("stripe",bay+UP*rise,Vector3(span*2.+.99,.31,1.06),paint,face)
+				if n==2:
+					g.box("stripe",bay+UP*(level+.1)+face.z*.82,Vector3(span*1.8,.24,1.81),IRON,face)
+			4:
+				# Narrow silver fins stay seated even on rounded glass towers.
+				if i==0:continue
+				for j in 5:
+					var fin:=mid+face.x*(j-2)*width*.46
+					g.box("stripe",fin+UP*h*.5,Vector3(.18,h,.5),Color("87969a"),face)
+			1,3,6,7:
+				var accent:=Color("336076") if n==7 else (Color("41644e") if n==6 else trim)
+				for j in range(1,mini(floors,4)):
+					var deck:=bay+UP*(level*j)+face.z*.48
+					g.box("stripe",deck,Vector3(span*2.,.21,1.23),trim,face)
+					g.box("stripe",deck+UP*.83+face.z*.54,Vector3(span*2.,.16,.1),accent,face)
+					for k in [-1.,0.,1.]:
+						g.box("stripe",deck+face.x*float(k)*(span-.11)+UP*.4+face.z*.54,Vector3(.091,.82,.09),accent,face)
