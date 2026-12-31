@@ -428,7 +428,7 @@ func apply_quality(override_tier:int=-1)->void:
 	quality=mini(2,int(profile.data.quality))
 	var mobile_budget:=OS.has_feature("android") and (OS.get_processor_count()<8 or RenderingServer.get_video_adapter_name().to_lower().contains("mali-g68"))
 	if quality<0:quality=0 if mobile_budget else 1
-	if review and profile.data.quality<0:quality=2
+	if (review or OS.has_feature("web")) and profile.data.quality<0:quality=2
 	if override_tier>=0:quality=override_tier
 	late_frames=0;slow_windows=0;fast_windows=0;frame_count=0;sample_seconds=0.
 	get_viewport().mesh_lod_threshold=[4.,2.1,1.25][quality]

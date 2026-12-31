@@ -9,6 +9,7 @@ g="$PWD/Godot_v4.8-stable_linux.x86_64"
 chmod +x "$g"
 curl -fsSL --retry 3 "${base}_export_templates.tpz" -o templates.zip
 echo 'b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  templates.zip' | sha256sum -c -
+mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
 unzip -jo templates.zip 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
 # Only the disposable Web job checkout gets this preset.
 cat > game/export_presets.cfg <<'EOF'
