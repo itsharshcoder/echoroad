@@ -8,6 +8,11 @@ var detailed:Array[bool]=[]
 var last:=Vector3.INF
 var distant:=MultiMeshInstance3D.new()
 var next_frame:=0
+static var rapid:=false
+
+func set_rapid(active:bool)->void:
+	rapid=active
+	last=Vector3.INF
 var budget:=0
 
 func setup(owner_mesh:MultiMeshInstance3D,impostor:Mesh)->void:
@@ -51,7 +56,7 @@ func set_limit(count:int,reach:float)->void:
 func _process(_dt:float)->void:
 	var frame:=Engine.get_process_frames()
 	if frame<next_frame:return
-	next_frame=frame+6
+	next_frame=frame+(9 if rapid else 6)
 	refresh()
 
 func refresh()->void:
@@ -67,7 +72,8 @@ func update_lod(eye:Vector3,reach:float)->void:
 	var changed:=false
 	for i in budget:
 		var d:=eye.distance_squared_to(poses[i].origin)
-		var near_limit:=minf(62. if detailed[i] else 53.,reach) if reach>0. else (62. if detailed[i] else 53.)
+		var near_limit:=(62. if detailed[i] else 53.)*(.78 if rapid else 1.)
+		if reach>0.:near_limit=minf(near_limit,reach)
 		var close:=d<near_limit*near_limit
 		if close!=detailed[i]:
 			detailed[i]=close

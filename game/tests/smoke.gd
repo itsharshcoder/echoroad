@@ -20,6 +20,21 @@ func verify()->void:
 	check(game.heat_limit,"Auto holds through transient cooling")
 	game.update_heat_limit(1)
 	check(not game.heat_limit,"Auto releases after sustained cooling")
+	var narrow:=Rect2(3.06,-.5,.03,1.)
+	check(is_equal_approx(game.camera_hit(Vector2.ZERO,Vector2(6.,0.),narrow),.51),"thin camera obstacle")
+	check(game.camera_hit(Vector2(0.,2.),Vector2(6.,0.),narrow)==1.,"parallel camera miss")
+	check(game.camera_hit(Vector2(3.07,0.),Vector2(-6.,0.),narrow)==0.,"camera starts inside")
+	check(game.boom_step(1.,.3,.008)==.3,"immediate camera contraction")
+	var half:float=game.boom_step(.3,1.,1./120.)
+	check(is_equal_approx(game.boom_step(half,1.,1./120.),game.boom_step(.3,1.,1./60.)),"camera release independent of refresh")
+	var trips:=preload("res://world/trips.gd").new()
+	trips.anticipate(trips.RIDGE)
+	trips.join_grid()
+	for point:Vector2 in [trips.RIDGE,trips.RIDGE+Vector2(66.,120.),trips.RIDGE+Vector2(-300.,600.)]:
+		check(absf(trips.sample_grid(point)-trips.raised(point))<.0001,"threaded terrain agrees with physics")
+	game.apply_render_budget(true,false)
+	check(game.high_refresh and game.refl_viewport.size.x<=320,"high refresh reflection budget")
+	game.apply_render_budget(false,false)
 	var m=game.motor
 	var road=game.road
 	var data=game.profile.data
@@ -440,6 +455,11 @@ func verify()->void:
 		course.tick(game,.1)
 		check(not course.active and paid==data.coins,"shortcut cancels sprint")
 	check(data.coins==initial_credit+290,"both new course rewards")
+	game.command("benchmark")
+	check(game.benchmark and game.atlas!=null,"open world benchmark selected")
+	game.run.elapsed=30.
+	game.step_game(1./60.)
+	check(game.driver.position.distance_to(game.Atlas.surface(game.city_sample(game.run.elapsed),.004))<.01,"market benchmark route")
 	game.command("coast")
 	check(game.atlas==null and road.visible and m.free_map==null,"return to original route")
 	var path:="user://check.json"
@@ -455,6 +475,15 @@ func verify()->void:
 	file.close()
 	game.profile.load_profile(path)
 	check(game.profile.data.coins==234,"backup recovery")
+	game.command("benchmark")
+	game.step_game(1./60.)
+	check(game.benchmark and game.motor.speed>1.,"continuous benchmark")
+	game.timings.assign([.008,.009,.012,.014])
+	game.benchmark_budget=120
+	game.benchmark_draws.append(70)
+	game.benchmark_primitives.append(24000)
+	game.finish_benchmark()
+	check(game.report.size()==6 and "8.33" in game.report[1] and "14.00" in game.report[2],"refresh-aware report")
 	print("RESULT ", "FAIL" if failed else "PASS")
 	game.motor_audio.release()
 	game.voice.release()

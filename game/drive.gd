@@ -47,11 +47,30 @@ var colors:=["df0622","0b6499","ff9e19","043a32","312b43","ebddc7"]
 var benchmark:bool
 var report:Array[String]=[]
 var timings:Array[float]=[]
+var benchmark_draws:Array[int]=[]
+var benchmark_primitives:Array[int]=[]
+var missed_deadlines:=0
+var benchmark_budget:=60
+var initial_budget:=60
+var last_sample_usec:=0
+var previous_pose:=Vector4.ZERO
+var previous_motion:=Vector3.ZERO
+var boom_fraction:=1.
+var reset_view:=true
 var frame_count:=0
 var sample_seconds:=0.
 var power_checked:=false
 var power_service:Variant
 var heat_limit:=false
+var refresh_clock:=0.
+var requested_hz:=0
+var auto_ceiling:=120
+var mobile_limit:=120
+var thermal_clock:=0.
+var predicted_heat:=0.
+var high_refresh:=false
+var capture_pressure:=false
+var next_capture:=0
 var cool_samples:=0
 var late_frames:=0
 var slow_windows:=0
@@ -264,7 +283,7 @@ func load_car()->void:
 	for node in driver.find_children("*","MeshInstance3D",true,false):
 		node.layers=2
 	motor.setup(road,driver,spec)
-	driver.set_detail(quality)
+	driver.set_detail(quality,high_refresh or capture_pressure)
 	driver.animate(0,0,false,0)
 
 func make_marks()->void:
@@ -301,7 +320,51 @@ func thermal_status()->int:
 			if version and int(version.SDK_INT)>=29:
 				var runtime:Variant=Engine.get_singleton("AndroidRuntime")
 				power_service=runtime.getApplicationContext().getSystemService("power")
-	return int(power_service.getCurrentThermalStatus()) if power_service else -1
+	if not power_service:return -1
+	var now:=Time.get_ticks_msec()*.001
+	if now>=thermal_clock and int(JavaClassWrapper.wrap("android.os.Build$VERSION").SDK_INT)>=30:
+		thermal_clock=now+12.
+		var headroom:=float(power_service.getThermalHeadroom(10))
+		predicted_heat=headroom if is_finite(headroom) else 0.
+	return maxi(int(power_service.getCurrentThermalStatus()),2 if predicted_heat>=.86 else 0)
+
+func request_rate()->void:
+	if review or not OS.has_feature("android"):return
+	var choice:=int(profile.data.frame_cap)
+	var target:=choice if choice>0 else mini(mobile_limit,auto_ceiling)
+	if requested_hz==target:return
+	if preload("res://core/display_rate.gd").request(target):requested_hz=target
+
+func update_display(dt:float)->void:
+	if not OS.has_feature("android") or review:return
+	refresh_clock-=dt
+	if refresh_clock>0.:return
+	refresh_clock=2.
+	request_rate()
+	var choice:=int(profile.data.frame_cap)
+	var active:=frame_limit(DisplayServer.screen_get_refresh_rate(),choice)
+	if choice==0:active=mini(active,mini(mobile_limit,auto_ceiling))
+	if active!=Engine.max_fps:
+		Engine.max_fps=active
+		apply_render_budget(active>60,capture_pressure)
+		sample_seconds=0.;frame_count=0;late_frames=0;slow_windows=0;fast_windows=0
+
+func apply_render_budget(rapid:bool,pressure:bool)->void:
+	high_refresh=rapid
+	capture_pressure=pressure
+	var lean:=rapid or pressure
+	driver.set_detail(quality,lean)
+	get_tree().call_group("tree_batches","set_rapid",lean)
+	var full:=quality==2 and not lean
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if full else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance=(146. if ultra else 118.) if full else (46. if lean else 60.)
+	var size:=Vector2i(800,450) if ultra else (Vector2i(480,270) if quality==2 else Vector2i(192,108))
+	if lean:size=Vector2i(320,180) if quality==2 and not pressure else Vector2i(160,90)
+	if refl_viewport.size!=size:
+		refl_viewport.size=size
+		next_capture=0
+	if post_mat:post_mat.set_shader_parameter("economy",lean)
+
 
 func update_heat_limit(status:int)->void:
 	if status>=2:
@@ -314,7 +377,7 @@ func update_heat_limit(status:int)->void:
 # Auto lowers rendering cost only after sustained missed frames. Leave the
 # controls, the 60 Hz vehicle simulation and explicit quality choices alone.
 func tune_android(dt:float)->void:
-	if not OS.has_feature("android") or profile.data.quality>=0 or not race_started or benchmark:return
+	if not OS.has_feature("android") or profile.data.quality>=0 or not race_started:return
 	if dt>.25:return
 	sample_seconds+=dt
 	if dt*maxi(30,Engine.max_fps)>1.32:late_frames+=1
@@ -332,20 +395,29 @@ func tune_android(dt:float)->void:
 	var viewport:=get_viewport()
 	var floor_scale:=.62 if quality==0 else .75
 	var ceiling:=.79 if quality==0 else .9
+	var pressure:=heat_limit or slow_windows>=2 or (capture_pressure and fast_windows<4)
+	if pressure!=capture_pressure:apply_render_budget(high_refresh,pressure)
 	if heat_limit:
 		fast_windows=0
-		if profile.data.frame_cap==0 and target>60.:Engine.max_fps=60
+		if profile.data.frame_cap==0 and target>60.:
+			auto_ceiling=60
+			refresh_clock=0.
 		viewport.scaling_3d_scale=maxf(floor_scale,viewport.scaling_3d_scale-.055)
 
 	if slow_windows>=2:
 		slow_windows=0
 		if target>60. and profile.data.frame_cap==0 and rate<target*.76:
-			Engine.max_fps=60
+			auto_ceiling=60
+			refresh_clock=0.
 		elif viewport.scaling_3d_scale>floor_scale+.001:
 			viewport.scaling_3d_scale=maxf(floor_scale,viewport.scaling_3d_scale-.075)
 		elif quality>0:
 			apply_quality(0)
 			if target<=60.:Engine.max_fps=int(target)
+	elif fast_windows>=10 and auto_ceiling<mobile_limit and viewport.scaling_3d_scale>=ceiling-.001:
+		auto_ceiling=120
+		refresh_clock=0.
+		fast_windows=0
 	elif fast_windows>=4 and viewport.scaling_3d_scale<ceiling-.001:
 		fast_windows=0
 		viewport.scaling_3d_scale=minf(ceiling,viewport.scaling_3d_scale+.035)
@@ -358,13 +430,10 @@ func apply_quality(override_tier:int=-1)->void:
 	if review and profile.data.quality<0:quality=2
 	if override_tier>=0:quality=override_tier
 	late_frames=0;slow_windows=0;fast_windows=0;frame_count=0;sample_seconds=0.
-	driver.set_detail(quality)
 	get_viewport().mesh_lod_threshold=[4.,2.1,1.25][quality]
 	get_viewport().scaling_3d_scale=[.79,.9,1.0][quality]
 	get_viewport().msaa_3d=Viewport.MSAA_4X if ultra else (Viewport.MSAA_2X if quality==2 else Viewport.MSAA_DISABLED)
 	sun.shadow_enabled=quality>0
-	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if quality==2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance=146. if ultra else (118.0 if quality==2 else 60.0)
 	if env:
 		env.ssao_enabled=quality==2
 		env.glow_enabled=quality>=1
@@ -376,7 +445,6 @@ func apply_quality(override_tier:int=-1)->void:
 	if atlas:set_street_mirror(false,Projection.IDENTITY)
 	clear_water_capture()
 	refl_on=quality>=1
-	refl_viewport.size=Vector2i(800,450) if ultra else (Vector2i(480,270) if quality==2 else Vector2i(192,108))
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	for m in driver.coatings:m.set_shader_parameter("use_planar",false)
 	fleet.reach=118.0 if quality==0 else 200.0
@@ -390,13 +458,20 @@ func apply_quality(override_tier:int=-1)->void:
 	if smoke_l:smoke_l.amount=[12,18,26][quality]
 	if smoke_r:smoke_r.amount=[12,18,26][quality]
 	Engine.max_fps=60 if review else frame_limit(DisplayServer.screen_get_refresh_rate(),int(profile.data.frame_cap))
-	if mobile_budget and profile.data.frame_cap==0:Engine.max_fps=mini(Engine.max_fps,60)
+	mobile_limit=60 if mobile_budget else 120
+	if override_tier<0:auto_ceiling=120
+	if profile.data.frame_cap==0:Engine.max_fps=mini(Engine.max_fps,mini(mobile_limit,auto_ceiling))
+	apply_render_budget(Engine.max_fps>60,heat_limit and profile.data.quality<0)
+	refresh_clock=0.
+	request_rate()
 
 func notify(key:String,sec:float=2.4)->void:
 	notice=tr(key)
 	notice_time=sec
 
 func change(to:String)->void:
+	if to=="drive":reset_view=true
+	if benchmark:last_sample_usec=0
 	mode=to
 	if atlas and atlas.trial and atlas.trial.opponent:
 		atlas.trial.opponent.visible=to not in ["garage","home"]
@@ -485,7 +560,7 @@ func weather()->void:
 	var phase:=fposmod(world_time,720.0)
 	if run.index>=0:phase=run.job.weather*180.0+20
 	if run.storm:phase=352.+smoothstep(0.,8.,run.elapsed)*68.
-	if benchmark:phase=30
+	if benchmark:phase=(350.+run.elapsed*1.6 if atlas else 30.)
 	golden=maxf(.52,smoothstep(115,191,phase))*(1.0-smoothstep(315,370,phase))*(1.-smoothstep(590.,675.,phase))
 	night=smoothstep(490,565,phase)*(1.0-smoothstep(670,720,phase))
 	rain=smoothstep(345,394,phase)*(1.0-smoothstep(484,542,phase))
@@ -615,6 +690,10 @@ func _input(event:InputEvent)->void:
 
 func _notification(what:int)->void:
 	if not is_node_ready():return
+	if what==NOTIFICATION_APPLICATION_RESUMED:
+		requested_hz=0
+		refresh_clock=0.
+		reset_view=true
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if mode=="drive" and not review:command("pause")
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:command("pause" if mode=="drive" else "back")
@@ -715,7 +794,8 @@ func command(k:String)->void:
 		"pause":sfx.play("click",-8.0);change("pause");return
 		"back":
 			sfx.play("click",-8.0)
-			if mode=="result" or mode=="report":command("coast")
+			if mode=="report" and atlas:enter_world(-1,true)
+			elif mode=="result" or mode=="report":command("coast")
 			elif mode=="pause" or mode=="home":command("resume")
 			elif mode=="brief":change("map")
 			else:change(last_menu)
@@ -735,7 +815,9 @@ func command(k:String)->void:
 			if run.can_rematch():start(0,false,true)
 			return
 		"restart":
-			if benchmark:timings.clear()
+			if benchmark:
+				command("benchmark")
+				return
 			start(run.index,false,run.storm);return
 		"coast","bazaar":
 			benchmark=false
@@ -765,7 +847,24 @@ func command(k:String)->void:
 			command("resume")
 			return
 		"benchmark":
-			benchmark=true;timings.clear();start(-1);race_started=true;return
+			benchmark=true
+			timings.clear()
+			benchmark_draws.clear()
+			benchmark_primitives.clear()
+			missed_deadlines=0
+			last_sample_usec=0
+			if atlas:
+				city=4
+				enter_world(-1,true)
+				run.elapsed=0.
+				benchmark_pose(0.)
+				driver.reset_physics_interpolation()
+				follow(1.,true)
+			else:start(-1)
+			benchmark_budget=maxi(30,Engine.max_fps)
+			initial_budget=benchmark_budget
+			race_started=true
+			return
 		"copy":DisplayServer.clipboard_set("\n".join(report));return
 		"quality":data.quality=(int(data.quality)+2)%5-1;apply_quality()
 		"camera":
@@ -879,7 +978,35 @@ func hud_visible()->bool:
 
 func _physics_process(dt:float)->void:
 	if mode!="drive" or review:return
+	previous_pose=Vector4(motor.heading,motor.pitch,motor.compression,world_time)
+	previous_motion=Vector3(motor.speed,motor.shake,motor.along)
+	var previous_position:=driver.global_position
 	step_game(dt)
+	if driver.global_position.distance_squared_to(previous_position)>64.:reset_view=true
+
+static func city_sample(seconds:float)->Vector2:
+	var depth:=seconds*14.-360.
+	return Atlas.centre(4)+Vector2(Atlas.Lanes.bend(4,depth)+3.5,-depth)
+
+func benchmark_pose(dt:float)->void:
+	if atlas:
+		# Follow the curved market through seven streaming seams in changing rain.
+		var at:=city_sample(run.elapsed)
+		var forward:=city_sample(run.elapsed+.025)-city_sample(run.elapsed-.025)
+		atlas.stream(at)
+		motor.heading=atan2(-forward.x,-forward.y)
+		driver.transform=Transform3D(Basis(Vector3.UP,motor.heading),Atlas.surface(at,.004))
+		motor.speed=forward.length()*20.
+	else:
+		# A repeatable coast lap. Never teleport or reset interpolation mid-lap.
+		motor.along=fposmod(start_d+run.elapsed*road.length/60.,road.length)
+		motor.speed=road.length/60.
+		driver.position=road.pos(motor.along,motor.offset,.006+road.ground_offset(motor.along,motor.offset))
+		driver.basis=road.orient(motor.along)
+		motor.heading=driver.rotation.y
+		motor.pitch=driver.rotation.x
+	motor.velocity=-driver.basis.z*motor.speed
+	driver.animate(motor.speed,0.,false,dt)
 
 func step_game(dt:float)->void:
 	if atlas and atlas.coast.falling:
@@ -905,9 +1032,7 @@ func step_game(dt:float)->void:
 		profile.data.first=false;notice_time=0;profile.save()
 	if benchmark:
 		run.elapsed+=dt
-		motor.place(run.elapsed*road.length/60)
-		motor.speed=road.length/60
-		motor.velocity=-driver.basis.z*motor.speed
+		benchmark_pose(dt)
 		if run.elapsed>=60:finish_benchmark();return
 	else:
 		motor.assist=.62 if profile.data.assist else 0.0
@@ -919,11 +1044,12 @@ func step_game(dt:float)->void:
 			return
 		if frames_since_reset%3==0:
 			atlas.anticipate(Atlas.flat(driver.position),Atlas.flat(motor.velocity))
-		fleet.city_traffic(motor,atlas,dt)
-		atlas.verge.tick(atlas,self,dt)
-		atlas.crossing.tick(atlas,self,dt)
+		fleet.city_traffic(motor,atlas,dt,benchmark)
 		atlas.life.tick(atlas,driver.position,night,quality,dt)
-		atlas.life.react(self,dt)
+		if not benchmark:
+			atlas.verge.tick(atlas,self,dt)
+			atlas.crossing.tick(atlas,self,dt)
+			atlas.life.react(self,dt)
 		if atlas.sprint.active:atlas.sprint.tick(self,dt)
 		if atlas.stunts.contains(Atlas.flat(driver.position)):park_events(dt)
 	else:fleet.traffic(motor,dt,run,start_d,benchmark)
@@ -1124,15 +1250,49 @@ func park_events(dt:float)->void:
 		if stunt_stuck>4.:go_park()
 	else:stunt_stuck=0.
 
+# Clip the entire segment against each footprint, including thin posts.
+static func camera_hit(origin:Vector2,delta:Vector2,box:Rect2)->float:
+	var enter:=0.
+	var leave:=1.
+	for axis in 2:
+		if absf(delta[axis])<.00001:
+			if origin[axis]<box.position[axis] or origin[axis]>box.end[axis]:return 1.
+			continue
+		var a:float=(box.position[axis]-origin[axis])/delta[axis]
+		var b:float=(box.end[axis]-origin[axis])/delta[axis]
+		enter=maxf(enter,minf(a,b))
+		leave=minf(leave,maxf(a,b))
+		if enter>leave:return 1.
+	return enter
+
+static func boom_step(current:float,safe:float,dt:float)->float:
+	return minf(safe,lerpf(current,1.,1.-exp(-dt*7.5)))
+
 func follow(dt:float,snap:bool=false)->void:
+	snap=snap or reset_view
+	reset_view=false
+	if snap:
+		boom_fraction=1.
+		previous_pose=Vector4(motor.heading,motor.pitch,motor.compression,world_time)
+		previous_motion=Vector3(motor.speed,motor.shake,motor.along)
+	var alpha:=1. if snap or review else Engine.get_physics_interpolation_fraction()
+	var yaw:=lerp_angle(previous_pose.x,motor.heading,alpha)
+	var pitch:=lerpf(previous_pose.y,motor.pitch,alpha)
+	var compression:=lerpf(previous_pose.z,motor.compression,alpha)
+	var phase:=lerpf(previous_pose.w,world_time,alpha)
+	var speed:=lerpf(previous_motion.x,motor.speed,alpha)
+	var shake:=lerpf(previous_motion.y,motor.shake,alpha)
+	var along:=motor.along
+	if not atlas and alpha<1.:
+		along-=wrapf(motor.along-previous_motion.z,-road.length*.5,road.length*.5)*(1.-alpha)
 	var cam:int=profile.data.camera
 	driver.visible=cam!=1 and cam!=3
-	chasing=lerp_angle(chasing,motor.heading,1.0 if snap else 1.0-exp(-dt*6.5))
+	chasing=lerp_angle(chasing,yaw,1.0 if snap else 1.0-exp(-dt*6.5))
 	var rear:=Basis(Vector3.UP,chasing).z
 	# Match the pose being rendered between 60 Hz physics ticks.
 	var pose:=driver.global_transform if snap or review else driver.get_global_transform_interpolated()
 	var p:=pose.origin
-	var sp:=absf(motor.speed)
+	var sp:=absf(speed)
 	var target_fov:=(54. if cam==0 else 60.)+clampf(sp/maxf(1.0,motor.speed_limit),0.0,1.0)*19.0*float(profile.data.fov_gain)+(6.0 if motor.boosting else 0.0)
 	camera.fov=lerpf(camera.fov,minf(82.0,target_fov),1.0 if snap else 1.0-exp(-dt*5.0))
 	if atlas and atlas.coast.falling:
@@ -1152,7 +1312,7 @@ func follow(dt:float,snap:bool=false)->void:
 	var extra:=.32 if profile.data.car in ["suv","trail","pickup","utility"] else 0.
 	if cam==0:
 		var dist:=5.83+extra+clampf(sp*.024,0.,1.13)
-		var target:=p+rear*dist+Vector3.UP*(1.93+extra+motor.pitch*-1.0+motor.compression*.4)
+		var target:=p+rear*dist+Vector3.UP*(1.93+extra+pitch*-1.0+compression*.4)
 		if atlas and atlas.task==4:
 			var side:=1. if atlas.stage==0 else -1.
 			target=p+rear*(6.1*side)+Vector3.UP*3.15
@@ -1163,33 +1323,35 @@ func follow(dt:float,snap:bool=false)->void:
 			if atlas.tile(end)!=atlas.tile(Atlas.flat(p)) and atlas.obstacles.has(atlas.tile(end)):
 				walls=walls+atlas.nearby_blocks(end)
 			var sweep:=Rect2(Atlas.flat(p),end-Atlas.flat(p)).abs().grow(.25)
+			var safe:=1.
+			var start:=Atlas.flat(pivot)
+			var delta:=end-start
 			for wall:Rect2 in walls:
 				if not wall.intersects(sweep):continue
-				for step in range(1,19):
-					if wall.grow(.24).has_point(Atlas.flat(pivot.lerp(target,step/18.))):
-						target=pivot.lerp(target,(step-1.)/18.)
-						break
+				safe=minf(safe,camera_hit(start,delta,wall.grow(.24)))
+			boom_fraction=safe if snap else boom_step(boom_fraction,safe,dt)
+			target=pivot.lerp(target,boom_fraction)
+		else:boom_fraction=1.
 		camera.position=target
-		var look:Vector3=p-rear*2.8+Vector3.UP*(.97+motor.pitch*5.2)+(-rear if atlas else road.tangent(motor.along+12))*.4
+		var look:Vector3=p-rear*2.8+Vector3.UP*(.97+pitch*5.2)+(-rear if atlas else road.tangent(along+12))*.4
 		if atlas and atlas.task==4:look=p+Vector3.UP*.58-rear*(3. if atlas.stage==0 else -3.)
-		var sh:float=motor.shake+(0.3 if motor.boosting else 0.0)*(sp/55.0)
+		var sh:float=shake+(0.3 if motor.boosting else 0.0)*(sp/55.0)
 		if profile.data.shake:
-			var phase:=world_time+dt*Engine.get_physics_interpolation_fraction()
 			look+=Vector3(.069*sin(phase*51.),.046*sin(phase*67.),0)*sh
 		camera.look_at(look)
 	elif cam==1:
-		camera.position=p-rear*.62+Vector3.UP*(1.18+extra+motor.compression)
-		camera.look_at(camera.position-rear*10+Vector3.UP*(motor.pitch*9-.78))
+		camera.position=p-rear*.62+Vector3.UP*(1.18+extra+compression)
+		camera.look_at(camera.position-rear*10+Vector3.UP*(pitch*9-.78))
 	elif cam==3:
-		camera.position=p-rear*2.2+Vector3.UP*(.51+motor.compression)
-		camera.look_at(camera.position-rear*10+Vector3.UP*motor.pitch*9.)
+		camera.position=p-rear*2.2+Vector3.UP*(.51+compression)
+		camera.look_at(camera.position-rear*10+Vector3.UP*pitch*9.)
 	else:
 		camera.position=p+Vector3.UP*21+rear*6.5
 		camera.look_at(p-rear*6)
 	if snap:camera.reset_physics_interpolation()
 
 func exposure_strength()->float:
-	if mode!="drive" or quality==0 or profile.data.camera==2:return 0.
+	if mode!="drive" or quality==0 or profile.data.camera==2 or high_refresh or capture_pressure:return 0.
 	return Car.shutter(motor.speed)
 
 func update_post()->void:
@@ -1235,21 +1397,21 @@ func update_reflection()->void:
 	if not refl_on or not is_instance_valid(driver):return
 	if not review:
 		if mode not in ["garage","drive","home","photo"]:return
-		var interval:=2
 		if OS.has_feature("android"):
-			# Avoid doubling capture work on a high-refresh display.
-			var capture_rate:=20. if quality==1 else 30.
-			if heat_limit and profile.data.quality<0:capture_rate=12.
-			interval=clampi(roundi(Engine.max_fps/capture_rate),1,10)
-			if mode=="drive" and absf(motor.speed)<.5:interval=mini(interval*2,12)
-		if Engine.get_process_frames()%interval!=0:return
+			var now:=Time.get_ticks_usec()
+			if now<next_capture:return
+			var rate:=30 if quality==2 and not high_refresh else 20
+			if capture_pressure:rate=12
+			if mode=="drive" and absf(motor.speed)<.5:rate=mini(rate,10)
+			next_capture=now+int(1000000./rate)-1000
+		elif Engine.get_process_frames()%2!=0:return
 	# Reuse the paint camera for puddles during rain. Never bind the
 	# viewport texture to a surface visible to its own camera.
 	var wet:=atlas==null and (rain>.18 or dawn>.06) and mode in ["drive","photo"]
 	var xf:=camera.global_transform
 	var fwd:=-xf.basis.z
 	var up:=xf.basis.y
-	var origin:=driver.position+Vector3.UP*1.54
+	var origin:=(driver.position if review else driver.get_global_transform_interpolated().origin)+Vector3.UP*1.54
 	var river_view:=atlas!=null and absf(xf.origin.x-2580.)<133. and absf(xf.origin.z+4800.)<445.
 	var ocean_view:=atlas==null and quality==2 and not wet and mode in ["drive","photo"] and road.frac(motor.along)<.38
 	var water_view:=river_view or ocean_view
@@ -1311,8 +1473,19 @@ func _process(dt:float)->void:
 	if mode=="drive":
 		fleet.visible=true
 		follow(dt)
+		update_display(dt)
 		tune_android(dt)
-		if benchmark:timings.append(dt)
+		if benchmark:
+			benchmark_budget=maxi(30,Engine.max_fps)
+			var now:=Time.get_ticks_usec()
+			if last_sample_usec>0:
+				var elapsed:=float(now-last_sample_usec)*.000001
+				timings.append(elapsed)
+				if elapsed*benchmark_budget>1.05:missed_deadlines+=1
+				if timings.size()%15==1:
+					benchmark_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+					benchmark_primitives.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+			last_sample_usec=now
 		if profile.data.audio:
 			motor_audio.vehicle_class=motor.spec.body
 			motor_audio.gear=motor.gear
@@ -1380,9 +1553,18 @@ func finish_benchmark()->void:
 	var low:=0.0
 	var n:=maxi(1,ceili(.01*timings.size()))
 	for i in n:low+=timings[-1-i]
-	report=[OS.get_model_name(),"%.1f FPS  Â·  1%% low %.1f FPS"%[timings.size()/total,n/low],"%.1f MB  Â·  %d calls  Â·  %d k tris"%[OS.get_static_memory_usage()/1048576.0,Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)/1000.0)]]
-	var percentile:=timings[mini(timings.size()-1,floori(timings.size()*.99))]*1000.
-	report.append("99th percentile  %.1f ms    /    60 FPS budget  16.7 ms"%percentile)
+	benchmark_draws.sort()
+	benchmark_primitives.sort()
+	var count:=timings.size()
+	var budget:=1000./benchmark_budget
+	report=[OS.get_model_name()+"   ·   %.1f Hz   ·   %d to %d FPS target"%[DisplayServer.screen_get_refresh_rate(),initial_budget,benchmark_budget],
+		"%.1f FPS   ·   1%% low %.1f FPS   ·   %.2f ms budget"%[count/maxf(.000001,total),n/maxf(.000001,low),budget],
+		"Frame ms   p50 %.2f   p95 %.2f   p99 %.2f"%[timings[count/2]*1000.,timings[floori(count*.95)]*1000.,timings[floori(count*.99)]*1000.],
+		"Worst %.2f ms   ·   %.1f%% over budget by >5%%"%[timings[-1]*1000.,100.*missed_deadlines/count]]
+	if not benchmark_draws.is_empty():
+		var mid:=benchmark_draws.size()/2
+		report.append("Median   %d calls   ·   %d k primitives   ·   %.0f%% scale"%[benchmark_draws[mid],benchmark_primitives[mid]/1000,get_viewport().scaling_3d_scale*100.])
+		report.append("Peak   %d calls   ·   %d k primitives   ·   %.1f MB static"%[benchmark_draws[-1],benchmark_primitives[-1]/1000,OS.get_static_memory_usage()/1048576.])
 	change("report")
 
 func lighting()->void:
@@ -1637,6 +1819,9 @@ func shots()->void:
 	camera.look_at(driver.position-driver.basis.z*1.27+Vector3.UP*.94)
 	camera.fov=42.
 	await take("mustang_coast")
+	apply_render_budget(true,false)
+	await take("rapid_coast")
+	apply_render_budget(false,false)
 	camera.position=road.pos(45.,-3.5,1.52)
 	camera.look_at(road.pos(57.,5.7,2.33))
 	camera.fov=49.
@@ -1831,6 +2016,9 @@ func shots()->void:
 	await take("open_world")
 	world_time=448.
 	await take("wet_avenue")
+	apply_render_budget(true,false)
+	await take("rapid_avenue")
+	apply_render_budget(false,false)
 	if not atlas.asphalt.get_shader_parameter("street_active"):push_error("Missing wet avenue capture")
 	world_time=140.
 	change("atlas")

@@ -5,6 +5,7 @@ shader_type canvas_item;
 // All samples use the base level. Avoid building a full-screen mip chain.
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;
 uniform vec2 sun_uv = vec2(0.5, 0.2);
+uniform bool economy=false;
 uniform float sun_amount = 0.0;
 uniform float rays = 0.55;
 uniform float haze = 0.0;
@@ -71,8 +72,9 @@ void fragment() {
 	float falloff = 1. - smoothstep(.14,.82,radius);
 	if (sun_amount * rays * falloff > .0001) {
 		vec3 shaft = vec3(0.0);
-		for (int i = 1; i <= 7; i++) {
-			float t = float(i) / 7.0;
+		int taps=economy ? 3 : 7;
+		for (int i = 1; i <= taps; i++) {
+			float t = float(i) / float(taps);
 			vec2 p = uv + to_sun * t * 0.8;
 			vec2 border=min(p,1.-p);
 			vec3 s = textureLod(screen_tex, p, 0.0).rgb;
@@ -83,11 +85,11 @@ void fragment() {
 		// A thin sun-facing veil builds in damp air. Radial source samples
 		// occlude the veil behind buildings and tall roadside foliage.
 		float veil=exp(-radius*5.)*(.38+1.2*rain+.51*warmth);
-		col += shaft * ((2.4+veil) / 7.) * sun_amount * rays * falloff;
+		col += shaft * ((2.4+veil) / float(taps)) * sun_amount * rays * falloff;
 	}
 	// Narrow optical spread for signs and headlamps on the mobile renderer.
 	// Restrict to twilight so this cost replaces the daylight shaft pass.
-	if(night>.18 && sun_amount<.05){
+	if(!economy && night>.18 && sun_amount<.05){
 		vec2 texel=SCREEN_PIXEL_SIZE*clamp(.0023/SCREEN_PIXEL_SIZE.y,1.15,3.4);
 		vec3 halo=glow_sample(uv+texel)+glow_sample(uv-texel);
 		texel.x=-texel.x;

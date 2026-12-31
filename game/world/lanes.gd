@@ -209,6 +209,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 		world.block(c,world.flat(mast),Vector2.ONE*.22)
 	var base:MeshInstance3D=g.finish(node,"Market blocks")
 	base.layers|=4
+	if not world.low:base.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not world.low:
 		courtyards(world,node,c,hub,n,side,start)
 		brick_row.flush(node)

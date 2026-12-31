@@ -3,6 +3,7 @@ extends RefCounted
 # from the route RNG so that changing a balcony never moves gameplay props.
 var road:Node3D
 var g:RefCounted
+var shade:=preload("res://core/geometry.gd").new()
 var rng:=RandomNumberGenerator.new()
 const UP:=Vector3.UP
 const CAP:=Color("b5aa98")
@@ -11,6 +12,7 @@ const SHADOW:=Color("423f3b")
 func build(route:Node3D,builder:RefCounted)->void:
 	road=route
 	g=builder
+	shade.mats=g.mats
 	rng.seed=71231
 	var glass:=ShaderMaterial.new()
 	glass.shader=preload("res://world/loggia.gdshader")
@@ -35,6 +37,10 @@ func build(route:Node3D,builder:RefCounted)->void:
 	hotel(lodge,11,Vector2(5.05,10.7),road.orient(117.).get_euler().y)
 	var district:MeshInstance3D=g.finish(road,"Hillside hotels")
 	district.layers|=4
+	district.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var proxy:=shade.finish(road,"Hotel shadows")
+	proxy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	road.small_props.append(proxy)
 	district.visibility_range_end=435.
 	road.small_props.append(district)
 	for segment in 3:
@@ -49,6 +55,8 @@ func build(route:Node3D,builder:RefCounted)->void:
 # shadows, with fine window and railing detail resolved in the material.
 func hotel(p:Vector3,floors:int,r:Vector2,yaw:float)->void:
 	var b:=Basis(UP,yaw)
+	var height:=floors*3.38
+	shade.box("white",p+UP*height*.5,Vector3(r.x*1.91,height,r.y*1.91),CAP,b)
 	var curve:=.29 if floors%2 else .67
 	var color:Color=[Color("eadfcb"),Color("cbb9a3"),Color("d2d4cf"),Color("c79d7d")][floors%4]
 	var rim:Array[Vector3]=[]

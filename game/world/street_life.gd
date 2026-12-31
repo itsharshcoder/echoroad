@@ -182,8 +182,19 @@ func tick(world:Node3D,p:Vector3,night:float,quality:int,dt:float)->void:
 		blocks[i]=route
 		var walker:=walkers[i]
 		if impacts.has(i):continue
+		var jump:=not walker.visible or dt<=0. or Vector2(walker.position.x,walker.position.z).distance_squared_to(at)>16.
 		walker.visible=active
 		walker.process_mode=Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
 		if active:
 			walker.position=world.surface(at,lift)
-			walker.rotation.y=atan2(dir.x,dir.y)
+			var facing:=atan2(dir.x,dir.y)
+			walker.rotation.y=facing if jump else rotate_toward(walker.rotation.y,facing,dt*8.)
+			if jump:
+				offsets[i]=Vector3.ZERO
+				panic[i]=0.
+				walker.reset_physics_interpolation()
+			var player:=players[i]
+			if player:
+				var step_speed:=pace/maxf(.68,absf(dir.y)) if curved else pace
+				var moving:=maxf(.34,cos(angle_difference(walker.rotation.y,facing)))
+				player.speed_scale=(step_speed*moving/1.28) if player.current_animation=="Walk" else (1. if panic[i]>0. else .68)

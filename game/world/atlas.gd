@@ -44,6 +44,7 @@ const PAY:=[40,75,120,185,135,80,165,250,145,105]
 var streets:=preload("res://world/streets.gd").new()
 var g:=Geo.new()
 var fronts:=Geo.new()
+var shadow_geo:=Geo.new()
 var chunks:Dictionary={}
 var obstacles:Dictionary={}
 var forecourts:Dictionary={}
@@ -155,6 +156,7 @@ func setup(road:Node3D)->void:
 		surface_mat.set_shader_parameter("grain_rough",preload("res://assets/tex/asphalt_02_rough_1k.jpg"))
 	g.mat("stripe","e6dfcb",.77)
 	fronts.mats=g.mats
+	shadow_geo.mats=g.mats
 	g.mat("gold","f4ab45",.5,0,.52)
 	for j in 56:
 		var a:=Vector3.RIGHT.rotated(UP,j*TAU/56.)
@@ -195,10 +197,14 @@ func anticipate(pos:Vector2,velocity:Vector2)->void:
 		chunks[key].visible=false
 		break
 
+func _exit_tree()->void:
+	trips.join_grid()
+
 func stream(q:Vector2)->void:
 	var key:=tile(q)
 	if last==key:return
 	last=key
+	trips.anticipate(q)
 	if not low:preload("res://world/brick_row.gd").anticipate(q)
 	coast.stream(Vector2(key)*CELL+Vector2.ONE*60.,low)
 	var radius:=2
@@ -278,7 +284,7 @@ func court(c:Vector2i,p:Vector3,parent:Node3D,n:int)->void:
 		if not low:block(c,flat(p)+Vector2(side*19.8,41.),Vector2(.94,2.26))
 		block(c,flat(p)+Vector2(0,side*44.7),Vector2(25.,.16))
 
-func tower(p:Vector3,s:Vector2,height:float,n:int,style:int,alley_side:float=0.)->void:
+func tower(p:Vector3,s:Vector2,height:float,n:int,style:int,alley_side:float=0.,skyline_shadow:bool=false)->void:
 	var hue:=posmod(roundi(p.x*7.+p.z*13.+height*31.),homes.PAINT.size())
 	var tone:=Color(District.COLORS[n][hue%2]).lerp(Color(homes.PAINT[hue]),.15+style*.055)
 	var steps:=3 if style>1 and not low else 1
@@ -306,12 +312,19 @@ func tower(p:Vector3,s:Vector2,height:float,n:int,style:int,alley_side:float=0.)
 		if i%(steps+1)==0:
 			g.box("stripe",p+u+h*.5,Vector3(.43,height,.43),tone)
 		station_u=end
+	if not low and (alley_side!=0. or skyline_shadow):
+		# Approximate the rounded silhouette, excluding small trim and windows.
+		var inset:=radius*.35
+		shadow_geo.box("stripe",p+UP*height*.5,Vector3(s.x*2.-inset,height,s.y*2.-inset))
 	if not low:District.fronts(fronts,p,s,height,radius,n,style,tone,alley_side)
 	District.crown(self,p,s,height,n,style,tone)
 
 func build(c:Vector2i)->void:
 	if not low:detail.prepare()
 	build_cell(c)
+	if not shadow_geo.batches.is_empty():
+		var caster:=shadow_geo.finish(chunks[c],"Block shadows")
+		caster.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	if not fronts.batches.is_empty():
 		var relief:=fronts.finish(chunks[c],"Facade relief")
 		relief.visibility_range_end=92.
@@ -398,7 +411,7 @@ func build_cell(c:Vector2i)->void:
 					Neighborhood.place(node,"fire_hydrant",hydrant,PI*.4,52.)
 					block(c,flat(hydrant),Vector2.ONE*.21)
 					continue
-				tower(pos,s,h,n,style)
+				tower(pos,s,h,n,style,0.,true)
 				block(c,flat(pos),s)
 				if not low:entries.append([pos,s,h,Vector2(x,z)])
 				if low and z>0 and x<0:signboard(node,pos+Vector3(0,2.1,s.y+.21),streets.SHOPS[n])
@@ -406,6 +419,7 @@ func build_cell(c:Vector2i)->void:
 			# Keep the skyline and road visible beyond the ground-floor detail.
 			var skyline:=g.finish(node,"Skyline")
 			skyline.layers|=4
+			skyline.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			for entry:Array in entries:
 				Settlements.podium(self,c,entry[0],entry[1],entry[2],entry[3],n)
 		Settlements.courtyard(self,c,p,n)

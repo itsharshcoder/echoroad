@@ -303,21 +303,22 @@ func build_interior()->void:
 		wheel.add_child(cover)
 		wheel_overlays.append(cover)
 
-func set_detail(q:int)->void:
+func set_detail(q:int,rapid:bool=false)->void:
+	var compact:=q==0 or rapid
 	if main_wheel:
-		if q==0 and not simple_wheel:
+		if compact and not simple_wheel:
 			g.simplified=true
 			simple_wheel=build_wheels(true,true)
 			g.simplified=false
 		# Keep the lightweight wheels on lower tiers.
 		for node in wheels:
-			node.mesh=simple_wheel if q==0 else (forged if q==2 else main_wheel)
-			node.scale=Vector3.ONE*.908 if body=="mustang" and q==0 else Vector3.ONE
+			node.mesh=simple_wheel if compact else (forged if q==2 else main_wheel)
+			node.scale=Vector3.ONE*.908 if body=="mustang" and compact else Vector3.ONE
 	if not cabin:return
 	cabin.visible=q>0
 	if trim_mesh:trim_mesh.visible=q>0
 	for caliper in calipers:caliper.visible=q>0
-	for overlay in wheel_overlays:overlay.visible=q==2
+	for overlay in wheel_overlays:overlay.visible=q==2 and not rapid
 	if full_mesh:
 		if q==0 and not mobile_mesh:mobile_mesh=import_body(preload("res://assets/suri_mobile.glb"))
 		body_mesh.mesh=mobile_mesh if q==0 else full_mesh

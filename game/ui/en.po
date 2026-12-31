@@ -90,6 +90,9 @@ msgstr "HM"
 msgid "BENCH"
 msgstr "Test route"
 
+msgid "CITY_BENCH"
+msgstr "60s city benchmark"
+
 msgid "BENCHMARK"
 msgstr "60s benchmark"
 

@@ -7,6 +7,34 @@ const STEP:=6.
 const DARK:=Color("3c4547")
 const IVORY:=Color("dad6c6")
 var material:=ShaderMaterial.new()
+# Immutable 101 x 201 height samples, shared across all fifty ridge cells.
+# The worker owns the array until joined. It never touches Nodes or the GPU.
+var grid:=PackedFloat32Array()
+var grid_job:=-1
+
+func prepare_grid()->void:
+	var data:=PackedFloat32Array()
+	data.resize(101*201)
+	for z in 201:
+		for x in 101:
+			data[z*101+x]=raised(RIDGE+Vector2(x-50,z-100)*STEP)
+	grid=data
+
+func anticipate(q:Vector2)->void:
+	if grid_job>=0 or not grid.is_empty():return
+	if q.distance_squared_to(RIDGE)<1500.*1500.:
+		grid_job=WorkerThreadPool.add_task(prepare_grid,false,"Cloud Pass heights")
+
+func join_grid()->void:
+	if grid_job<0:return
+	WorkerThreadPool.wait_for_task_completion(grid_job)
+	grid_job=-1
+
+func sample_grid(p:Vector2)->float:
+	if grid_job>=0 or grid.is_empty():return raised(p)
+	var k:=Vector2i(((p-RIDGE)/STEP).round())+Vector2i(50,100)
+	if k.x<0 or k.y<0 or k.x>100 or k.y>200:return raised(p)
+	return grid[k.y*101+k.x]
 
 static func kind(q:Vector2)->int:
 	var d:=(q-RIDGE).abs()
@@ -29,11 +57,12 @@ static func raised(p:Vector2)->float:
 	var d:=(p-RIDGE).abs()
 	var edge:=smoothstep(12.,115.,minf(300.-d.x,600.-d.y))
 	if edge==0.:return 0.
-	var strip:=absf(lateral(p))
+	var distance:=lateral(p)
+	var strip:=absf(distance)
 	var ridge_detail:=absf(sin(.074*p.x-.051*p.y)+.45*sin(.143*p.x+.11*p.y))
 	var mass:=28.+ridge_detail*6.+.93*sin(.31*p.x+.17*p.y)+14.*sin(p.x*.041+p.y*.014)+8.*cos(p.y*.087)+3.*sin(p.x*.136-p.y*.081)
 	var crest:=46.*sin(PI*clampf((-p.y-3000.)/1200.,0.,1.))
-	var bank:=sin((p.y+3000.)*.015708)*clampf(lateral(p),-10.,10.)*.03
+	var bank:=sin((p.y+3000.)*.015708)*clampf(distance,-10.,10.)*.03
 	return edge*(crest+bank+mass*smoothstep(12.,76.,strip))
 
 static func level(world:Node3D,p:Vector2)->float:
@@ -69,12 +98,13 @@ func build(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,zone:int)->void:
 	if zone==2:
 		airfield(world,node,c,q)
 	else:
+		if grid_job>=0 and WorkerThreadPool.is_task_completed(grid_job):join_grid()
 		# Reuse grid vertices within each streamed patch. Edges are integer-aligned.
 		var rows:=PackedVector3Array()
 		for z in 21:
 			for x in 21:
 				var at:=q-Vector2.ONE*60.+Vector2(x,z)*STEP
-				rows.append(world.surface(at,raised(at)))
+				rows.append(world.surface(at,sample_grid(at)))
 		for z in 20:
 			for x in 20:
 				var i:=z*21+x

@@ -51,11 +51,12 @@ void fragment() {
 	// Metallic flakes: small cells that tilt the mirror normal slightly. The
 	// smooth normal drives the diffuse look and the reflection lookup so the
 	// body stays clean at distance; flakes only add glints in the highlight.
+	float footprint=length(fwidth(local_pos))*flake_scale;
 	vec3 cell = floor(local_pos * flake_scale);
 	float h1 = hash13(cell);
 	float h2 = hash13(cell + 1.7);
 	vec3 frnd = vec3(h1, h2, hash13(cell + 5.3)) - 0.5;
-	float flake_amt = tinted ? 0.0 : flake_strength*(fastback ? .36 : 1.)*(1.-smoothstep(5.,14.,length(VERTEX)));
+	float flake_amt = tinted ? 0.0 : flake_strength*(1.-smoothstep(.48,1.6,footprint))*(fastback ? .36 : 1.)*(1.-smoothstep(5.,14.,length(VERTEX)));
 	vec3 fwn = normalize(wn + frnd * flake_amt);
 
 	vec3 r = reflect(-wv, wn);

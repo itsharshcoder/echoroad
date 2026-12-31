@@ -8,8 +8,9 @@ void asphalt_finish(vec2 uv,float road_mask,float rain,mat3 view_basis,float dis
 		vec2 slope=texture(grain_normal,uv).rg*2.-1.;
 		float grain=texture(grain_rough,uv).r;
 		float pool=smoothstep(.31,.72,texture(grain_rough,uv*.067).r)*rain;
-		normal=normalize(normal+view_basis*vec3(slope.x,0.,-slope.y)*closeup*(.36-.28*pool));
-		roughness=mix(roughness,clamp(.42+grain*.48-.33*rain-.3*pool,.085,.94),closeup);
+		float fine=1.-smoothstep(7.,31.,dist);
+		normal=normalize(normal+view_basis*vec3(slope.x,0.,-slope.y)*closeup*(.36-.28*pool)*(.42+.58*fine));
+		roughness=mix(roughness,clamp(.42+grain*.48-.33*rain-.3*pool,.085+.075*(1.-fine),.94),closeup);
 		base*=1.-.18*pool*closeup;
 	}
 }

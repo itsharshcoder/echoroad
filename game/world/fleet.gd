@@ -18,6 +18,7 @@ var projected:Dictionary={}
 var streaks:Dictionary={}
 
 func exposure(cam:Camera3D,strength:float)->void:
+	if strength<=.001 and projected.is_empty():return
 	var view:=cam.get_camera_projection()*Projection(cam.global_transform.affine_inverse())
 	for car in cars:
 		var mesh:MeshInstance3D=car.body_mesh
@@ -33,7 +34,7 @@ func exposure(cam:Camera3D,strength:float)->void:
 			streaks[car].set_shader_parameter("previous",projected[car])
 			streaks[car].set_shader_parameter("strength",strength)
 			mesh.material_overlay=streaks[car]
-		projected[car]=view*Projection(mesh.global_transform)
+		projected[car]=view*Projection(mesh.get_global_transform_interpolated())
 
 func build(game:Node)->void:
 	track=game.road
@@ -162,7 +163,7 @@ func enter_district(city:int)->void:
 	delay.fill(0.)
 	flow.fill(12.)
 	phase_m=18.+posmod(city*29,62)
-func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
+func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->void:
 	gate.visible=false
 	flood_lane.visible=false
 	pass_by=Vector2.ZERO
@@ -222,7 +223,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float)->void:
 		if not was_visible:car.reset_physics_interpolation()
 		if dist<72.:car.animate(v,0,not parked and v<10.,dt)
 		for wheel in car.wheels:wheel.visible=dist<72. or i in [6,7]
-		if dt==0.:continue
+		if dt==0. or benchmark:continue
 		# A parked chassis is solid, but makes no passing engine noise.
 		var loudness:=0. if parked else clampf(1.-dist/36.,0,1)
 		if loudness>pass_by.x:pass_by=Vector2(loudness*loudness,signf(diff.dot(axis))*(state.velocity.dot(direction)-v)*.55)
@@ -255,6 +256,7 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		if gap< -76 or gap>470:
 			distances[i]=d+210+i*32
 			gap=210+i*32
+		var newly_visible:=not car.visible
 		car.visible=gap<reach and not benchmark
 		if not car.visible:continue
 		var x:float=lanes[i]
@@ -268,6 +270,7 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		elif frac>.026 and frac<.044 and x>3:x=1.45
 		car.position=track.pos(distances[i],x,.036)
 		car.basis=track.orient(distances[i])*Basis(Vector3.UP,PI if sign_z<0 else 0)
+		if newly_visible:car.reset_physics_interpolation()
 		if absf(gap)<68:car.animate(absf(v),0,false,dt)
 		for w in car.wheels:w.visible=absf(gap)<(42. if reach<150. else 64.)
 		if absf(gap)<4.15 and absf(state.offset-x)<1.93 and state.lift<1.1 and state.grace<=0:

@@ -700,6 +700,7 @@ func menu()->void:
 				items[0]=["map","WORLD MAP"]
 				items[2]=["restart","RETRY JOB"]
 				items[3]=["coast","RETURN TO COAST"]
+				items[6]=["benchmark",tr("CITY_BENCH")]
 			for i in items.size():
 				action(items[i][0],items[i][1],l+(i%2)*501,158+y+105*(i/2),484,83,i==0)
 			label(Vector2(l,616+y),game.help_text(),20,MUTED,false,false,975)

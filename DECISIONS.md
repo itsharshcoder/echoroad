@@ -182,3 +182,11 @@ Use the curb at either end of a shop to determine its facing. Project furniture 
 - Android Auto samples PowerManager thermal status on API 29+ per timing window. Moderate pressure reduces scale and reflection cadence, then six cooler samples release the constraint. Manual presets retain control. Existing frame time logic remains available without thermal data. No added reflection views or lights.
 
 The first block preview increased foundry_day from 433,208 to 547,594 primitives. Replace full shell shadow rendering with a shared opaque shadow envelope per cell. Keep detailed visible walls and recessed doors. Align the lodge stairs to the off-centre opening and the service bays to the actual lane. Review the mill_lodge viewpoint as well as the two established street views.
+
+## High refresh and streaming
+
+Use Android Surface.setFrameRate when available. Recheck the active mode after resume and during driving. A vote is advisory. Auto can lower its cap after missed windows or thermal pressure, then retry after sustained recovery. Keep the 60 Hz physics clock and interpolate previous/current motion for the camera. Test its swept wall limit and spring release independently.
+
+For high refresh use shorter two-split shadows, smaller time-scheduled captures, fewer shaft taps, compact wheels and nearer tree transitions. The visible body stays detailed. Coast hotels, district towers and market blocks use a merged shadow envelope per batch. Cloud Pass prepares a 101 by 201 grid of terrain heights off-thread with direct evaluation while pending. Scene and collider commits remain on the main thread.
+
+The pause benchmark runs a continuous 60-second lap from the coast or an Aurelia route through rain and market seams from open world. No real user input or traffic impacts are replayed. Measure app frame intervals using the monotonic clock and sample render counters every fifteen frames. The report uses the current target with 5 percent scheduling tolerance. Presentation timing, thermal behavior and Android API calls need device testing.
