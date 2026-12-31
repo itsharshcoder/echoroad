@@ -47,6 +47,45 @@ var foliage:Dictionary={}
 var small_props:Array[Node3D]=[]
 var town_chunks:Array[MeshInstance3D]=[]
 
+# Oriented footprints, indexed once when coastal scenery is built.
+var solids:Dictionary={}
+
+func solid(p:Vector3,half_size:Vector2,frame:Basis=Basis.IDENTITY,detail_only:bool=false)->void:
+	var center:=Vector2(p.x,p.z)
+	var across:=Vector2(frame.x.x,frame.x.z).normalized()
+	var radius:=Vector2.ONE*(half_size.length()+1.05)
+	var first:=Vector2i(((center-radius)/16.).floor())
+	var last:=Vector2i(((center+radius)/16.).floor())
+	var box:=[center,across,across.orthogonal(),half_size,detail_only]
+	for x in range(first.x,last.x+1):
+		for z in range(first.y,last.y+1):
+			var cell:=Vector2i(x,z)
+			if not solids.has(cell):solids[cell]=[]
+			solids[cell].append(box)
+
+func resolve(m:RefCounted,p:Vector3)->Vector3:
+	var center:=Vector2(p.x,p.z)
+	var axis:=Vector2(sin(m.heading),cos(m.heading))
+	var extent:=maxf(m.car.axle,1.36)
+	for t in [0.,extent,-extent]:
+		var at:Vector2=center+axis*t
+		for box:Array in solids.get(Vector2i((at/16.).floor()),[]):
+			if tier==0 and box[4]:continue
+			var delta:Vector2=center+axis*t-box[0]
+			var half_size:Vector2=box[3]
+			var projected:=Vector2(delta.dot(box[1]),delta.dot(box[2]))
+			var offset:=projected-projected.clamp(-half_size,half_size)
+			if offset.length_squared()>=.94:continue
+			var n:=offset.normalized()
+			if n.is_zero_approx():
+				var room:=half_size-projected.abs()
+				n=Vector2.RIGHT*signf(projected.x+.0001) if room.x<room.y else Vector2.DOWN*signf(projected.y+.0001)
+			var normal:Vector2=box[1]*n.x+box[2]*n.y
+			center+=normal*minf(.65,.97-offset.length())
+			var force:=Vector3(normal.x,0.,normal.y)
+			m.crash(force,maxf(0.,-m.velocity.dot(force)))
+	return Vector3(center.x,p.y,center.y)
+
 func at(d:float)->Vector3:
 	return curve.sample_baked(fposmod(d,length),true)
 
@@ -196,7 +235,9 @@ func land(d:float,x:float)->Vector3:
 
 func ground_offset(d:float,x:float)->float:
 	if absf(x)<=7.7 or absf(x-bypass(d))<=4.4:return rest_height(d,x)
-	return terrain_rel(d,x)*smoothstep(7.7,8.5,absf(x))
+	var drop:=terrain_rel(d,x)
+	if x< -12. and valley(d)>.5:drop=maxf(drop,-2.54)
+	return drop*smoothstep(7.7,8.5,absf(x))
 
 func build()->void:
 	rng.seed=947
@@ -259,6 +300,7 @@ func build()->void:
 				strip("kerb",d,e,7.8*s,8.55*s,-.015,-.16)
 				# Short guardrail sections protect the steeper inland cuts.
 				if s<0. or i%36>=10:continue
+				solid(pos((d+e)*.5,7.61*s),Vector2(.08,step*.51),orient((d+e)*.5))
 				if i%2==0:
 					var post:=pos(d,7.62*s,.34)
 					var horizontal:=crossroad(d)*.062

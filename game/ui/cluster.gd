@@ -553,6 +553,7 @@ func atlas_hud(center:Vector2)->void:
 	# Project nearby building footprints from streamed collision data.
 	if step<200.:
 		var corners:=PackedVector2Array()
+		var triangles:=PackedInt32Array()
 		var cell:=Region.tile(p)
 		for dx in range(-2,3):
 			for dz in range(-2,3):
@@ -562,8 +563,11 @@ func atlas_hud(center:Vector2)->void:
 					if at.length()+box.size.length()*zoom*.5>83.:continue
 					var u:=orientation.x*box.size.x*.5
 					var v:=orientation.y*box.size.y*.5
-					corners=PackedVector2Array([center+at-u-v,center+at+u-v,center+at+u+v,center+at-u+v])
-					draw_colored_polygon(corners,Color("415557"))
+					var first:=corners.size()
+					corners.append_array(PackedVector2Array([center+at-u-v,center+at+u-v,center+at+u+v,center+at-u+v]))
+					triangles.append_array(PackedInt32Array([first,first+1,first+2,first,first+2,first+3]))
+		if not corners.is_empty():
+			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),triangles,corners,PackedColorArray([Color("415557")]))
 	var reserve:=Region.Trips.kind(p)
 	if reserve>0:
 		var base:=Region.Trips.RIDGE if reserve==1 else Region.Trips.FIELD

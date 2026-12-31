@@ -225,6 +225,14 @@ func verify()->void:
 	m.velocity=-game.driver.basis.z*20
 	for i in 32:m.tick(1./60,Vector3(-1,0,0),true,false)
 	check(m.drift_time>0,"handbrake slide")
+	var station_axis:Vector3=road.crossroad(62.)
+	m.place(62.,-21.25)
+	m.heading=road.orient(62.).get_euler().y
+	m.velocity=-station_axis*15.
+	m.grace=0.
+	var shop_hits:int=m.hits
+	road.resolve(m,m.car.position-station_axis*.32)
+	check(m.hits>shop_hits and m.velocity.dot(station_axis)>=0.,"coastal fuel shop collision")
 	m.place(road.length*.15,-13.)
 	m.tick(1./60,Vector3.ZERO,false,false)
 	check(m.offset< -12.,"coastal free drive reaches the river bank")

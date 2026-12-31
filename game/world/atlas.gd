@@ -569,7 +569,13 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 		m.car.rotation.x=atan(pitch)
 		m.car.rotation.z=atan(bank)
 		return point(pos,Trips.level(self,pos)+.004)
-	var y:=height(pos.y)-river_depth(pos)
+	var depth:=river_depth(pos)
+	var y:=height(pos.y)-depth
+	if depth>0.:
+		var side:=Vector2(axis.y,-axis.x)
+		m.car.rotation.x=atan((wheel_ground(pos-axis)-wheel_ground(pos+axis))*.5)
+		m.car.rotation.z=atan((wheel_ground(pos+side)-wheel_ground(pos-side))*.5)
+		return point(pos,y+.004)
 	var slope:float=(height(pos.y-1.)-height(pos.y+1.))*.5
 	if task==4 and trial:
 		var z:=pos.y-trial.position.z

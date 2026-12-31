@@ -74,7 +74,7 @@ func update_lod(eye:Vector3,reach:float)->void:
 	var changed:=false
 	for i in budget:
 		var d:=eye.distance_squared_to(poses[i].origin)
-		var near_limit:=(78. if detailed[i] else 66.)*(.78 if rapid else 1.)
+		var near_limit:=(78. if detailed[i] else 57.)*(.78 if rapid else 1.)
 		if reach>0.:near_limit=minf(near_limit,reach)
 		var close:=d<near_limit*near_limit
 		if close!=detailed[i]:

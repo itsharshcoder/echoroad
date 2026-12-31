@@ -1,5 +1,5 @@
 extends RefCounted
-# Scenery only. All positions are local to the centre of the forecourt.
+# All positions are local to the centre of the forecourt.
 const UP:=Vector3.UP
 const IVORY:=Color("e8ded0")
 const TEAL:=Color("17595a")
@@ -17,6 +17,8 @@ func build(scene:RefCounted)->void:
 	g=scene.g
 	b=Basis(Vector3.UP,road.orient(62.).get_euler().y)
 	p=road.pos(62.,-17.3,.035)
+	road.solid(p-b.x*6.96,Vector2(1.8,7.4),b)
+	for side in [-1.,1.]:road.solid(p+b.z*side*3.18,Vector2(.8,2.17),b)
 	slab("kerb",-2.,-.38,0.,14.,.75,19.,IVORY)
 	slab("asphalt",.65,0.,0.,7.42,.018,18.3,Color("aaa299"))
 	for z in [-6.,0.,6.]:

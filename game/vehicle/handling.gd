@@ -47,6 +47,7 @@ var hits:int
 var drift_time:float
 var slide_time:=0.
 var open_coast:=false
+var sinking:=0.
 var jump_spot:bool
 var recover:float
 var wrong_way:bool
@@ -86,6 +87,7 @@ func place(at:float,lane:float=-1.8)->void:
 	load_front=.52; wheel_load=1
 	gear=1; crash_cd=0; throttle=0; brake_pressure=0.; compression=0; jump_spot=false; engine_rpm=.18
 	slide_time=0.
+	sinking=0.
 	steer=0; yaw_rate=0; gas=0; bounce=0; lift=0; shake=0; speed=0; lean=0; pitch=0
 	body_roll=0; shift_cut=0; squeal=0; slip_rear=0; slip_front=0; lateral_g=0; nitro_flame=0
 	tire_slip=0; accel=0; wheel_spin_rate=0; distance_delta=0
@@ -142,7 +144,13 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	surface=road.surface_name(along,offset)
 	sand=(surface=="sand" or surface=="grass") and not on_path
 	var tidal:bool=road.flooding and along/road.length>.878 and along/road.length<.925
-	submerged=tidal and offset>-8.2
+	submerged=tidal and offset> -8.2
+	if open_coast and not free_map:
+		var river:bool=offset< -12. and road.valley(along)>.5
+		var water:float=road.river_y(along) if river else road.sea_y
+		var depth:=water-car.position.y
+		submerged=submerged or depth>.09
+		sinking=sinking+dt if depth>1.18 else 0.
 	var surf_grip:float=road.surface_grip(along,offset)
 	var road_grip:float=surf_grip*(1.0-.31*wet)
 	if free_map:
@@ -158,19 +166,19 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var aim:float=forward.signed_angle_to(look,Vector3.UP)
 	# Speed-sensitive steering: the faster the car, the less lock the driver gets.
 	var steer_gain:float=1.0/(1.0+v*v*.006)
-	var target:=input.x*steer_gain*1.26
+	var target:=input.x*steer_gain*(1.26 if free_map or open_coast else 1.08)
 	if not free_map and not open_coast and speed>1 and absf(aim)<1.0 and not handbrake:
 		var lane:float=-1.8
 		if absf(path)>1.0 and (absf(offset)>5.4 and offset*path>0 or (road.flooding and along/road.length>.85)):
 			lane=path
 			look=(road.pos(along+10,road.bypass(along+10))-road.pos(along,path)).normalized()
 			aim=forward.signed_angle_to(look,Vector3.UP)
-		target-=clampf(aim*2.3+(offset-lane)*.061,-.84,.84)*assist*(1.0-absf(input.x))
+		target-=clampf(aim*2.3+(offset-lane)*.061,-.84,.84)*assist*(1.0-absf(target))
 	# Filter manual corrections only. The route assist needs its calibrated
 	# steering rate to hold the approach to narrow ramps and flood bypasses.
 	var step_size:=dt*(4.3 if absf(target)>.05 else 6.4)
 	if not is_zero_approx(input.x):
-		step_size=dt*6.1
+		if free_map or open_coast:step_size=dt*6.1
 		var response:=1.-exp(-dt*(28. if steer*target>=0. else 38.))
 		step_size=minf(step_size,absf(steer-target)*response)
 	steer=move_toward(steer,clampf(target,-1,1),step_size)
@@ -199,7 +207,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	if boosting:force+=mass*9.1
 	var drag:=signf(speed)*(v*v*(float(spec.drive)*.56/(speed_limit*speed_limit))+.3*mass)
 	if sand:drag+=speed*mass*.26
-	if submerged:drag+=speed*mass*(.76 if free_map else 1.75)
+	if submerged:drag+=speed*mass*(.76 if free_map or open_coast else 1.75)
 	# Aerodynamic downforce raises grip with speed squared.
 	var downforce:=clampf(v*v*.00045,0,.16)
 	accel=(force-drag)/mass-9.8*tangent.y*forward.dot(tangent)
@@ -274,6 +282,10 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 		car.animate(speed,-wheel_angle,braking,dt)
 		engine_rpm=lerpf(engine_rpm,clampf(.18+vr*5.5-(gear-1)*.9+throttle*.06,.14,1.),dt*10.)
 		return
+	if open_coast and lift<1.:
+		var steps:=clampi(ceili(velocity.length()*dt/.55),1,6)
+		p=car.position
+		for j in steps:p=road.resolve(self,p+velocity*dt/steps)
 	var old:=along
 	along=fposmod(along+velocity.dot(tangent)*dt,road.length)
 	for i in 2:
@@ -304,8 +316,10 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 		crash(normal,absf(velocity.dot(normal)))
 		offset=clampf(offset,low,high)
 		yaw_rate+=signf(velocity.dot(normal))*.35
-	if (road.gate and absf(road.delta(along,road.length*.47))<2.8 and offset>-.5) or (not road.shop and absf(road.delta(along,road.length*.457))<2.8 and offset< -12):
-		var stop_at:float=road.length*(.47 if road.gate and offset>-.5 else .457)
+	var gate_hit:bool=road.gate and absf(road.delta(along,road.length*.47))<2.8 and offset>-.5 and offset<8.45
+	var shop_hit:bool=not road.shop and absf(road.delta(along,road.length*.457))<2.8 and absf(offset-road.bypass(road.length*.457))<4.93
+	if gate_hit or shop_hit:
+		var stop_at:float=road.length*(.47 if gate_hit else .457)
 		var side:=signf(road.delta(old,stop_at))
 		if is_zero_approx(side):side=-1.
 		crash(tangent*side,maxf(0.,-velocity.dot(tangent)*side))
@@ -327,7 +341,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 		lift+=bounce*dt
 		if lift<=0:airborne=false;lift=0;bounce=0;shake=maxf(shake,.23);velocity*=.985
 	car.position=Vector3(base.x,floor_y+.024+lift,base.z)
-	suspension(dt,base.y,ramp_h)
+	suspension(dt,base.y+ground-ramp_h,ramp_h)
 	var grade:float=asin(clampf(road.tangent(along).y*forward.dot(tangent),-.32,.32))
 	var bank:=0.0
 	if absf(offset)>7.7 and (open_coast or road.valley(along)>.1):

@@ -55,10 +55,11 @@ func build(route:Node3D,builder:RefCounted)->void:
 # shadows, with fine window and railing detail resolved in the material.
 func hotel(p:Vector3,floors:int,r:Vector2,yaw:float)->void:
 	var b:=Basis(UP,yaw)
+	road.solid(p,r,b)
 	var height:=floors*3.38
 	shade.box("white",p+UP*height*.5,Vector3(r.x*1.91,height,r.y*1.91),CAP,b)
 	var curve:=.29 if floors%2 else .67
-	var color:Color=[Color("eadfcb"),Color("cbb9a3"),Color("d2d4cf"),Color("c79d7d")][floors%4]
+	var color:Color=[Color("e5ebea"),Color("7ab0b9"),Color("a2aecf"),Color("edb081")][floors%4]
 	var rim:Array[Vector3]=[]
 	for corner in 4:
 		var start:=corner*PI*.5

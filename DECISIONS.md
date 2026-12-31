@@ -196,3 +196,5 @@ Use the same Compatibility scene and assets for PC review via a private threaded
 
 ## Free drive and local coachwork
 Keep optional third-party bodies on the owner's PC. The loopback page supplies compressed arrays for six material groups in two detail levels. Use the normal catalog if absent. CI exercises the browser bridge with generated triangle data. Offline builds keep their bundled cars. The atlas and coastal routes use the same capsule impact response, with temporary traffic displacement and braking. Free coastal travel uses terrain heights while timed routes retain their lane limits.
+
+Batch map footprints into one indexed draw. The first Doonpur review exceeded the Low draw budget when each building was submitted separately. Keep existing checks. The 78 m exit and 57 m entry bands retain high-detail trees longer. Only register visible Low tree slots for collision. Sample nearby coastal geometry in 16 m cells using the original placement transforms. The river is fordable, with towing reserved for sustained deep-water submersion.

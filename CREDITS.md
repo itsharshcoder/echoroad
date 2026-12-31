@@ -93,4 +93,4 @@ The adapted foundry.glb recentres the walls, packs the PBR maps at up to 1024 px
 
 The same Quaternius CC0 Downtown City MegaKit Standard archive also supplies Building_Medium_2_001 and Building_Small_1 for the adjoining exchange and lodge. All three meshes share the original adapted trim, brick and metal/concrete texture set in foundry.glb.
 
-Optional PC preview bodies from owner-supplied R8, Challenger, Range Rover Sport, GLS 580, RS Q8 and 911 GT3 files are local only. Creator and distribution terms are unconfirmed. Do not bundle these files for release without licence review.
+Optional PC preview bodies from owner-supplied R8, Challenger, Range Rover Sport, GLS 580, RS Q8, 911 GT3, Corvette Stingray and Bekasin Studio VAZ2101 files are local only. Creator and distribution terms are unconfirmed. Do not bundle these files for release without licence review.

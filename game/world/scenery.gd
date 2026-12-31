@@ -196,7 +196,7 @@ func foliage_meshes()->void:
 			if root.y<.08:continue
 			var pose:=Transform3D(Basis(Vector3.UP,j+k).scaled(Vector3.ONE*fringe.randf_range(.5,1.08)),root-Vector3.UP*.06)
 			if k==0:bushy.append(pose)
-			else:tufts.append(pose)
+			elif j%4==0:tufts.append(pose)
 	instances(palms,palm_mesh,160.0)
 	instances(trees,tree_mesh,190.0,true)
 	instances(bushy,bush_mesh,90.0)
@@ -248,6 +248,8 @@ func instances(transforms:Array[Transform3D],mesh:Mesh,reach:float,mixed:bool=fa
 		m.instance_count=list.size()
 		for i in m.instance_count:
 			m.set_instance_transform(i,list[i])
+			if reach in [160.,190.]:
+				road.solid(list[i].origin,Vector2.ONE*.19,Basis.IDENTITY,i>=ceili(m.instance_count*.54))
 			var v:=0.82+0.3*random.randf()
 			m.set_instance_color(i,Color(v*random.randf_range(.9,1.08),v,v*(0.85+0.25*random.randf()),1.0))
 		obj.multimesh=m
@@ -421,6 +423,7 @@ func building(side:float,d:float,width:float,slot:int)->void:
 	tint=tint.darkened(random.randf_range(0.0,.12)).lerp(Color("ffe5c4"),.23)
 	random.randf_range(-.02,.02) # Keep the original seeded shop layout.
 	var lat_c:=face+side*depth*.5
+	road.solid(road.pos(d,lat_c),Vector2(depth,width)*.5,b)
 	var base_y:=0.1
 	# Plinth and plaster body.
 	g.box("brick",bp(d,b,lat_c,base_y+.45),Vector3(depth+.16,.9,width+.1),Color(.92,.86,.8),b)
@@ -614,6 +617,7 @@ func shop_label(at:Vector3,b:Basis,side:float,text:String,col:Color)->void:
 func stall(d:float,side:float)->void:
 	var b:=Basis.looking_at(road.tangent(d),Vector3.UP)
 	var lat:float=side*10.1
+	road.solid(road.pos(d,lat),Vector2(.65,1.22),b)
 	var y:float=.1
 	var cloth:Color=CLOTH[random.randi()%CLOTH.size()]
 	# Table and crates.
@@ -844,6 +848,7 @@ func lamp(d:float,side:float)->void:
 	var x:float=side*(8.45 if not town else 11.25)
 	var base:Vector3=road.pos(d,x,.1 if town else -.05)
 	var inward:Vector3=-road.crossroad(d)*side
+	road.solid(base,Vector2.ONE*.115)
 	road.lamps.append({"d":d,"p":base+Vector3.UP*8.31+inward*2.,"color":Color("ffc17b") if town else Color("cee0ff")})
 	g.rod("metal",base,base+Vector3.UP*7.8,.11,.07,Color.WHITE,6)
 	g.rod("metal",base+Vector3.UP*7.8,base+Vector3.UP*8.45+inward*1.9,.07,.05,Color.WHITE,6)
@@ -877,7 +882,9 @@ func bunting(d:float)->void:
 			var mid:=prev.lerp(cur,.5)
 			var dirv:=(cur-prev).normalized()
 			var w:=dirv*.3
-			var col:Color=CLOTH[i%CLOTH.size()]
+			road.solid(p,Vector2.ONE*.055)
+		road.solid(p+Vector3(cos(i)*1.2,.22,sin(i)*1.2),Vector2(.375,.95),Basis(Vector3.UP,i*1.3))
+		var col:Color=CLOTH[i%CLOTH.size()]
 			g.quad_uv("fabric",mid-w+Vector3.UP*.02,mid+w+Vector3.UP*.02,mid+w+Vector3.UP*.7,mid-w+Vector3.UP*.7,Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1),col)
 		prev=cur
 
@@ -885,6 +892,7 @@ func bench(d:float,side:float)->void:
 	var b:=Basis.looking_at(road.tangent(d),Vector3.UP)
 	var x:float=side*9.1
 	var p:Vector3=road.pos(d,x,.14)
+	road.solid(p,Vector2(.31,1.03),b)
 	g.box("wood",p+Vector3.UP*.46,Vector3(.55,.09,1.9),Color(.72,.58,.42),b)
 	g.box("wood",p+Vector3.UP*.86+road.crossroad(d)*side*.26,Vector3(.08,.55,1.9),Color(.72,.58,.42),b)
 	for z in [-.75,.75]:
@@ -933,6 +941,7 @@ func beach_and_rocks()->void:
 	road.district_items.append(g.finish(road,"Beach"))
 
 func rock(c:Vector3,r:Vector3,tint:Color)->void:
+	if r.y>.53:road.solid(c,Vector2(r.x,r.z)*.72)
 	var seg:=8
 	var rings:=5
 	for i in rings:
@@ -1103,6 +1112,7 @@ func promenade()->void:
 			var outside:float=side*(12.6 if side<0 else 10.75)
 			g.quad("cobble",road.pos(d,inside,-.05),road.pos(d,outside,-.05),road.pos(d+3.,outside,-.05),road.pos(d+3.,inside,-.05),Color("dfd4be"))
 			if side>0:
+				road.solid(road.pos(d+1.5,outside),Vector2(.11,1.53),road.orient(d))
 				g.quad("brick",road.pos(d,outside,-.52),road.pos(d,outside,1.05),road.pos(d+3.,outside,1.05),road.pos(d+3.,outside,-.52),white)
 				g.quad("kerb",road.pos(d,10.57,1.06),road.pos(d,11.13,1.06),road.pos(d+3.,11.13,1.06),road.pos(d+3.,10.57,1.06),white)
 	for i in 4:
@@ -1124,9 +1134,10 @@ func promenade()->void:
 		var b:Basis=Basis.looking_at(road.tangent(d),Vector3.UP)
 		var p:Vector3=road.pos(d,21.+rng.randf_range(0.,2.),2.36)
 		var floors:=2+(i%3)
-		var tone:Color=[Color("f1deb0"),Color("efece1"),Color("e5a47b"),Color("ede9db")][i%4]
+		var tone:Color=[Color("c1d9d7"),Color("efece1"),Color("e59277"),Color("a3b9ce")][i%4]
 		var trim:Color=blue if i%2 else Color("955637")
 		var span:=rng.randf_range(10.,15.4)
+		road.solid(p,Vector2(4.8,span*.5),b)
 		g.box("brick",p-Vector3.UP*1.96,Vector3(9.6,4.,span+.43),white,b)
 		g.box("plaster",p+Vector3.UP*floors*1.65,Vector3(9.,floors*3.3,span),tone,b)
 		for f in floors:
@@ -1203,6 +1214,7 @@ func promenade()->void:
 		var d:float=[25.,44.,94.,113.][j]
 		var b:Basis=Basis.looking_at(road.tangent(d),Vector3.UP)
 		var p:Vector3=road.land(d,-16.5)
+		road.solid(p,Vector2(1.71,2.2),b)
 		var trim:Color=blue if j%2 else Color("cf6443")
 		var face:=p+b.x*1.67
 		# Model the recess so the shelves and counter cast separate shadows.

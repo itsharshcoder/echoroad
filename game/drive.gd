@@ -1112,7 +1112,7 @@ func step_game(dt:float)->void:
 				if not review:profile.save()
 		atlas.update_job(self,dt)
 		return
-	if run.index<0 and motor.submerged:
+	if run.index<0 and motor.sinking>2.0:
 		motor.place(motor.along,road.bypass(motor.along))
 		notify("Tow • −%d HM"%profile.tow())
 		if not review:profile.save()
@@ -1166,14 +1166,14 @@ func fx_update(dt:float)->void:
 	var drifting:=motor.drift and sp>8.0
 	var dusty:=motor.sand and sp>6.0
 	var spraying:=motor.wet>0.25 and sp>13.0 and (drifting or motor.boosting or sp>22.0)
-	var flooded:=motor.submerged or not atlas and road.flooding and motor.along/road.length>.86 and motor.along/road.length<.93 and sp>6.0
+	var flooded:=motor.submerged and sp>1.5
 	var exhaust:=not (drifting or dusty or spraying or flooded) and sp>2. and motor.throttle>.12
-	var on:=(drifting or dusty or spraying or flooded or exhaust) and not motor.airborne
-	var half_axle:=float(motor.spec.wheelbase)*.5+.06
+	var on:bool=(drifting or dusty or spraying or flooded or exhaust) and not motor.airborne and not (atlas and atlas.stunts.air)
+	var half_axle:=driver.axle+.06
 	if smoke_l and smoke_r:
 		var rear:=driver.basis
-		smoke_l.global_position=driver.position+rear*Vector3(-.84,.12,half_axle)
-		smoke_r.global_position=driver.position+rear*Vector3(.84,.12,half_axle)
+		smoke_l.global_position=driver.position+rear*Vector3(-driver.track,.12,half_axle)
+		smoke_r.global_position=driver.position+rear*Vector3(driver.track,.12,half_axle)
 		if exhaust:
 			smoke_l.global_position=driver.position+rear*Vector3(-.55,.32,driver.body_mesh.mesh.get_aabb().end.z)
 		smoke_l.emitting=on

@@ -355,6 +355,16 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->
 		if loudness>pass_by.x:pass_by=Vector2(loudness*loudness,signf(diff.dot(axis))*(state.velocity.dot(direction)-v)*.55)
 		if dist<5.7:collide(i,car,state,direction*v)
 
+func lane_at(i:int)->float:
+	var x:float=lanes[i]
+	var frac:float=fposmod(distances[i],track.length)/track.length
+	if track.valley(distances[i])>.5:
+		x=signf(x)*(3.85 if absf(x)>3. else 1.42)
+	if track.flooding and frac>.85 and frac<.95:
+		x=track.bypass(frac*track.length)+signf(x)*1.65
+	elif frac>.026 and frac<.044 and x>3:x=1.45
+	return x
+
 func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool)->void:
 	if signals:signals.hide()
 	var d:float=state.along
@@ -365,8 +375,13 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		settle(i,dt)
 		var target:=11.+(i%3)*3.
 		var ahead:float=track.delta(d,distances[i])*sign_z
-		if ahead>0. and ahead<50. and absf(state.offset-lanes[i])<2.36:
+		if ahead>0. and ahead<50. and absf(state.offset-lane_at(i))<2.36:
 			target=minf(target,maxf(0.,ahead-5.8-maxf(0.,-state.speed*sign_z)*.65)*.89)
+		for j in cars.size():
+			if j==i or forward[i]!=forward[j]:continue
+			var gap_to_car:float=track.delta(distances[j],distances[i])*sign_z
+			if gap_to_car>0. and gap_to_car<32. and absf(lane_at(i)-lane_at(j))<2.1:
+				target=minf(target,maxf(0.,gap_to_car-5.8))
 		if stunned[i]>0.:target=0.
 		cruise[i]=move_toward(cruise[i],target,dt*(11. if target<cruise[i] else 3.))
 		var v:float=sign_z*cruise[i]
@@ -378,15 +393,9 @@ func traffic(state:RefCounted,dt:float,run:RefCounted,start:float,benchmark:bool
 		var newly_visible:=not car.visible
 		car.visible=gap<reach and not benchmark
 		if not car.visible:continue
-		var x:float=lanes[i]
+		var x:=lane_at(i)
 		var loudness:=clampf(1.-absf(gap)/36.,0,1)
 		if loudness>pass_by.x:pass_by=Vector2(loudness*loudness,signf(gap)*(state.speed-v)*.55)
-		var frac:float=fposmod(distances[i],track.length)/track.length
-		if track.valley(distances[i])>.5:
-			x=signf(x)*(3.85 if absf(x)>3. else 1.42)
-		if track.flooding and frac>.85 and frac<.95:
-			x=track.bypass(frac*track.length)+signf(x)*1.65
-		elif frac>.026 and frac<.044 and x>3:x=1.45
 		car.position=track.pos(distances[i],x,.036)+displacement[i]
 		car.basis=track.orient(distances[i])*Basis(Vector3.UP,(PI if sign_z<0 else 0.)+spin[i])
 		if newly_visible:car.reset_physics_interpolation()
