@@ -1801,6 +1801,9 @@ func shots()->void:
 			camera.position=Atlas.surface(root+Vector2(63.,-115.),4.3)
 			camera.look_at(Atlas.surface(root+Vector2(32.,-141.),9.))
 			await take("mill_row")
+			camera.position=Atlas.surface(root+Vector2(11.,-154.),1.85)
+			camera.look_at(Atlas.surface(root+Vector2(25.,-159.),4.4))
+			await take("mill_lodge")
 			for id:String in ["exchange","lodge","Brick skyline"]:
 				if not atlas.chunks[Atlas.tile(site)].has_node(id):push_error("Missing mill row "+id)
 			var landmark:=atlas.chunks[Atlas.tile(site)].get_node("foundry") as MeshInstance3D

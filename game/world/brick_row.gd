@@ -6,6 +6,7 @@ const Geo=preload("res://core/geometry.gd")
 const UP:=Vector3.UP
 static var models:Dictionary={}
 static var pending:=false
+var shadows:=Geo.new()
 var distant:=Geo.new()
 var returns:=Geo.new()
 var near:Array[MeshInstance3D]=[]
@@ -39,16 +40,37 @@ func place(world:Node3D,node:Node3D,c:Vector2i,site:Vector3,id:String,yaw:float)
 	world.block(c,world.flat(site),extent)
 	var trim:=Color("b1a18b")
 	g.box("kerb",site+UP*.035,Vector3(half.x*2.+.72,.19,half.y*2.+.72),trim,frame)
-	var door:=site+frame.z*(half.y+.58)-frame.x*(1. if id=="Foundry" else 0.)
+	# Mesh pivots were recentered on the walls, not the entry openings.
+	var offset:float={"Foundry":-1.,"Exchange":0.,"Lodge":1.}[id]
+	var door:=site+frame.z*(half.y+.58)+frame.x*offset
 	if id=="Lodge":
 		world.block(c,world.flat(door+frame.z*.51),Vector2.ONE*1.12)
 	else:
 		g.box("kerb",door+UP*.032,Vector3(3.7,.085,.64),trim,frame)
-	world.life.register(c,door+UP*2.76)
+	var sill:=1.14 if id=="Lodge" else .13
+	var jamb:=door-frame.z*.69+UP*sill
+	var wide:=.58 if id=="Exchange" else .88
+	var oak:=Color("49382f")
+	returns.mats=g.mats
+	returns.box("stripe",jamb+UP*1.31,Vector3(wide*2.,2.62,.1),oak,frame)
+	for side:float in [-1.,1.]:
+		var leaf:=jamb+frame.x*side*wide*.5
+		returns.box("window",leaf+UP*1.45+frame.z*.06,Vector3(wide-.12,1.75,.045),Color("dca974ac"),frame)
+		returns.box("stripe",leaf+UP*1.05+frame.z*.109-frame.x*side*(wide*.5-.091),Vector3(.043,.49,.088),Color("deb371"),frame)
+	if id!="Lodge":
+		var canopy:=door+UP*3.1
+		returns.box("stripe",canopy,Vector3(4.31,.19,1.6),Color("314346"),frame)
+		returns.box("bulb",canopy-UP*.11,Vector3(2.7,.047,.17),trim,frame)
+	world.life.register(c,door+UP*(sill+2.61))
 	var building:=MeshInstance3D.new()
 	building.mesh=models[id]
 	building.name=id.to_lower()
 	building.layers|=4
+	# Shadow cascades only need the envelope. Keep high-detail brick,
+	# mullions and interior cards out of all shadow maps.
+	building.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadows.mats=g.mats
+	shadows.box("stripe",site+UP*height*.5,Vector3(half.x*2.,height,half.y*2.),trim,frame)
 	building.transform=Transform3D(frame,site+UP*.13)
 	for i in building.mesh.get_surface_count():
 		if building.mesh.surface_get_material(i).resource_name=="Rooms":
@@ -64,7 +86,6 @@ func place(world:Node3D,node:Node3D,c:Vector2i,site:Vector3,id:String,yaw:float)
 	node.add_child(occluder)
 	# The side walls on the two party-wall modules were solid. Add masonry
 	# reveals, recessed glazing and lintels on their exposed returns.
-	returns.mats=g.mats
 	if id!="Foundry":
 		for side:float in [-1.,1.]:
 			var face:=Basis(UP,yaw+side*PI*.5)
@@ -95,6 +116,8 @@ func flush(node:Node3D)->void:
 		var bays:=returns.finish(node,"Side windows")
 		bays.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		near.append(bays)
+	var shade:=shadows.finish(node,"Masonry shadows")
+	shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	var skyline:=distant.finish(node,"Brick skyline")
 	skyline.layers|=4
 	skyline.visibility_range_begin=94.

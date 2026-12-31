@@ -168,7 +168,7 @@ static func crown(world:Node3D,p:Vector3,s:Vector2,h:float,n:int,style:int,tone:
 
 # Build only on the straight spans between rounded corners. All of this
 # relief is merged per block and drops out before the main skyline.
-static func fronts(g:RefCounted,p:Vector3,s:Vector2,h:float,radius:float,n:int,style:int,tone:Color)->void:
+static func fronts(g:RefCounted,p:Vector3,s:Vector2,h:float,radius:float,n:int,style:int,tone:Color,alley_side:float)->void:
 	var key:=posmod(roundi(p.x*13.+p.z*7.+h)+style,17)
 	var floors:=maxi(2,roundi(h/3.36))
 	var level:=h/floors
@@ -176,6 +176,7 @@ static func fronts(g:RefCounted,p:Vector3,s:Vector2,h:float,radius:float,n:int,s
 	var timber:=Color("674531") if n==0 else Color("873e29")
 	for i in 2:
 		var sign_out:=signf(fposmod(p.x if i==1 else p.z,120.)-60.)
+		if i==1 and alley_side!=0.:sign_out=alley_side
 		var face:=Basis(UP,(PI*.5 if i==1 else 0.)+(PI if sign_out<0. else 0.))
 		var width:=(s.x if i==0 else s.y)-radius
 		var mid:=p+face.z*(s.y if i==0 else s.x)
@@ -183,6 +184,19 @@ static func fronts(g:RefCounted,p:Vector3,s:Vector2,h:float,radius:float,n:int,s
 		if span<1.65:continue
 		var offset:=(width-span-.15)*(.66 if (key+i)%2==0 else -.66)
 		var bay:=mid+face.x*offset
+		if i==1 and alley_side!=0. and n in [2,7]:
+			# Loading bays face the service lane. Keep the canopy above cars.
+			var navy:=Color("254a60") if n==7 else Color("62362b")
+			var reach:=minf(3.75,width-.2)
+			g.box("stripe",mid+UP*1.79,Vector3(reach*2.,3.63,.29),navy,face)
+			for j in 2:
+				var shutter:=mid+face.x*(j-.5)*reach+face.z*.17
+				var paint:=Color("617880") if (key+j)%3 else Color("8e523d")
+				g.box("stripe",shutter+UP*1.58,Vector3(reach-.26,3.14,.12),paint,face)
+				for k in 6:
+					g.box("stripe",shutter+UP*(.31+k*.48)+face.z*.069,Vector3(reach-.27,.062,.056),IRON,face)
+			g.box("stripe",mid+UP*3.65+face.z*.79,Vector3(reach*2.+.55,.22,1.86),navy,face)
+			g.box("stripe",mid+UP*3.65+face.z*1.72,Vector3(reach*2.+.55,.16,.09),trim,face)
 		match n:
 			0,9,10,11:
 				# Timber galleries, painted valley verandas and stone river balconies.
@@ -215,7 +229,7 @@ static func fronts(g:RefCounted,p:Vector3,s:Vector2,h:float,radius:float,n:int,s
 					g.box("stripe",fin+UP*h*.5,Vector3(.18,h,.5),Color("87969a"),face)
 			1,3,6,7:
 				var accent:=Color("336076") if n==7 else (Color("41644e") if n==6 else trim)
-				for j in range(1,mini(floors,4)):
+				for j in range(2 if n==7 and alley_side!=0. and i==1 else 1,mini(floors,4)):
 					var deck:=bay+UP*(level*j)+face.z*.48
 					g.box("stripe",deck,Vector3(span*2.,.21,1.23),trim,face)
 					g.box("stripe",deck+UP*.83+face.z*.54,Vector3(span*2.,.16,.1),accent,face)

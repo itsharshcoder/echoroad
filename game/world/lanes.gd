@@ -133,6 +133,7 @@ func courtyards(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,side:float
 				world.block(c,world.flat(pos-face.z*2.),Vector2(4.31,2.16))
 			plantings.append(world.surface(hub+Vector2(side*39.,-start-60.-direction*6.)))
 	for k in 4:
+		if n==2 and side>0. and start==120. and k==0:continue
 		var tree_pos:Vector3=world.surface(hub+Vector2(side*60.9,-start-18.-k*27.))
 		plantings.append(tree_pos)
 		world.block(c,world.flat(tree_pos),Vector2.ONE*.23)
@@ -196,7 +197,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 			var drop:float=site.y-world.height(site.z+size.y)
 			if drop>.02:
 				g.box("kerb",site-UP*(drop*.5),Vector3(size.x*2.,drop+.12,size.y*2.),TRIM)
-			world.tower(site,size,h,n,style)
+			world.tower(site,size,h,n,style,side if row==1 else -side)
 			world.block(c,world.flat(site),size)
 	if not world.low:
 		var stop:Vector3=world.surface(hub+Vector2(side*14.6,-start-12.3),.025)
@@ -231,7 +232,18 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 		if world.low:
 			g.box("stripe",store+UP*1.78,Vector3(8.91,3.77,4.36),tone,frame)
 			g.box("stripe",loc+UP*2.89+face*.92,Vector3(9.,.32,1.81),TRIM,frame)
-			g.box("stripe",loc+UP*1.51+face*.21,Vector3(7.71,2.22,.12),IRON,frame)
+			var glass:=loc+UP*1.51+face*.21
+			g.box("stripe",glass,Vector3(7.71,2.22,.12),IRON,frame)
+			# Colour and mullions in the existing opaque batch on Low.
+			var canopy:=Color(Profile.COLORS[n][1-j%2])
+			g.box("stripe",loc+UP*2.69+face*1.77,Vector3(9.,.32,.11),canopy,frame)
+			for k in range(-2,3):
+				g.box("stripe",glass+frame.x*k*1.88+face*.08,Vector3(.095,2.31,.09),TRIM,frame)
+			if j%3!=1:
+				g.box("stripe",store+UP*4.99,Vector3(8.65,2.71,4.2),tone.lerp(TRIM,.29),frame)
+				for k in range(-1,2):
+					g.box("stripe",loc+UP*4.97+frame.x*k*2.57+face*.13,Vector3(1.71,1.53,.1),IRON,frame)
+				g.box("stripe",store+UP*6.39,Vector3(8.94,.22,4.59),canopy,frame)
 			continue
 		var style:=posmod(word.hash()+c.x*13+j*3,7)
 		var tall:=style not in [1,5]

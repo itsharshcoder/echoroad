@@ -278,7 +278,7 @@ func court(c:Vector2i,p:Vector3,parent:Node3D,n:int)->void:
 		if not low:block(c,flat(p)+Vector2(side*19.8,41.),Vector2(.94,2.26))
 		block(c,flat(p)+Vector2(0,side*44.7),Vector2(25.,.16))
 
-func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
+func tower(p:Vector3,s:Vector2,height:float,n:int,style:int,alley_side:float=0.)->void:
 	var hue:=posmod(roundi(p.x*7.+p.z*13.+height*31.),homes.PAINT.size())
 	var tone:=Color(District.COLORS[n][hue%2]).lerp(Color(homes.PAINT[hue]),.15+style*.055)
 	var steps:=3 if style>1 and not low else 1
@@ -306,7 +306,7 @@ func tower(p:Vector3,s:Vector2,height:float,n:int,style:int)->void:
 		if i%(steps+1)==0:
 			g.box("stripe",p+u+h*.5,Vector3(.43,height,.43),tone)
 		station_u=end
-	if not low:District.fronts(fronts,p,s,height,radius,n,style,tone)
+	if not low:District.fronts(fronts,p,s,height,radius,n,style,tone,alley_side)
 	District.crown(self,p,s,height,n,style,tone)
 
 func build(c:Vector2i)->void:
