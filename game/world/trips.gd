@@ -110,6 +110,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,zone:int)->void:
 		forest.multimesh=grove
 		forest.visibility_range_end=82. if world.low else 164.
 		node.add_child(forest)
+		if not world.low:world.Neighborhood.lod(forest)
 	var finish_z:=(580. if zone==1 else 500.)*signf(q.y-(RIDGE.y if zone==1 else 0.))
 	var gate_x:=route(finish_z+RIDGE.y).x if zone==1 else FIELD.x
 	var gate_z:=finish_z+(RIDGE.y if zone==1 else 0.)

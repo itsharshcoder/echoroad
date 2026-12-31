@@ -242,6 +242,7 @@ func instances(transforms:Array[Transform3D],mesh:Mesh,reach:float,mixed:bool=fa
 		obj.visibility_range_end_margin=18.0
 		obj.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		road.add_child(obj)
+		if mixed:preload("res://world/neighborhood.gd").lod(obj)
 
 func make_palm()->Mesh:
 	var lean:=Vector3(1.12,0,.29)

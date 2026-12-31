@@ -124,6 +124,7 @@ func _ready()->void:
 	road.ramp=profile.data.jumps>=5
 	road.build()
 	add_child(camera)
+	camera.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera.current=true
 	camera.near=.08
 	camera.far=1750
@@ -787,6 +788,7 @@ func replace_car()->void:
 			stunt_paid=0
 		else:
 			driver.transform=old_pose
+			driver.reset_physics_interpolation()
 			motor.heading=driver.rotation.y
 		fleet.visible=false
 	if run.index>=0:
@@ -1089,10 +1091,12 @@ func follow(dt:float,snap:bool=false)->void:
 	driver.visible=cam!=1 and cam!=3
 	chasing=lerp_angle(chasing,motor.heading,1.0 if snap else 1.0-exp(-dt*6.5))
 	var rear:=Basis(Vector3.UP,chasing).z
-	var p:=driver.position
+	# Match the pose being rendered between 60 Hz physics ticks.
+	var pose:=driver.global_transform if snap or review else driver.get_global_transform_interpolated()
+	var p:=pose.origin
 	var sp:=absf(motor.speed)
 	var target_fov:=(54. if cam==0 else 60.)+clampf(sp/maxf(1.0,motor.speed_limit),0.0,1.0)*19.0*float(profile.data.fov_gain)+(6.0 if motor.boosting else 0.0)
-	camera.fov=lerpf(camera.fov,minf(82.0,target_fov),minf(1.0,dt*5.0))
+	camera.fov=lerpf(camera.fov,minf(82.0,target_fov),1.0 if snap else 1.0-exp(-dt*5.0))
 	if atlas and atlas.coast.falling:
 		driver.visible=true
 		camera.position=p+rear*7.2+Vector3.UP*3.3
@@ -1100,7 +1104,7 @@ func follow(dt:float,snap:bool=false)->void:
 		camera.look_at(p)
 		return
 	if atlas and atlas.stunts.oriented:
-		var rig:=driver.basis.orthonormalized()
+		var rig:=pose.basis.orthonormalized()
 		var seat:=Vector3(0,1.13,-.64) if cam==1 else Vector3(0,2.1,5.44)
 		if cam==3:seat=Vector3(0,.51,-2.2)
 		camera.position=p+rig*seat
@@ -1131,7 +1135,9 @@ func follow(dt:float,snap:bool=false)->void:
 		var look:Vector3=p-rear*2.8+Vector3.UP*(.97+motor.pitch*5.2)+(-rear if atlas else road.tangent(motor.along+12))*.4
 		if atlas and atlas.task==4:look=p+Vector3.UP*.58-rear*(3. if atlas.stage==0 else -3.)
 		var sh:float=motor.shake+(0.3 if motor.boosting else 0.0)*(sp/55.0)
-		if profile.data.shake:look+=Vector3(rng.randf_range(-.2,.2),rng.randf_range(-.15,.15),0)*sh*.55
+		if profile.data.shake:
+			var phase:=world_time+dt*Engine.get_physics_interpolation_fraction()
+			look+=Vector3(.069*sin(phase*51.),.046*sin(phase*67.),0)*sh
 		camera.look_at(look)
 	elif cam==1:
 		camera.position=p-rear*.62+Vector3.UP*(1.18+extra+motor.compression)
@@ -1910,6 +1916,7 @@ func preview_steer(lane:float,target_speed:float)->void:
 	step_game(1./60.)
 
 func take(id:String)->void:
+	get_tree().call_group("tree_batches","refresh")
 	if atlas:fleet.city_traffic(motor,atlas,0.)
 	road.swing_at_anchor(.033)
 	if mode=="drive":follow(1,true)

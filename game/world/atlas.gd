@@ -440,6 +440,7 @@ func build_cell(c:Vector2i)->void:
 	trees.layers|=4
 	trees.visibility_range_end=82. if low else 176.
 	node.add_child(trees)
+	if not low:Neighborhood.lod(trees)
 
 func grass(q:Vector2)->bool:
 	if stunts.contains(q):return false

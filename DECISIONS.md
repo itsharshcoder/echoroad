@@ -150,3 +150,8 @@ Expanded the atlas bounds to 8.4 × 10.8 km and the built area of Doonpur to 1.9
 - Supplied Driftline Bharat pack. Selected nine house and seven shop GLBs, normalized materials and derived ground profiles from collision GLBs. Neighborhood pack adds fire_hydrant only. User must confirm redistribution rights before store publication. Hero archive uses the existing CarConcept source and was skipped.
 - CC0 per https://polyhaven.com/license • https://polyhaven.com/a/modular_urban_apartments_facade and https://polyhaven.com/a/modular_factory_facade supply instanced architectural details. https://polyhaven.com/a/shrub_03 supplies planted borders. https://polyhaven.com/a/island_tree_01 and https://polyhaven.com/a/tree_small_02 have foliage baked into layered cards and simplified trunks. Keep expensive props off the Low path.
 - Retain coins on disk for v1 compatibility. HM is the display unit. Preserve the current and previously tuned cars. A drowning costs up to 500 HM, never creates debt. Repairs are optional. Marks expire with their block, car condition persists.
+
+## Driving and tree detail
+- Four alpha-tested crossed cards (eight triangles) baked from our oak, pine and two reduced CC0 tree models. The high mesh returns within 53 m and swaps out beyond 62 m in mixed batches. Fixed tree colliders stay active. Isolated trees use renderer visibility ranges. Low retains simple forest geometry.
+- Removed eight baked vehicles from seven regional assets. Adjusted ground proxies. Crash scars layer chipped aggregate over a branching fracture.
+- Independent render camera samples the interpolated car. Keep 60 Hz physics and selectable display caps. 120 Hz requires 8.33 ms per frame, sustained device profiling is still needed.

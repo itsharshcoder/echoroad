@@ -14,7 +14,7 @@ func trace(part:MeshInstance3D,hit:Vector3,n:Vector3)->Vector3:
 	var end:=local*(hit-n*2.1)
 	var faces:=part.mesh.get_faces()
 	var best:=INF
-	var result:=hit
+	var result:=Vector3.INF
 	for i in range(0,faces.size(),3):
 		var a:=faces[i]
 		var b:=faces[i+1]
@@ -35,6 +35,7 @@ func add(node:Node3D,hit:Vector3,normal:Vector3,speed:float)->void:
 	for item in node.get_children():
 		if item is MeshInstance3D and item.is_in_group("regional") and item.position.distance_squared_to(hit)<180.:
 			hit=trace(item,hit,n)
+			if not hit.is_finite():return
 			break
 	for i in range(scars.size()-1,-1,-1):
 		if not is_instance_valid(scars[i]):scars.remove_at(i)
@@ -45,23 +46,40 @@ func add(node:Node3D,hit:Vector3,normal:Vector3,speed:float)->void:
 	var surface:=SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_material(material)
-	var radius:=clampf(.25+speed*.029,.32,.84)
+	var radius:=clampf(.12+speed*.024,.22,.77)
 	var tangent:=Vector3.UP.cross(n)
-	for j in 9:
-		var angle:=j*TAU/9.+rng.randf_range(-.22,.22)
-		var step:=radius*rng.randf_range(.048,.093)
-		var p:=Vector3.ZERO
-		for k in 11:
-			var theta:=angle+rng.randf_range(-.62,.62)
+	# Uneven exposed aggregate, a sunken core and bevels lit by the scene.
+	var outline:=PackedVector3Array()
+	for j in 29:
+		var angle:=TAU*j/29.
+		var distance:=radius*rng.randf_range(.24,.49)
+		outline.append((tangent*cos(angle)+Vector3.UP*sin(angle)*.52)*distance)
+	for j in outline.size():
+		var a:=outline[j]
+		var b:=outline[(j+1)%outline.size()]
+		var shade:=rng.randf_range(.61,.93)
+		facet(surface,n,Vector3.ZERO,a*.68,b*.68,Color("433d37")*shade)
+		var bevel:=(n-(a+b).normalized()*.78).normalized()
+		facet(surface,bevel,a*.68,a,b,Color("756f65")*shade)
+		facet(surface,bevel,a*.68,b,b*.68,Color("666057")*shade)
+		if rng.randf()<.47:
+			facet(surface,n,a,a*1.24,b,Color("837c71")*shade)
+		if j%5!=0:continue
+		var p:=a*.83+n*.002
+		var angle:=atan2(a.y,a.dot(tangent))
+		var length:=rng.randi_range(7,19)
+		var step:=radius*rng.randf_range(.032,.063)
+		for k in length:
+			var theta:=angle+rng.randf_range(-.69,.69)
 			var q:=p+(tangent*cos(theta)+Vector3.UP*sin(theta))*step
-			var width:=radius*(.025-k*.0021)
+			var width:=radius*.011*(1.-float(k)/length)
 			stroke(surface,n,p,q,width)
-			if k in [2,6] and rng.randf()>.3:
+			if k in [2,7] and rng.randf()<.6:
 				var root:=q
-				for branch in 4:
-					var turn:=theta+rng.randf_range(.45,1.4)
-					var tip:=root+(tangent*cos(turn)+Vector3.UP*sin(turn))*step*.68
-					stroke(surface,n,root,tip,width*(.46-.1*branch))
+				for branch in 5:
+					var turn:=theta+rng.randf_range(.53,1.36)
+					var tip:=root+(tangent*cos(turn)+Vector3.UP*sin(turn))*step*.83
+					stroke(surface,n,root,tip,width*(.63-.11*branch))
 					root=tip
 			p=q
 	var scar:=MeshInstance3D.new()
@@ -75,10 +93,13 @@ func add(node:Node3D,hit:Vector3,normal:Vector3,speed:float)->void:
 func stroke(surface:SurfaceTool,n:Vector3,a:Vector3,b:Vector3,w:float)->void:
 	var side:=n.cross(b-a).normalized()*w
 	surface.set_normal(n)
-	for offset:float in [0.,1.]:
-		var x:=a+side*offset
-		var y:=b+side*offset
-		var width:=side*(.42 if offset else 1.)
-		surface.set_color(Color("a99a81") if offset else Color("312b26"))
-		for v:Vector3 in [x-width,x+width,y-width*.75,y-width*.75,x+width,y+width*.75]:
-			surface.add_vertex(v)
+	surface.set_color(Color("282621"))
+	for v:Vector3 in [a-side,a+side,b-side*.7,b-side*.7,a+side,b+side*.7]:
+		surface.add_vertex(v)
+
+func facet(surface:SurfaceTool,n:Vector3,a:Vector3,b:Vector3,c:Vector3,tint:Color)->void:
+	surface.set_normal(n)
+	surface.set_color(Color(tint,1.))
+	surface.add_vertex(a)
+	surface.add_vertex(b)
+	surface.add_vertex(c)

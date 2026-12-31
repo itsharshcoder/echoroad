@@ -120,6 +120,7 @@ func courtyards(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,side:float
 	row.layers|=4
 	row.visibility_range_end=125.
 	node.add_child(row)
+	world.Neighborhood.lod(row)
 
 func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->void:
 	var side:=signf(rel.x)

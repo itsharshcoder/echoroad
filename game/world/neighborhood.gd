@@ -23,7 +23,7 @@ static func mesh(id:String)->Mesh:
 				continue
 			regional_mats[key]=source
 			if not source.emission_enabled:source.albedo_color*=Color(.78,.8,.82)
-		if id.begins_with("tree_") and k==1:
+		if id.begins_with("tree_") and (k==1 or id.ends_with("_far")):
 			var leaves:=ShaderMaterial.new()
 			leaves.shader=preload("res://world/canopy.gdshader")
 			leaves.set_shader_parameter("diffuse",source.albedo_texture)
@@ -37,9 +37,16 @@ static func mesh(id:String)->Mesh:
 			elif not source.emission_enabled:
 				source.albedo_color*=Color(.94,.92,.88)
 				source.roughness=clampf(source.roughness,.23,.95)
+	if id.begins_with("tree_"):asset.set_meta("species",id)
 	library[id]=asset
 	model.free()
 	return asset
+
+static func lod(group:MultiMeshInstance3D)->void:
+	var original:=group.multimesh.mesh
+	if not original.has_meta("species"):return
+	var far:=mesh(str(original.get_meta("species"))+"_far")
+	preload("res://world/tree_lod.gd").new().setup(group,far)
 
 static func place(node:Node3D,id:String,at:Vector3,yaw:float,reach:float,scale:float=1.)->void:
 	var instance:=MeshInstance3D.new()
@@ -50,6 +57,17 @@ static func place(node:Node3D,id:String,at:Vector3,yaw:float,reach:float,scale:f
 	instance.visibility_range_end_margin=4.
 	instance.transform=Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3.ONE*scale),at)
 	node.add_child(instance)
+	if id.begins_with("tree_") and reach>65.:
+		var far:=MeshInstance3D.new()
+		far.mesh=mesh(id+"_far")
+		far.layers=instance.layers
+		far.transform=instance.transform
+		far.visibility_range_begin=57.
+		far.visibility_range_begin_margin=4.
+		far.visibility_range_end=reach
+		far.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		instance.visibility_range_end=57.
+		node.add_child(far)
 
 static func home(world:Node3D,c:Vector2i,site:Vector3,face:Basis,modern:bool)->void:
 	var node:Node3D=world.chunks[c]

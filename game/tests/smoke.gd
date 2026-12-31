@@ -20,6 +20,23 @@ func verify()->void:
 	var data=game.profile.data
 	var run=game.run
 	print("Track ",road.length)
+	var lod_group:=MultiMeshInstance3D.new()
+	var trees:=MultiMesh.new()
+	trees.transform_format=MultiMesh.TRANSFORM_3D
+	trees.mesh=game.Atlas.Neighborhood.mesh("tree_tree_small_02")
+	trees.instance_count=2
+	trees.set_instance_transform(0,Transform3D.IDENTITY)
+	trees.set_instance_transform(1,Transform3D(Basis.IDENTITY,Vector3(0.,0.,80.)))
+	lod_group.multimesh=trees
+	game.Atlas.Neighborhood.lod(lod_group)
+	var selector=lod_group.get_node("TreeBudget")
+	selector.update_lod(Vector3.ZERO,150.)
+	check(trees.visible_instance_count==1 and selector.low.visible_instance_count==1 and selector.low.mesh.get_faces().size()==24,"eight triangle tree")
+	selector.update_lod(Vector3(0,0,22),150.)
+	check(selector.low.visible_instance_count==1,"tree band prevents flicker")
+	selector.update_lod(Vector3(0,0,36),150.)
+	check(trees.visible_instance_count==2 and selector.low.visible_instance_count==0,"tree detail restored")
+	lod_group.free()
 	var hotels=road.get_node("Hillside hotels")
 	game.start(0)
 	check(game.dawn>.95 and road.route_road.get_shader_parameter("residual_water")>.9,"dawn after rain")

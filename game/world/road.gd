@@ -665,7 +665,9 @@ func apply_quality(q:int)->void:
 	for obj in foliage:
 		obj.visible=q>0 or foliage[obj]>65.
 		obj.visibility_range_end=foliage[obj]*(.63 if q==0 else 1.)
-		obj.multimesh.visible_instance_count=ceili(obj.multimesh.instance_count*.54) if q==0 else -1
+		var count:=ceili(obj.multimesh.instance_count*.54) if q==0 else -1
+		if obj.has_node("TreeBudget"):obj.get_node("TreeBudget").set_limit(count,obj.visibility_range_end)
+		else:obj.multimesh.visible_instance_count=count
 	for block in town_chunks:block.visibility_range_end=[89.,151.,211.][q]
 
 func set_weather(rain:float,night:float,golden:float)->void:
