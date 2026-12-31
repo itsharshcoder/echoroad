@@ -9,6 +9,7 @@ uniform float cloud;
 uniform float wind_phase = 0.;
 uniform float dark;
 uniform float foothills;
+uniform sampler2D alpine_relief : filter_linear, repeat_enable;
 uniform vec2 ridge_offset=vec2(0.);
 uniform sampler2D night_sky : source_color, filter_linear, repeat_enable;
 
@@ -54,17 +55,24 @@ void sky() {
 			float range_m=mix(29500.,9700.,j*.5);
 			vec2 projected=EYEDIR.xz+ridge_offset/range_m;
 			float a=atan(projected.x,projected.y)+j*2.4;
-			float height=(.18-.041*j+.041*sin(a*6.)+.03*sin(13.*a)+.013*sin(a*37.)+.007*sin(a*95.)+.002*sin(a*213.))
-				*clamp(1.26-.26*length(projected),.78,1.11);
-			float mask=1.-smoothstep(height-.003,height+.003,EYEDIR.y);
-			float ravine=sin(37.*a+EYEDIR.y*17.)+.43*cos(119.*a+EYEDIR.y*41.);
+			// One periodic height and relief atlas per viewing direction.
+			float scale=clamp(1.26-.26*length(projected),.78,1.11);
+			float base=.054-j*.034;
+			vec2 uv=vec2(a*.15915494,clamp((EYEDIR.y/scale-base)/.211,.007,.993));
+			vec3 relief=textureLod(alpine_relief,uv,0.).rgb;
+			float height=scale*(base+.211*relief.r);
+			float mask=1.-smoothstep(height-.0014,height+.0014,EYEDIR.y);
 			float sun_side=dot(vec2(EYEDIR.z,-EYEDIR.x),sun_dir.xz);
-			float slope=clamp(.48+.47*ravine*sun_side-.27*facing,0.,1.);
-			vec3 stone=mix(vec3(.43,.49,.57),vec3(.108,.226,.212),j*.45)*(.82+.23*slope);
-			stone+=radiance*.104*slope*(1.-cloud);
-			stone=mix(stone,vec3(.032,.061,.103),dark);
+			float slope=clamp(.48+(relief.g-.5)*1.72*sun_side-.27*facing,.0,1.);
+			float snow=(1.-smoothstep(.0,.67,j))*(1.-smoothstep(.2,.56,relief.b))*
+				smoothstep(.13,.23,height)*smoothstep(.19,.52,relief.g);
+			vec3 stone=mix(vec3(.31,.375,.455),vec3(.073,.163,.155),j*.48)*(.59+.53*slope);
+			stone*=.72+.34*relief.g+.2*relief.b;
+			stone+=radiance*.149*slope*(1.-cloud);
+			stone=mix(stone,vec3(.89,.86,.83)*(.62+.49*slope),snow);
+			stone=mix(stone,vec3(.021,.043,.076)*(.73+.54*relief.g),dark);
 			float basin=1.-smoothstep(.0,.16,EYEDIR.y);
-			float scatter=.13+.22*(1.-j*.5)+.21*cloud+.23*basin+.15*facing*facing;
+			float scatter=.085+.31*(1.-j*.5)+.21*cloud+.19*basin+.13*facing*facing;
 			stone=mix(stone,vapor,clamp(scatter,.0,.85));
 			if(dark>.01){
 				float town=.5+.25*cos(a*21.+EYEDIR.y*54.)+.25*sin(a*9.-EYEDIR.y*38.);

@@ -11,6 +11,7 @@ uniform sampler2D height_tex : hint_default_black, filter_linear_mipmap, repeat_
 
 uniform bool use_normal = false;
 uniform bool use_pom = false;
+uniform bool compact_surface = false;
 uniform bool use_uv = false;
 uniform float tile = 0.5;
 uniform float pom_depth = 0.035;
@@ -99,7 +100,7 @@ void fragment() {
 	// Steep parallax occlusion along the dominant projection axis.
 	vec2 delta = vec2(0.0);
 	float relief_fade = 1.-smoothstep(7.,23.,metres);
-	if (use_pom && relief_fade>.001) {
+	if (use_pom && !compact_surface && relief_fade>.001) {
 		vec2 vproj;
 		vec2 base;
 		if (an.x >= an.y && an.x >= an.z) {
@@ -134,15 +135,16 @@ void fragment() {
 	vec3 wn = gn;
 	// Axis-aligned and nearly flat walls share the single-projection path.
 	// Curved features retain full triplanar blending at silhouette changes.
-	bool planar=roadway || use_uv || max(bw.x,max(bw.y,bw.z))>.999;
+	bool cheap=compact_surface && metres>14.;
+	bool planar=cheap || roadway || use_uv || max(bw.x,max(bw.y,bw.z))>.999;
 	if (planar) {
-		bool face_x=bw.x>.999 && !use_uv && !roadway;
-		bool face_z=bw.z>.999 && !use_uv && !roadway;
+		bool face_x=bw.x>=max(bw.y,bw.z) && !use_uv && !roadway;
+		bool face_z=bw.z>bw.x && bw.z>=bw.y && !use_uv && !roadway;
 		vec2 coord = (face_x?ux:(face_z?uz:uy)) + delta;
 		alb = texture(albedo_tex,coord).rgb;
 		rough = texture(rough_tex,coord).r;
 		ao = texture(ao_tex,coord).r;
-		if (use_normal) {
+		if (use_normal && !cheap) {
 			vec2 n = texture(normal_tex,coord).xy * 2. - 1.;
 			vec3 offset = vec3(n.x,0.,n.y);
 			if(face_x)offset=vec3(0.,n.y,n.x);
@@ -176,7 +178,7 @@ void fragment() {
 	// wall coordinates for downward streaks instead of repeating stripes.
 	vec2 weather_uv=mix(ux,uz,step(an.x,an.z))*vec2(.28,.071);
 	weather_uv=mix(weather_uv,uy*.19,smoothstep(.32,.82,an.y));
-	float noise = texture(ao_tex, weather_uv + vec2(0.17, 0.41)).r;
+	float noise = cheap ? ao : texture(ao_tex, weather_uv + vec2(0.17, 0.41)).r;
 	float grime = clamp(weathering, 0.0, 1.0) * (1.0 - smoothstep(0.0, dirt_base + 0.5, wpos.y - 0.2)) * (0.45 + 0.55 * noise);
 	float streaks = smoothstep(0.62, 0.9, noise) * clamp(weathering, 0.0, 1.0) * 0.25;
 	float dm = clamp(grime + streaks, 0.0, 0.85);

@@ -243,6 +243,36 @@ func crossing(c:Vector2i,p:Vector3)->void:
 		for j in 7:
 			g.box("kerb",bank-Vector3.RIGHT*(sx*j*1.27)-UP*(.28+j*.42),Vector3(1.36,.56,100.),CREAM)
 		if not world.low:
+			var plants:=MultiMesh.new()
+			plants.transform_format=MultiMesh.TRANSFORM_3D
+			plants.mesh=world.shrubs
+			plants.instance_count=21
+			for j in plants.instance_count:
+				var size:=.53+.42*absf(sin(j*14.63+p.z))
+				var shore:=bank+Vector3(-sx*(2.68+.57*sin(j*2.52)),-.64,(j-10)*4.31)
+				plants.set_instance_transform(j,Transform3D(Basis(UP,j*2.31).scaled(Vector3(size*1.25,size*1.65,size*1.95)),shore))
+			var margin:=MultiMeshInstance3D.new()
+			margin.multimesh=plants
+			margin.visibility_range_end=76.
+			margin.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			world.chunks[c].add_child(margin)
+			for j in 4:
+				var base:=bank+Vector3(sx*2.75,0.,[-33.,-6.6,6.6,33.][j])
+				base.y=world.height(base.z)
+				g.box("kerb",base+UP*.16,Vector3(1.52,.32,4.74),Color("908c7c"))
+				g.box("brown_mud_leaves_01",base+UP*.31,Vector3(1.25,.08,4.42))
+				world.block(c,world.flat(base),Vector2(.76,2.37))
+				if j%2==0:
+					world.Neighborhood.place(world.chunks[c],"tree_tree_small_02",base+UP*.28,j+p.x,110.,1.76)
+					world.detail.beds(base+UP*.3,j+c.y,4.,Basis(UP,PI*.5))
+				else:
+					var top:=base+UP*4.65
+					g.rod("metal",base,top,.104,.066,IRON,7)
+					g.rod("metal",top,top+UP*.15,.37,.23,IRON,7)
+					g.rod("bulb",top+UP*.15,top+UP*.86,.22,.31,CREAM,7)
+					g.rod("metal",top+UP*.86,top+UP*1.17,.46,.07,IRON,7)
+					world.life.register(c,top)
+					world.detail.beds(base+UP*.3,3,3.6,Basis(UP,PI*.5))
 			var last:=Vector3.ZERO
 			var crest:=Vector3.ZERO
 			for j in 35:
@@ -254,9 +284,14 @@ func crossing(c:Vector2i,p:Vector3)->void:
 				if j%3==0:g.ball("dry_river_pebbles",toe+Vector3(sx,.19,0),.69+sin(j)*.33,CREAM,8,5,Vector3(1.,.83,1.72))
 		for j in 9:
 			var pos:=bank+Vector3(1.1*sx,0,(j-4)*11.)
+			pos.y=world.height(pos.z)
 			g.rod("stripe",pos,pos+UP*.95,.07,.062,IRON,6)
-			if j<8:g.rod("stripe",pos+UP*.9,pos+UP*.9+Vector3.BACK*11.,.048,.048,IRON,5)
+			if j<8:
+				var next:=pos+Vector3.BACK*11.
+				next.y=world.height(next.z)
+				g.rod("stripe",pos+UP*.9,next+UP*.9,.048,.048,IRON,5)
 		var rail:=p+Vector3(0,0,sx*49.8)
+		rail.y=world.height(rail.z)
 		g.box("kerb",rail-UP*.53,Vector3(87.,1.,.67),CREAM)
 		g.box("stripe",rail+UP*.53,Vector3(87.,.16,.14),IRON)
 		for j in 21:

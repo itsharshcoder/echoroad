@@ -95,7 +95,7 @@ func tick(world:Node3D,game:Node,dt:float)->void:
 			if v.dot(n)<0.:
 				v-=n*v.dot(n)*1.31
 				pose.origin+=n*(item.radius-gap.length())
-		var floor_y:float=world.height(pose.origin.z)
+		var floor_y:float=world.wheel_ground(q)
 		if pose.origin.y<=floor_y:
 			pose.origin.y=floor_y
 			v.y=-v.y*.25 if v.y< -1. else 0.

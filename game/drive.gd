@@ -515,10 +515,10 @@ func weather()->void:
 		atlas.lanes.mat.set_shader_parameter("wetness",rain)
 		atlas.lanes.mat.set_shader_parameter("evening",night*.92+golden*.25+rain*.21)
 		warning=""
-	road.show_district(motor.along)
+	if not atlas:road.show_district(motor.along)
 	road.set_weather(rain,night,golden)
 	road.route_road.set_shader_parameter("residual_water",dawn*.93 if quality>0 else 0.)
-	road.shop_lights(motor.along,night+.66*golden+.35*rain+.16*(1.-night))
+	if not atlas:road.shop_lights(motor.along,night+.66*golden+.35*rain+.16*(1.-night))
 	# Sky panorama follows the time of day: blue day sky, warm sunset, starry night.
 	var want:String=HDR
 	if night>.55:want=HDR_NIGHT
@@ -1279,10 +1279,7 @@ func _process(dt:float)->void:
 	elif mode=="garage" or mode=="home":
 		garage_angle+=dt*.34
 		driver.visible=true;fleet.visible=false
-		var radius:=8.35 if mode=="garage" else 5.65
-		camera.position=driver.position+Vector3(sin(garage_angle)*radius,2.15,cos(garage_angle)*radius)
-		camera.look_at(driver.position+Vector3.UP*.61)
-		camera.fov=52
+		showroom_camera()
 		motor_audio.volume_db=-80
 		ambience.update(rain,0,0,night,0,0.8,profile.data.audio,road.valley(motor.along)*.6)
 	if not atlas:
@@ -1292,12 +1289,36 @@ func _process(dt:float)->void:
 	if birds:
 		birds.roam(driver.position,atlas!=null,night)
 		birds.update(dt)
-	road.follow_sea(camera.position)
+	if not atlas:road.follow_sea(camera.position)
 	fleet.exposure(camera,exposure_strength() if quality==2 else 0.)
 	sea_pulse+=dt
 	update_post()
 	update_reflection()
 	if is_instance_valid(motor_audio):motor_audio.stream_paused=mode!="drive"
+
+func showroom_camera()->void:
+	var home:=mode=="home"
+	var radius:=6.3 if home else 8.35
+	var arm:=Vector3(sin(garage_angle),0.,cos(garage_angle))
+	var focus:=driver.position+Vector3.UP*.75
+	var eye:=driver.position+arm*radius+Vector3.UP*2.14
+	if atlas and atlas.obstacles.has(Atlas.tile(Atlas.flat(focus))):
+		var blocks:Array=atlas.nearby_blocks(Atlas.flat(focus))
+		for step in range(1,18):
+			var probe:=Atlas.flat(focus.lerp(eye,step/17.))
+			var blocked:=false
+			for box:Rect2 in blocks:
+				if box.grow(.23).has_point(probe):
+					blocked=true
+					break
+			if blocked:
+				eye=focus+arm*maxf(.7,radius*(step-1.)/17.)+Vector3.UP*4.6
+				break
+	camera.position=eye
+	camera.look_at(focus)
+	if home:
+		camera.look_at(focus-camera.basis.x*eye.distance_to(focus)*.32)
+	camera.fov=48. if home else 52.
 
 func finish_benchmark()->void:
 	if timings.is_empty():timings.append(1.0)
@@ -1320,6 +1341,7 @@ func lighting()->void:
 	w.environment=env
 	var sky:=Sky.new()
 	atmosphere.shader=preload("res://world/atmosphere.gdshader")
+	atmosphere.set_shader_parameter("alpine_relief",preload("res://assets/sky/alpine_relief.png"))
 	pano_ref=load(HDR)
 	atmosphere.set_shader_parameter("panorama",pano_ref)
 	sky.sky_material=atmosphere
@@ -1631,6 +1653,8 @@ func shots()->void:
 	camera.fov=52
 	await take("garage")
 	change("home")
+	garage_angle=driver.rotation.y+.78
+	showroom_camera()
 	await take("home")
 	change("pause")
 	await take("pause")
@@ -1936,6 +1960,12 @@ func shots()->void:
 	city=10
 	enter_world(-1,true)
 	await take("low_doon")
+	go_trip(true)
+	driver.position=Atlas.point(bend_site,atlas.wheel_ground(bend_site)+.004)
+	atlas.stream(bend_site)
+	motor.heading=atan2(bend_site.x-ahead_site.x,bend_site.y-ahead_site.y)
+	driver.rotation.y=motor.heading
+	await take("low_ridge")
 	release_audio()
 	# Block briefly so the audio thread finishes dropping every stopped playback before teardown.
 	OS.delay_msec(700)

@@ -657,6 +657,7 @@ func apply_quality(q:int)->void:
 	var steps:float=float([4.0,6.0,9.0][clampi(q,0,2)])
 	for m in g.weather_mats:
 		m.set_shader_parameter("pom_steps",steps)
+		m.set_shader_parameter("compact_surface",q==0)
 	for obj in small_props:
 		if obj is Label3D:
 			obj.visible=q>0 or not obj.has_meta("promenade")

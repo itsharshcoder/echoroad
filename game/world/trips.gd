@@ -94,29 +94,38 @@ func build(world:Node3D,node:Node3D,c:Vector2i,q:Vector2,zone:int)->void:
 					g.rod("metal",foot,foot+UP*1.8,.053,.053,DARK,5)
 		var grove:=MultiMesh.new()
 		grove.transform_format=MultiMesh.TRANSFORM_3D
-		grove.mesh=world.tree if world.low else world.Neighborhood.mesh("tree_pine")
-		grove.instance_count=10 if world.low else 52
+		grove.mesh=world.Neighborhood.mesh("tree_pine_far" if world.low else "tree_pine")
+		grove.instance_count=38 if world.low else 56
+		var previous_tree:=q
+		if not world.low:world.verge.prepare()
 		var used:=0
 		for j in grove.instance_count:
 			var at:=q+Vector2(rng.randf_range(-56.,56.),rng.randf_range(-56.,56.))
 			if used>0 and j%3!=0:
-				var near_tree:=grove.get_instance_transform(used-1).origin
-				at=Vector2(near_tree.x,near_tree.z)+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(4.8,10.2)
+				at=previous_tree+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(4.8,10.2)
 			if world.tile(at)!=c or not world.Settlements.vacant(world,c,at,Vector2.ONE*2.8):continue
 			if absf(lateral(at))<11. or absf(at.x-RIDGE.x)>286. or absf(at.y-RIDGE.y)>586.:continue
 			var foot:Vector3=world.point(at,level(world,at)-.62)
 			if j%9==0:
-				g.ball("gravel",foot,rng.randf_range(2.1,4.3),Color("96877b"),7,4,Vector3(1.,1.3,1.))
-				world.block(c,at,Vector2.ONE*2.2)
+				var stone:=rng.randf_range(2.1,3.4)
+				if world.low:g.ball("boulder",foot,stone,Color("bdb1a1"),7,4,Vector3(1.,.92,1.))
+				else:world.verge.add("rock",foot,j+at.y,stone)
+				world.block(c,at,Vector2.ONE*stone*.89)
 			else:
 				var size:=rng.randf_range(.83,1.93)
 				grove.set_instance_transform(used,Transform3D(Basis(UP,rng.randf()*TAU).scaled(Vector3.ONE*size),foot))
 				world.block(c,at,Vector2.ONE*.31)
 				used+=1
+				previous_tree=at
+		if not world.low:
+			var prior_reach:float=world.verge.reach
+			world.verge.reach=122.
+			world.verge.flush(node)
+			world.verge.reach=prior_reach
 		grove.visible_instance_count=used
 		var forest:=MultiMeshInstance3D.new()
 		forest.multimesh=grove
-		forest.visibility_range_end=82. if world.low else 164.
+		forest.visibility_range_end=131. if world.low else 164.
 		node.add_child(forest)
 		if not world.low:world.Neighborhood.lod(forest)
 		world.undergrowth(node,c,grove,used,true)

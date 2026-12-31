@@ -160,3 +160,5 @@ Expanded the atlas bounds to 8.4 × 10.8 km and the built area of Doonpur to 1.9
 - Barlow Medium, Bold and Barlow Condensed Bold Italic from https://github.com/google/fonts/tree/main/ofl/barlow and https://github.com/google/fonts/tree/main/ofl/barlowcondensed. SIL Open Font License 1.1 copies are in game/ui/fonts.
 - Baked single-channel ground masks per 120 m block. Shared streamed texture on main streets, market lanes and reserve roads. Existing PBR occlusion for coastal scenery. Cliff normal, roughness and AO reuse the existing coast_land_rocks_01 maps.
 - Surface detail is camera-dependent. Physics stays at 60 Hz. Automatic graphics use sustained frame times and late frames. Explicit low settings keep the existing geometry limits. Phone verification is independent of CI.
+
+- Original alpine_relief.png stores periodic horizon elevation, slope variation and valley depth in RGB. The sky shader samples this data for three parallax ranges. Waterfront planting and lighting use the same streaming cells as the banks. Low uses fixed eight-triangle distant pines on the pass, dominant-axis texture sampling in the distance and no parallax march.

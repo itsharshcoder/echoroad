@@ -645,7 +645,7 @@ func menu()->void:
 	var data:Dictionary=game.profile.data
 	var run:RefCounted=game.run
 	var mode:String=game.mode
-	draw_rect(Rect2(0,0,W,H),Color("0d121919") if mode=="garage" else Color("080d13d7"))
+	draw_rect(Rect2(0,0,W,H),Color("0d121919") if mode in ["garage","home"] else Color("080d13d7"))
 	if mode=="atlas":
 		atlas_menu(x,y)
 		return
