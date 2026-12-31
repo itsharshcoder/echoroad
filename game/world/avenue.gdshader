@@ -9,6 +9,7 @@ uniform float wetness;
 uniform float evening;
 #include "res://world/road_surface.gdshaderinc"
 #include "res://world/ground_contact.gdshaderinc"
+#include "res://world/street_mirror.gdshaderinc"
 varying vec2 p;
 // Large patches follow the land rather than resetting at streaming seams.
 float patch_hash(vec2 v){
@@ -125,4 +126,5 @@ void fragment(){
 	AO=clamp(ao*(1.-.23*shade)*(1.-.56*contact),.23,1.);
 	AO_LIGHT_AFFECT=.19;
 	asphalt_finish(p*.18,1.-curb,wetness,mat3(VIEW_MATRIX),length(VERTEX),NORMAL,ROUGHNESS,ALBEDO);
+	street_reflection((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,VIEW,NORMAL,1.-curb,length(VERTEX),ROUGHNESS,ALBEDO,EMISSION);
 }

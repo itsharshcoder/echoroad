@@ -173,6 +173,17 @@ func ball(k:String,c:Vector3,r:float,tint:Color=Color.WHITE,seg:int=10,rings:int
 			var p11:=c+Vector3(sin(a1)*cos(b1),cos(a1),sin(a1)*sin(b1))*r*scale
 			quad(k,p00,p10,p11,p01,tint)
 
+# Isolate reflective pavement without removing the rest of the district from layer 4.
+func finish_pavement(parent:Node3D,key:String)->void:
+	var surface:SurfaceTool=batches[key]
+	batches.erase(key)
+	var pavement:=MeshInstance3D.new()
+	pavement.name="Pavement"
+	pavement.mesh=surface.commit()
+	pavement.layers=1
+	pavement.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(pavement)
+
 func finish(parent: Node3D, label:String, collidable:bool=false) -> MeshInstance3D:
 	var mesh:=ArrayMesh.new()
 	for k in batches:

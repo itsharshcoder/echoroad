@@ -343,6 +343,7 @@ func apply_quality(override_tier:int=-1)->void:
 	air.quality(quality)
 	road.route_road.set_shader_parameter("mirror_active",false)
 	road.route_road.set_shader_parameter("mirror_tex",null)
+	if atlas:set_street_mirror(false,Projection.IDENTITY)
 	clear_water_capture()
 	refl_on=quality>=1
 	refl_viewport.size=Vector2i(800,450) if ultra else (Vector2i(480,270) if quality==2 else Vector2i(192,108))
@@ -1191,6 +1192,12 @@ func clear_water_capture()->void:
 		surface.set_shader_parameter("reflect_banks",false)
 		surface.set_shader_parameter("bank_image",null)
 
+func set_street_mirror(active:bool,projection:Projection)->void:
+	for mat:ShaderMaterial in [atlas.asphalt,atlas.lanes.mat]:
+		mat.set_shader_parameter("street_active",active)
+		mat.set_shader_parameter("street_image",refl_viewport.get_texture() if active else null)
+		if active:mat.set_shader_parameter("street_projection",projection)
+
 func update_reflection()->void:
 	if not refl_on or not is_instance_valid(driver):return
 	if not review:
@@ -1211,6 +1218,7 @@ func update_reflection()->void:
 	var river_view:=atlas!=null and absf(xf.origin.x-2580.)<133. and absf(xf.origin.z+4800.)<445.
 	var ocean_view:=atlas==null and quality==2 and not wet and mode in ["drive","photo"] and road.frac(motor.along)<.38
 	var water_view:=river_view or ocean_view
+	var street:=atlas!=null and not water_view and rain>.18 and mode in ["drive","photo"]
 	refl_cam.far=(94. if quality==2 else 64.) if atlas and not water_view else 185.
 	if water_view:
 		var plane:=Atlas.height(xf.origin.z)-1.94 if river_view else road.sea_y
@@ -1219,9 +1227,16 @@ func update_reflection()->void:
 		refl_cam.global_transform=Transform3D(Basis.looking_at(fwd.bounce(Vector3.UP),up.bounce(Vector3.UP)),origin)
 		refl_cam.cull_mask=4
 		refl_cam.fov=camera.fov
-	elif wet:
-		var normal:=road.crossroad(motor.along).cross(road.tangent(motor.along)).normalized()
-		var base:=road.pos(motor.along)
+	elif wet or street:
+		var normal:=Vector3.UP
+		var base:=Vector3.ZERO
+		if street:
+			var z:=xf.origin.z
+			base=Vector3(xf.origin.x,Atlas.height(z),z)
+			normal=Vector3(0.,2.,Atlas.height(z-1.)-Atlas.height(z+1.)).normalized()
+		else:
+			normal=road.crossroad(motor.along).cross(road.tangent(motor.along)).normalized()
+			base=road.pos(motor.along)
 		origin=xf.origin-normal*2.*normal.dot(xf.origin-base)
 		refl_cam.global_transform=Transform3D(Basis.looking_at(fwd.bounce(normal),up.bounce(normal)),origin)
 		refl_cam.cull_mask=4
@@ -1242,6 +1257,7 @@ func update_reflection()->void:
 	var tex:=refl_viewport.get_texture()
 	road.route_road.set_shader_parameter("mirror_active",wet)
 	road.route_road.set_shader_parameter("mirror_tex",tex if wet else null)
+	if atlas:set_street_mirror(street,rp)
 	if wet:road.route_road.set_shader_parameter("mirror_matrix",rp)
 	clear_water_capture()
 	if water_view:
@@ -1250,8 +1266,8 @@ func update_reflection()->void:
 		surface.set_shader_parameter("bank_image",tex)
 		surface.set_shader_parameter("reflect_banks",true)
 	for m in driver.coatings:
-		m.set_shader_parameter("use_planar",not wet and not water_view)
-		m.set_shader_parameter("reflection_tex",null if wet or water_view else tex)
+		m.set_shader_parameter("use_planar",not wet and not street and not water_view)
+		m.set_shader_parameter("reflection_tex",null if wet or street or water_view else tex)
 		m.set_shader_parameter("reflection_matrix",rp)
 	refl_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
@@ -1755,6 +1771,10 @@ func shots()->void:
 	city=4
 	enter_world(1,true)
 	await take("open_world")
+	world_time=448.
+	await take("wet_avenue")
+	if not atlas.asphalt.get_shader_parameter("street_active"):push_error("Missing wet avenue capture")
+	world_time=140.
 	change("atlas")
 	await take("regions")
 	change("photo")
@@ -1794,6 +1814,13 @@ func shots()->void:
 	if not road.river_mat.get_shader_parameter("reflect_banks"):push_error("Missing river capture")
 	world_time=536.
 	await take("river_lights")
+	change("drive")
+	for side:float in [-1.,1.]:
+		world_time=140. if side<0. else 570.
+		motor.heading=side*PI*.5
+		driver.transform=Transform3D(Basis(Vector3.UP,motor.heading),Atlas.surface(Atlas.centre(11)+Vector2(180.+side*65.,side*2.),.004))
+		atlas.stream(Atlas.flat(driver.position))
+		await take("bridge_west" if side<0. else "bridge_east")
 	world_time=140.
 	city=9
 	enter_world(-1,true)

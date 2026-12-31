@@ -235,13 +235,19 @@ func spire(p:Vector3,n:int)->void:
 		g.rod("stripe",p+UP*8.,p+UP*15.,3.,.08,copper,20)
 
 func crossing(c:Vector2i,p:Vector3)->void:
+	# Match the 100 m strip between the two decks, including its linear grade.
+	var south:float=world.height(p.z+50.)
+	var north:float=world.height(p.z-50.)
+	var grade:=(south-north)*.01
+	var slope:=Basis(Vector3.RIGHT,UP,Vector3(0.,grade,1.))
+	p.y=(north+south)*.5
 	# Bridge decks at both tile seams. Stepped stone banks contain the river.
 	for side in [-1.,1.]:
 		var sx:=float(side)
 		var bank:=p+Vector3(43*sx,0,0)
 		world.block(c,Vector2(bank.x-sx*24.,bank.z),Vector2(24.,49.))
 		for j in 7:
-			g.box("kerb",bank-Vector3.RIGHT*(sx*j*1.27)-UP*(.28+j*.42),Vector3(1.36,.56,100.),CREAM)
+			g.box("kerb",bank-Vector3.RIGHT*(sx*j*1.27)-UP*(.28+j*.42),Vector3(1.36,.56,100.),CREAM,slope)
 		if not world.low:
 			var plants:=MultiMesh.new()
 			plants.transform_format=MultiMesh.TRANSFORM_3D
@@ -250,6 +256,7 @@ func crossing(c:Vector2i,p:Vector3)->void:
 			for j in plants.instance_count:
 				var size:=.53+.42*absf(sin(j*14.63+p.z))
 				var shore:=bank+Vector3(-sx*(2.68+.57*sin(j*2.52)),-.64,(j-10)*4.31)
+				shore.y+=grade*(shore.z-p.z)
 				plants.set_instance_transform(j,Transform3D(Basis(UP,j*2.31).scaled(Vector3(size*1.25,size*1.65,size*1.95)),shore))
 			var margin:=MultiMeshInstance3D.new()
 			margin.multimesh=plants
@@ -258,12 +265,12 @@ func crossing(c:Vector2i,p:Vector3)->void:
 			world.chunks[c].add_child(margin)
 			for j in 4:
 				var base:=bank+Vector3(sx*2.75,0.,[-33.,-6.6,6.6,33.][j])
-				base.y=world.height(base.z)
-				g.box("kerb",base+UP*.16,Vector3(1.52,.32,4.74),Color("908c7c"))
-				g.box("brown_mud_leaves_01",base+UP*.31,Vector3(1.25,.08,4.42))
+				base.y=p.y+grade*(base.z-p.z)
+				g.box("kerb",base+UP*.16,Vector3(1.52,.32,4.74),Color("908c7c"),slope)
+				g.box("brown_mud_leaves_01",base+UP*.31,Vector3(1.25,.08,4.42),Color.WHITE,slope)
 				world.block(c,world.flat(base),Vector2(.76,2.37))
 				if j%2==0:
-					world.Neighborhood.place(world.chunks[c],"tree_tree_small_02",base+UP*.28,j+p.x,110.,1.76)
+					# Keep the river sightline open from both promenades.
 					world.detail.beds(base+UP*.3,j+c.y,4.,Basis(UP,PI*.5))
 				else:
 					var top:=base+UP*4.65
@@ -278,17 +285,19 @@ func crossing(c:Vector2i,p:Vector3)->void:
 			for j in 35:
 				var toe:=bank+Vector3(-sx*(9.+1.65*sin(j*.83)+1.27*sin(j*.47+p.z)),-2.22,(j-17)*2.88)
 				var lip:=bank+Vector3(-sx*3.3,-.88,toe.z-bank.z)
+				toe.y+=grade*(toe.z-p.z)
+				lip.y+=grade*(lip.z-p.z)
 				if j>0:g.quad("dry_river_pebbles",last,crest,lip,toe)
 				last=toe
 				crest=lip
 				if j%3==0:g.ball("dry_river_pebbles",toe+Vector3(sx,.19,0),.69+sin(j)*.33,CREAM,8,5,Vector3(1.,.83,1.72))
 		for j in 9:
 			var pos:=bank+Vector3(1.1*sx,0,(j-4)*11.)
-			pos.y=world.height(pos.z)
+			pos.y=p.y+grade*(pos.z-p.z)
 			g.rod("stripe",pos,pos+UP*.95,.07,.062,IRON,6)
 			if j<8:
 				var next:=pos+Vector3.BACK*11.
-				next.y=world.height(next.z)
+				next.y=p.y+grade*(next.z-p.z)
 				g.rod("stripe",pos+UP*.9,next+UP*.9,.048,.048,IRON,5)
 		var rail:=p+Vector3(0,0,sx*49.8)
 		rail.y=world.height(rail.z)

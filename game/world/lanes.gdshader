@@ -6,6 +6,7 @@ uniform float wetness;
 uniform float evening;
 #include "res://world/road_surface.gdshaderinc"
 #include "res://world/ground_contact.gdshaderinc"
+#include "res://world/street_mirror.gdshaderinc"
 varying vec2 world;
 void vertex(){world=VERTEX.xz;}
 void fragment(){
@@ -51,4 +52,5 @@ void fragment(){
 	float bay=abs(mod(depth,12.)-6.);
 	float spill=exp(-.17*pow(abs(main_dist-width-2.8),2.)-.056*bay*bay);
 	EMISSION=vec3(.92,.53,.24)*spill*evening*(.24+wetness*.26)*(.45+stone.r)*open;
+	street_reflection((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,VIEW,NORMAL,1.-path,length(VERTEX),ROUGHNESS,ALBEDO,EMISSION);
 }

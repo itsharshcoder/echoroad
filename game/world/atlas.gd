@@ -356,6 +356,7 @@ func build_cell(c:Vector2i)->void:
 		front.visibility_range_end_margin=10.
 	if city and not (low or old_town or garden_lane or river or lot):streets.pavement(p)
 	ground(q,city,lot,river,residential)
+	if not low and not river:g.finish_pavement(node,"avenue")
 	if river:
 		# Keep the sampling surface out of its own reflection capture.
 		var bank:=g.finish(node,"Waterline")

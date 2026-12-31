@@ -129,6 +129,7 @@ func build(world:Node3D,node:Node3D,c:Vector2i,hub:Vector2,n:int,rel:Vector2)->v
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=c.x*743+c.y*239+n*11
 	ground(world,hub,n,side,start)
+	if not world.low:g.finish_pavement(node,"lanes")
 	# Leave the alley at 66 m and the cross street at 60 m driveable.
 	for j in 4:
 		var d:=start+22.5+j*23.+(6. if j>=2 else 0.)

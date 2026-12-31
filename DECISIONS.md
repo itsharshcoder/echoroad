@@ -162,3 +162,9 @@ Expanded the atlas bounds to 8.4 × 10.8 km and the built area of Doonpur to 1.9
 - Surface detail is camera-dependent. Physics stays at 60 Hz. Automatic graphics use sustained frame times and late frames. Explicit low settings keep the existing geometry limits. Phone verification is independent of CI.
 
 - Original alpine_relief.png stores periodic horizon elevation, slope variation and valley depth in RGB. The sky shader samples this data for three parallax ranges. Waterfront planting and lighting use the same streaming cells as the banks. Low uses fixed eight-triangle distant pines on the pass, dominant-axis texture sampling in the distance and no parallax march.
+
+## River approaches and rainy streets
+
+- Low beds preserve the view across Shivghat. Bank steps, planting and handrails follow the same grade as the rendered shore strip.
+- In rain on Medium and High, project the existing reflection viewport onto district asphalt and market lanes. Water keeps priority near the river. Pavement uses layer 1 to avoid sampling itself in the layer 4 capture. The local tangent plane is approximate on changing grades. Paint falls back to its sky lighting while the viewport serves roads or water.
+- Keep the original bridge views, add both chase approaches and capture wet_avenue from the open_world viewpoint. No new art dependencies.
