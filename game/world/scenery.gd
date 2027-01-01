@@ -100,6 +100,7 @@ func foliage_meshes()->void:
 			if side<0 and random.randf()<.45:continue
 		if town:x=side*random.randf_range(11.85,12.9)
 		if absf(x-road.bypass(d))<6.5 or (d<131. and x>-20. and x<29.):continue
+		if x>0. and absf(d-road.EXIT_D)<8.:continue
 		var p:Vector3=road.land(d,x)
 		if p.y<-.85:continue
 		var size:=random.randf_range(.72,1.5)
@@ -144,6 +145,7 @@ func foliage_meshes()->void:
 		if road.is_town(d) and absf(x)<12.2:continue
 		if absf(x-road.bypass(d))<4.6:continue
 		if road.valley(d)>.3 and x<0.0:continue
+		if x>0. and absf(d-road.EXIT_D)<8.:continue
 		var p:Vector3=road.land(d,x)
 		if p.y<-0.55:continue
 		var sc:=random.randf_range(.45,1.25)
@@ -156,6 +158,7 @@ func foliage_meshes()->void:
 		var d:float=road.length*random.randf_range(.069,.382)
 		var x:float=-random.randf_range(9.1,12.4) if i%2==0 else random.randf_range(13.,40.)
 		if absf(x-road.bypass(d))<6.:continue
+		if x>0. and absf(d-road.EXIT_D)<8.:continue
 		var p:Vector3=road.land(d,x)
 		var sc:=random.randf_range(.28,.86)
 		var xf:=Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3(sc*1.7,sc*.82,sc*1.5)),p-Vector3.UP*.17)
@@ -165,6 +168,7 @@ func foliage_meshes()->void:
 		var d:float=road.length*random.randf_range(.062,.395)
 		var x:float=random.randf_range(-13.2,-9.0) if random.randf()<.55 else random.randf_range(8.9,13.0)
 		if absf(x-road.bypass(d))<4.8:continue
+		if x>0. and absf(d-road.EXIT_D)<8.:continue
 		var p:Vector3=road.land(d,x)
 		var sc:=random.randf_range(.5,1.35)
 		var xf:=Transform3D(Basis(Vector3.UP,random.randf()*TAU).scaled(Vector3.ONE*sc),p)
@@ -190,6 +194,7 @@ func foliage_meshes()->void:
 		var along:=fringe.randf_range(136.,n-15.)
 		if road.is_town(along):continue
 		var gap:=fringe.randf_range(13.,31.)*(1. if j%2 else -1.)
+		if absf(along-road.EXIT_D)<12.:continue
 		if absf(gap-road.bypass(along))<7. or (gap<0. and road.valley(along)>.1):continue
 		for k in 4:
 			var root:Vector3=road.land(along+fringe.randf_range(-2.,2.),gap+fringe.randf_range(-1.,1.))
@@ -222,6 +227,7 @@ func cedar_groves()->void:
 			var d:=along+forest.randfn(0,12)
 			var x:=offset+forest.randfn(0,6)
 			if (x<13. and x>-41.) or absf(x-road.bypass(d))<8.:continue
+			if x>0. and absf(d-road.EXIT_D)<8.:continue
 			var p:Vector3=road.land(d,x)
 			var size:=forest.randf_range(.49,1.19)
 			var scale_x:=size*forest.randf_range(.81,1.37)

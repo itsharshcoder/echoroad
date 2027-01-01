@@ -253,6 +253,7 @@ func verify()->void:
 	game.command("map")
 	check(game.mode=="atlas","coastal map shows regions")
 	game.command("map")
+	game.race_started=true
 	m.place(road.EXIT_D,87.)
 	m.velocity=road.crossroad(road.EXIT_D)*14.
 	m.heading=atan2(-m.velocity.x,-m.velocity.z)
@@ -270,6 +271,30 @@ func verify()->void:
 	game.start(-1)
 	game.begin_drive()
 	check(game.atlas.goal==game.Atlas.BRIDGE and game.city==11,"start facing Shivghat bridge")
+	var eastbound:Vector3=m.car.position
+	m.velocity=Vector3.RIGHT*17.
+	for frame in 780:
+		m.tick(1./60.,Vector3(0.,1.,0.),false,false)
+		if m.car.position.x>2665.:break
+	check(m.car.position.x>2665. and absf(m.car.position.z-eastbound.z)<1. and m.hits==0,"cross Shivghat bridge on the road")
+	for direction in [-1.,1.]:
+		m.car.position=eastbound
+		m.heading=-PI*.5
+		m.velocity=Vector3.RIGHT*11.
+		m.steer=0.
+		m.yaw_rate=0.
+		for frame in 30:m.tick(1./60.,Vector3(direction,0.,0.),false,false)
+		check((m.car.position.z-eastbound.z)*direction>.24,"manual steering response "+str(direction))
+	for origin in 12:
+		for target in 12:
+			var source:Vector2=game.Atlas.centre(origin)
+			var destination:Vector2=game.Atlas.centre(target)
+			var route:PackedVector2Array=game.atlas.roads.directions(game.atlas,source,destination)
+			check(route[-1]==destination,"connected cities %d to %d"%[origin,target])
+			for j in range(1,route.size()):
+				if route[j-1].distance_to(route[j])>120.1:
+					check(false,"gap in highway")
+					break
 	game.start(-1)
 	game.command("explore")
 	check(game.atlas!=null and m.free_map!=null and not road.visible,"open world entry")

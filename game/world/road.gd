@@ -175,6 +175,7 @@ func valley_land(d:float,x:float)->float:
 
 # Surface grip multiplier for the tyre model.
 func surface_grip(d:float,x:float)->float:
+	if absf(d-EXIT_D)<5.5 and x>7.7:return 1.
 	if absf(x)>7.7:
 		var path:=bypass(d)
 		if absf(x-path)<3.9:return 1.0
@@ -185,6 +186,7 @@ func surface_grip(d:float,x:float)->float:
 	return 1.0
 
 func surface_name(d:float,x:float)->String:
+	if absf(d-EXIT_D)<5.5 and x>7.7:return "asphalt"
 	if absf(x)>7.7:
 		var path:=bypass(d)
 		if absf(x-path)<3.9:return "asphalt"
@@ -313,7 +315,7 @@ func build()->void:
 			elif not town and not on_bypass and valley(d)<.5:
 				strip("kerb",d,e,7.8*s,8.55*s,-.015,-.16)
 				# Short guardrail sections protect the steeper inland cuts.
-				if s<0. or i%36>=10:continue
+				if s<0. or i%60>=6:continue
 				solid(pos((d+e)*.5,7.61*s),Vector2(.08,step*.51),orient((d+e)*.5))
 				if i%2==0:
 					var post:=pos(d,7.62*s,.34)
@@ -487,7 +489,7 @@ func valley_banks(step:float)->void:
 
 # Collidable right-side slope so the car can leave the tarmac and roll into the valley.
 func valley_slope_collision()->void:
-	var xs:Array[float]=[7.9,9.0,10.4,12.2,14.5,17.2,20.4,24.0,28.0,32.0,36.0]
+	var xs:Array[float]=[7.9,9.0,10.4,12.2,14.5,17.2,20.4,24.0,28.0,32.0,36.0,42.,50.,58.,68.,79.,91.,104.,118.,131.7]
 	var step:=2.1
 	var n:=ceili(length/step)
 	for i in n:
@@ -613,7 +615,7 @@ func build_exit()->void:
 		var x:=7.6+i*2.
 		var h:=exit_grade(x)+.028
 		var end_h:=exit_grade(x+2.)+.028
-		strip("tar",EXIT_D-5.5,EXIT_D+5.5,x,x+2.,h,end_h, .5,2.75)
+		strip("asphalt",EXIT_D-5.5,EXIT_D+5.5,x,x+2.,h,end_h, .5,2.75)
 		if i%3==0:strip("white",EXIT_D-.075,EXIT_D+.075,x,x+2.,h+.018,end_h+.018)
 		for side in [-5.2,5.2]:
 			strip("white",EXIT_D+side,EXIT_D+side+.12,x,x+2.,h+.016,end_h+.016)
@@ -622,11 +624,17 @@ func build_exit()->void:
 		var sign_post:=Label3D.new()
 		sign_post.position=pos(EXIT_D-side*10.,8.6,2.65)
 		sign_post.basis=orient(EXIT_D).rotated(Vector3.UP,0. if side>0. else PI)
+		var frame:=sign_post.basis
+		var board:=sign_post.position
+		g.box("metal",board-Vector3.UP*1.6,Vector3(.14,3.3,.14),Color.WHITE,frame)
+		g.box("sign",board,Vector3(5.8,1.14,.16),Color("125964"),frame)
+		sign_post.position+=frame.z*.096
 		sign_post.text="PINECREST   >" if side>0. else "<   PINECREST"
 		sign_post.font_size=52
 		sign_post.pixel_size=.012
 		sign_post.visibility_range_end=90.
 		add_child(sign_post)
+	g.finish(self,"Descent signs")
 
 func build_barriers()->void:
 	obstacles=barrier(.47*length,3.5)

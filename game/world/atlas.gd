@@ -213,6 +213,7 @@ func set_detail(reduced:bool,q:Vector2)->void:
 	chunks.clear()
 	life.anchors.clear()
 	obstacles.clear()
+	sidewalks.clear()
 	contacts.cells.clear()
 	forecourts.clear()
 	last=Vector2i(999,999)
@@ -221,8 +222,8 @@ func set_detail(reduced:bool,q:Vector2)->void:
 # Prebuild one hidden tile per interval, closest to the predicted lane first.
 # Limit speculative work to a single extra row, including after sharp turns.
 func anticipate(pos:Vector2,velocity:Vector2)->void:
-	if velocity.length_squared()<100. or chunks.size()>=30 or tile(pos)!=last:return
-	var future:=tile(pos+velocity*.66)
+	if velocity.length_squared()<4. or chunks.size()>=34 or tile(pos)!=last:return
+	var future:=tile(pos+velocity*.85+velocity.normalized()*12.)
 	var delta:=future-last
 	if delta==Vector2i.ZERO:return
 	if absf(velocity.x)>absf(velocity.y) and delta.x!=0:delta.y=0
@@ -252,6 +253,7 @@ func stream(q:Vector2)->void:
 			chunks.erase(c)
 			life.anchors.erase(c)
 			obstacles.erase(c)
+			sidewalks.erase(c)
 			forecourts.erase(c)
 	for x in range(-radius,radius+1):
 		for z in range(-radius,radius+1):
@@ -263,7 +265,7 @@ func stream(q:Vector2)->void:
 func block(c:Vector2i,q:Vector2,s:Vector2)->void:
 	obstacles[c].append(Rect2(q-s,s*2.))
 
-func signboard(parent:Node,p:Vector3,title:String,side:float=0.)->void:
+func signboard(parent:Node,p:Vector3,title:String,side:float=0.)->Label3D:
 	var label:=Label3D.new()
 	label.text=title.to_upper()
 	label.position=p
@@ -274,6 +276,7 @@ func signboard(parent:Node,p:Vector3,title:String,side:float=0.)->void:
 	label.modulate=Color("fff1cc")
 	label.visibility_range_end=54.
 	parent.add_child(label)
+	return label
 
 func line(p:Vector3,w:float,d:float,tint:Color=Color.WHITE)->void:
 	var a:=Vector3.RIGHT*w*.5
@@ -370,15 +373,26 @@ func build(c:Vector2i)->void:
 	if not low:detail.flush(chunks[c])
 	contacts.bake(c,obstacles[c])
 
+# A two-post route board on the verge. Keep the same footprint for the
+# visible supports and the collision grid, including on reduced detail.
+func route_board(node:Node3D,c:Vector2i,site:Vector2,angle:float,title:String)->void:
+	var frame:=Basis(UP,angle)
+	var p:=surface(site,3.)
+	for s in [-1.,1.]:
+		var post:Vector3=p+frame.x*s*2.2
+		g.box("stripe",post-UP*1.84,Vector3(.14,3.8,.14),Color("727d80"))
+		block(c,flat(post),Vector2.ONE*.1)
+	g.box("stripe",p,Vector3(6.5,1.4,.14),Color("e1eee7"),frame)
+	g.box("stripe",p+frame.z*.085,Vector3(6.35,1.26,.05),Color("096363"),frame)
+	var face:=signboard(node,p+frame.z*.14,title,angle)
+	face.pixel_size=.008
+	face.visibility_range_end=96.
+
 func build_cell(c:Vector2i)->void:
 	var node:=Node3D.new()
 	add_child(node)
 	chunks[c]=node
 	sidewalks.erase(c)
-	if c==tile(COAST_EXIT+Vector2(30.,10.)):
-		signboard(node,surface(COAST_EXIT+Vector2(30.,10.),3.),"Coastal highway   30 m",PI*.5)
-	if c==tile(BRIDGE-Vector2(210.,-10.)):
-		signboard(node,surface(BRIDGE-Vector2(210.,-10.),3.),"Shivghat bridge",-PI*.5)
 	obstacles[c]=[]
 	forecourts[c]=[]
 	var q:=Vector2(c)*CELL+Vector2(60,60)
@@ -403,6 +417,16 @@ func build_cell(c:Vector2i)->void:
 		lanes.build(self,node,c,hub,n,local)
 		return
 	var lot:=rel==Vector2(60,60)
+	if c==tile(COAST_EXIT+Vector2(30.,14.)):
+		route_board(node,c,COAST_EXIT+Vector2(30.,14.),PI*.5,"Coast  /  30 m")
+	elif c==tile(BRIDGE-Vector2(210.,-10.)):
+		route_board(node,c,BRIDGE-Vector2(210.,-10.),-PI*.5,"Shivghat Bridge")
+	elif not city and absf(rel.x)==660. and rel.y==60. and n!=10:
+		var dir:=signf(rel.x)
+		route_board(node,c,centre(n)+Vector2(dir*648.,14.),dir*PI*.5,NAMES[n]+"  /  650 m")
+	elif not city and absf(rel.y)==660. and rel.x==60. and n!=10:
+		var dir:=signf(rel.y)
+		route_board(node,c,centre(n)+Vector2(14.,dir*648.),0. if dir>0. else PI,NAMES[n]+"  /  650 m")
 	var old_town:=n==10 and absf(rel.x)<480. and absf(rel.y)<480. and not lot
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=9881+c.x*2113+c.y
@@ -747,7 +771,10 @@ func finish_job(game:Node,won:bool,reason:String="")->void:
 		if not game.review:game.profile.save()
 		game.notify("Finished   +%d HM   •   Garage to upgrade"%payout,4.)
 		game.sfx.play("chime",-3.)
-	elif won:game.notify(PLACES[destination])
+	elif won:
+		if goal==BRIDGE:game.notify("Shivghat Bridge    /    M   Choose your next drive")
+		elif goal==COAST_EXIT:game.notify("Continue west to Coastal Highway")
+		else:game.notify(PLACES[destination])
 	else:game.notify(reason,3.)
 	if trial and task==4:
 		m.car.position.y=height(m.car.position.z)+.004
@@ -787,40 +814,10 @@ func aim()->void:
 
 func parking()->bool:return task==0 or (task==3 and stage==1)
 
-# Connect the street beneath the car to an arterial and the destination court.
+var roads:=preload("res://world/routes.gd").new()
 func navigation(q:Vector2)->PackedVector2Array:
-	var path:=PackedVector2Array([q])
-	if task>=0 or q.distance_to(goal)<75.:
-		path.append(goal)
-		return path
-	var n:=nearest(q)
-	var local:=(q-centre(n)).abs()
-	var grid:=120. if maxf(local.x,local.y)<radius(n) else 600.
-	var cross:=q.snapped(Vector2.ONE*grid)
-	var hub:=Lanes.origin(self,n)
-	var horizontal:=absf(cross.y-q.y)<absf(cross.x-q.x)
-	var end:=goal if goal==BRIDGE or goal==COAST_EXIT else centre(destination)+Vector2(60.,0.)
-	if horizontal:
-		path.append(Vector2(q.x,cross.y))
-		if absf(cross.y-end.y)>10.:
-			var x:=snappedf(q.x,600.)
-			if x==hub.x and end.y<hub.y and cross.y>=hub.y:x+=600. if x<3000. else -600.
-			path.append(Vector2(x,cross.y))
-			path.append(Vector2(x,end.y))
-	else:
-		var z:=snappedf(q.y,600.)
-		if cross.x==hub.x and q.y<hub.y and q.y>hub.y-240.:
-			for j in range(ceili((hub.y-q.y)/8.),0,-1):
-				path.append(hub+Vector2(Lanes.bend(n,j*8.),-j*8.))
-		else:path.append(Vector2(cross.x,q.y))
-		path.append(Vector2(cross.x,z))
-		if z!=end.y:
-			var x:=snappedf(end.x,600.)+600.
-			path.append(Vector2(x,z))
-			path.append(Vector2(x,end.y))
-	path.append(end)
-	if end!=goal:path.append(goal)
-	return path
+	if task>=0:return PackedVector2Array([q,goal])
+	return roads.directions(self,q,goal)
 
 func summary(q:Vector2)->String:
 	var d:=q.distance_to(goal)

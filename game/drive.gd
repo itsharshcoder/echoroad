@@ -361,7 +361,7 @@ func apply_render_budget(rapid:bool,pressure:bool)->void:
 	var full:=quality==2 and not lean
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if full else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance=(146. if ultra else 118.) if full else (46. if lean else 60.)
-	var size:=Vector2i(800,450) if ultra else (Vector2i(480,270) if quality==2 else Vector2i(192,108))
+	var size:=Vector2i(576,324) if ultra else (Vector2i(384,216) if quality==2 else Vector2i(192,108))
 	if lean:size=Vector2i(320,180) if quality==2 and not pressure else Vector2i(160,90)
 	if refl_viewport.size!=size:
 		refl_viewport.size=size
@@ -509,6 +509,7 @@ func cross_region()->bool:
 		city=0
 		enter_world(-1,true,false,Atlas.COAST_EXIT+Vector2(5.,Road.EXIT_D-motor.along))
 		notify("Pinecrest    /    M   World Map",3.)
+	race_started=true
 	motor.velocity=-driver.basis.z*speed
 	motor.speed=speed
 	chasing=motor.heading
@@ -772,7 +773,7 @@ func command(k:String)->void:
 		else:garage_note="Already fully upgraded"
 		hud.queue_redraw()
 		return
-	if k=="map" or (k=="back" and mode=="atlas"):
+	if (k=="map" and mode in ["drive","atlas","pause","home","map"]) or (k=="back" and mode=="atlas"):
 		if mode=="atlas":command("resume")
 		else:change("atlas")
 		return
@@ -1518,7 +1519,7 @@ func update_reflection()->void:
 			var now:=Time.get_ticks_usec()
 			if now<next_capture:return
 			var rate:=30 if quality==2 and not high_refresh else 20
-			if capture_pressure:rate=12
+			if capture_pressure:rate=18
 			if mode=="drive" and absf(motor.speed)<.5:rate=mini(rate,10)
 			next_capture=now+int(1000000./rate)-1000
 		elif absf(motor.speed)<.25 and Engine.get_process_frames()%2!=0:return

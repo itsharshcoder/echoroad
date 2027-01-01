@@ -396,6 +396,12 @@ func draw_map(center:Vector2,r:float,full:bool)->void:
 		path.append(center+local)
 	draw_polyline(path,Color("577f8e99"),20,true)
 	draw_polyline(path,WHITE,4,true)
+	if not full and absf(state.along-route.EXIT_D)<140.:
+		var fork:Vector3=route.pos(route.EXIT_D,0.)-game.driver.position
+		var end:Vector3=route.pos(route.EXIT_D,90.)-game.driver.position
+		var tip:=Vector2(end.x,end.z).rotated(state.heading)*r/154
+		street_segment(center,Vector2(fork.x,fork.z).rotated(state.heading)*r/154,tip,4.,GOLD)
+		if tip.length()<r-6.:draw_circle(center+tip,5.,GOLD)
 	for route_path in route.settings.bypasses:
 		var pts:=PackedVector2Array()
 		for i in 17:
@@ -435,13 +441,26 @@ func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 		draw_rect(land.grow(i),Color("5fd5d530"),false,1.)
 	draw_rect(land.grow(3.),Color("7fc6bc"))
 	draw_rect(land,Color("24453e"))
+	# Elevation bands on the northern escarpment.
+	for z in range(-6600,-3600,120):
+		var rise:=Region.height(z)/130.
+		draw_rect(Rect2(Vector2(land.position.x,zero.y+z*scale_map.y),Vector2(land.size.x,120.*scale_map.y+.5)),Color("24453e").lerp(Color("485660"),rise))
+	for z in [-6000,-5640,-5400,-5100,-4440,-4080,-3840]:
+		draw_line(zero+Vector2(-4200,z)*scale_map,zero+Vector2(4200,z)*scale_map,Color("bad8d52e"),1.)
+	label(zero+Vector2(-2000.,-6050.)*scale_map,"N O R T H E R N   R I D G E",11,Color("c6d7d4"),true,true)
 	var north:=origin+Vector2(21,42)
 	label(north,"N",15,WHITE,true,true)
 	draw_colored_polygon([north+Vector2(0,6),north+Vector2(6,23),north+Vector2(0,20),north+Vector2(-6,23)],WHITE)
 	# The road grid, city footprints, driver and goals share one projection.
 	for i in 12:
 		var extent:=scale_map*Region.radius(i)
-		draw_rect(Rect2(zero+Region.centre(i)*scale_map-extent,extent*2.),Color("455960"))
+		var box:=Rect2(zero+Region.centre(i)*scale_map-extent,extent*2.)
+		draw_rect(box,Color("425960"))
+		draw_rect(box,Color("94b4b8"),false,1.)
+		for street in range(-3,4):
+			var axis:=float(street)*.25
+			draw_line(box.get_center()+extent*Vector2(axis,-1.),box.get_center()+extent*Vector2(axis,1.),Color("b5d7db41"),1.)
+			draw_line(box.get_center()+extent*Vector2(-1.,axis),box.get_center()+extent*Vector2(1.,axis),Color("b5d7db41"),1.)
 	var links:=PackedVector2Array()
 	for i in range(-10,7):
 		var h:=zero.y+i*600.*scale_map.y
@@ -463,7 +482,7 @@ func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 	if a and a.marker.visible:
 		var path:=a.navigation(pos)
 		for j in path.size():path[j]=zero+path[j]*scale_map
-		draw_polyline(path,GOLD,3.,true)
+		if path.size()>1:draw_polyline(path,GOLD,3.,true)
 	for pair in [["bridge_route","Bridge",bridge+Vector2(19,18)],["coast_route","Coast",zero+Region.COAST_EXIT*scale_map+Vector2(14,18)]]:
 		var spot:Vector2=pair[2]
 		targets[pair[0]]=Rect2(spot-Vector2(32,12),Vector2(64,24))
@@ -480,6 +499,8 @@ func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 	for j in 60:
 		draw_line(zero+Region.Trips.route(-3000.-j*20.)*scale_map,zero+Region.Trips.route(-3020.-j*20.)*scale_map,GOLD,1.6,true)
 	draw_line(zero+Vector2(-3300.,-520.)*scale_map,zero+Vector2(-3300.,520.)*scale_map,GOLD,4.)
+	label(zero+Vector2(-3300.,940.)*scale_map,"Airfield",13,GOLD,true,true)
+	label(zero+Vector2(3290.,-3420.)*scale_map,"Pass",13,GOLD,true,true)
 	var park:=zero+Park.CENTER*scale_map
 	targets["park_symbol"]=Rect2(park-Vector2(14,17),Vector2(80,25))
 	section(Rect2(park-Vector2(12,11),Vector2(75,22)),Color("12212e"),6)
@@ -667,7 +688,7 @@ func atlas_hud(center:Vector2)->void:
 		var target:Vector2=(a.goal-p).rotated(game.motor.heading)*zoom
 		var pin:=target.limit_length(78.)
 		var path:=a.navigation(p)
-		for j in range(1,path.size()):
+		for j in range(1,mini(12,path.size())):
 			street_segment(center,orientation*(path[j-1]-p),orientation*(path[j]-p),3.2,GOLD)
 		draw_circle(center+pin,6,GOLD)
 	if a.task<0:
