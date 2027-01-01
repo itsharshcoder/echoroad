@@ -911,6 +911,9 @@ func beach_and_rocks()->void:
 		var f:float=road.frac(d)
 		if (f>.407 and f<.706) or road.valley(d)>.02:continue
 		var x:float=-random.randf_range(19.0,34.0)
+		# Leave room for the rock radius and for the sweep of the outside
+		# tyres as the rescue bypass curves back towards the highway.
+		if absf(x-road.bypass(d))<9.:continue
 		var p:Vector3=road.land(d,x)
 		var s:=random.randf_range(.5,1.9)
 		if absf(d-62.)<11. and x>-28.:continue

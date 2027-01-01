@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// Full-screen post-process: god rays, radial speed blur, heat haze, soft
+// Full-screen post-process: god rays, radial speed blur, soft
 // depth-of-field approximation, teal-orange colour grading and vignette.
 
 // All samples use the base level. Avoid building a full-screen mip chain.
@@ -8,7 +8,6 @@ uniform vec2 sun_uv = vec2(0.5, 0.2);
 uniform bool economy=false;
 uniform float sun_amount = 0.0;
 uniform float rays = 0.55;
-uniform float haze = 0.0;
 uniform float speed_blur = 0.0;
 uniform float dof = 0.0;
 uniform float vignette = 0.3;
@@ -28,12 +27,6 @@ vec3 glow_sample(vec2 coord){
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
-	if (haze > 0.001) {
-		float h = (uv.y - .51) * 11.;
-		float band = exp(-h*h) * (1.-.85*smoothstep(.54,.68,uv.y));
-		uv.x += sin(uv.y * 140.0 + TIME * 7.0 + sin(uv.x * 40.0)) * 0.0016 * haze * band;
-		uv.y += cos(uv.x * 90.0 + TIME * 5.5) * 0.0009 * haze * band;
-	}
 	uv = clamp(uv, vec2(0.001), vec2(0.999));
 
 	// Chase camera exposure. Guard the car and central sightline.

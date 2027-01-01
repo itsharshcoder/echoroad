@@ -64,10 +64,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     page.keyboard.down("w")
     for key in ("d", "a"):
         page.keyboard.down(key)
-        page.wait_for_timeout(1700)
+        page.wait_for_timeout(6500)
         page.keyboard.up(key)
-    page.keyboard.up("w")
     page.screenshot(path="checks/turn.png", timeout=90000)
+    page.keyboard.up("w")
     browser.close()
     server.shutdown()
     assert any("Echo Roads driving" in m for m in messages), "No motion"

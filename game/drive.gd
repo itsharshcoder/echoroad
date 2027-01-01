@@ -552,6 +552,7 @@ func enter_world(job:int,travel:bool=false,measuring:bool=false,entry:=Vector2.I
 	follow(1,true)
 
 func start(idx:int,second:bool=false,storm:bool=false)->void:
+	for jet in jets:jet.emitting=false
 	if atlas:
 		atlas.visible=false
 		get_viewport().use_occlusion_culling=false
@@ -699,7 +700,7 @@ func weather()->void:
 		sea.set_shader_parameter("daylight",1.-.85*night-.24*rain+.18*rain*night)
 	road.river_mat.set_shader_parameter("sun_dir",sun_dir)
 	if atlas:atlas.bazaar.mat.set_shader_parameter("sky_tex",pano_ref)
-	for surface in [road.water,road.river_mat,road.g.mats.loggia,road.g.mats.window]:surface.set_shader_parameter("sky_tex",pano_ref)
+	for surface in [road.water,road.river_mat,road.flood_mat,road.g.mats.loggia,road.g.mats.window]:surface.set_shader_parameter("sky_tex",pano_ref)
 	fleet.busy=quality>=1 and night<.82 and rain<.85
 	fleet.lighting(pano_ref,1.-.8*night-.5*rain,rain,sun_dir)
 	if is_instance_valid(driver):
@@ -1064,6 +1065,7 @@ func benchmark_pose(dt:float)->void:
 
 func step_game(dt:float)->void:
 	if atlas and atlas.coast.falling:
+		for jet in jets:jet.emitting=false
 		flash=move_toward(flash,0.,dt*2.4)
 		notice_time-=dt
 		atlas.coast.tick(self,dt)
@@ -1274,8 +1276,9 @@ func wheel_water(dt:float,sp:float)->void:
 	var sent:=false
 	for i in jets.size():
 		var jet:=jets[i]
-		jet.emitting=false
-		if sp<.65 or motor.airborne or (atlas and (atlas.stunts.air or atlas.coast.falling)):continue
+		if sp<.65 or motor.airborne or (atlas and (atlas.stunts.air or atlas.coast.falling)):
+			jet.emitting=false
+			continue
 		var side:=1. if i%2 else -1.
 		var delta:=driver.basis*Vector3(side*driver.track,0.,driver.axle if i>=2 else -driver.axle)
 		var foot:=driver.position+delta
@@ -1290,7 +1293,9 @@ func wheel_water(dt:float,sp:float)->void:
 			if road.flooding and absf(x)<road.tide_width(d):level=road.at(d).y+.024+.018*road.tide_width(d)
 			elif x< -12.1 and x> -38.5 and road.valley(d)>.5:level=road.river_y(d)
 			else:level=road.sea_y
-		if foot.y>level+.065:continue
+		if foot.y>level+.065:
+			jet.emitting=false
+			continue
 		foot.y=level+.025
 		jet.position=foot
 		jet.direction=(driver.basis.x*side+Vector3.UP*1.35-motor.velocity.normalized()*.36).normalized()
@@ -1487,10 +1492,8 @@ func update_post()->void:
 		post_mat.set_shader_parameter("sun_uv",Vector2(.5+dx*.5,.5-dy*.5))
 		var visible_amount:=clampf((sd.y+.08)*5.0,.0,1.0)
 		post_mat.set_shader_parameter("sun_amount",visible_amount*(1.0-.72*rain)*(1.0-night))
-		post_mat.set_shader_parameter("haze",0.0)
 	else:
 		post_mat.set_shader_parameter("sun_amount",0.0)
-		post_mat.set_shader_parameter("haze",0.0)
 	post_mat.set_shader_parameter("rays",.11-.053*dawn)
 	post_mat.set_shader_parameter("speed_blur",exposure_strength())
 	post_mat.set_shader_parameter("dof",.07 if mode=="garage" or mode=="photo" else 0.0)
@@ -1519,6 +1522,7 @@ func update_reflection()->void:
 			var now:=Time.get_ticks_usec()
 			if now<next_capture:return
 			var rate:=30 if quality==2 and not high_refresh else 20
+			if motor.submerged or (atlas and absf(driver.position.x-2580.)<140. and absf(driver.position.z+4800.)<480.):rate=30
 			if capture_pressure:rate=18
 			if mode=="drive" and absf(motor.speed)<.5:rate=mini(rate,10)
 			next_capture=now+int(1000000./rate)-1000
@@ -1637,7 +1641,6 @@ func _process(dt:float)->void:
 		birds.roam(driver.position,atlas!=null,night)
 		birds.update(dt)
 	if not atlas:road.follow_sea(camera.position)
-	fleet.exposure(camera,0.)
 	sea_pulse+=dt
 	update_post()
 	update_reflection()
@@ -1833,11 +1836,21 @@ func shots()->void:
 	world_time=370.
 	motor.place(road.length*.90,-1.6)
 	weather()
-	wheel_water(.016,15.)
-	ripple_clock+=.14
-	wheel_water(.14,15.)
+	motor.velocity=-driver.basis.z*15.
+	for frame in 12:
+		motor.tick(1./60.,Vector3.ZERO,false,false)
+		ripple_clock+=1./60.
+		fx_update(1./60.)
+		await RenderingServer.frame_post_draw
 	follow(1,true)
 	await take("high_tide")
+	change("photo")
+	camera.position=driver.position+driver.basis*Vector3(-3.45,.74,3.35)
+	camera.look_at(driver.position+driver.basis*Vector3(-.82,.28,.48))
+	camera.fov=56.
+	await take("tyre_spray")
+	change("drive")
+	for jet in jets:jet.emitting=false
 	world_time=120.
 	motor.place(Road.EXIT_D-24.,2.)
 	follow(1,true)
@@ -2396,7 +2409,6 @@ func take(id:String)->void:
 	if atlas:fleet.city_traffic(motor,atlas,0.)
 	road.swing_at_anchor(.033)
 	if mode=="drive":follow(1,true)
-	fleet.exposure(camera,0.)
 	if birds:
 		birds.roam(camera.position,atlas!=null,night)
 		birds.update(.04)

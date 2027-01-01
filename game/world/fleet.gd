@@ -14,27 +14,6 @@ var lanes:=[-5.15,5.2,1.91,-1.76,5.24,-5.18]
 var forward:=[1,-1,-1,1,-1,1]
 var reach:=200.
 var pass_by:=Vector2.ZERO
-var projected:Dictionary={}
-var streaks:Dictionary={}
-
-func exposure(cam:Camera3D,strength:float)->void:
-	if strength<=.001 and projected.is_empty():return
-	var view:=cam.get_camera_projection()*Projection(cam.global_transform.affine_inverse())
-	for car in cars:
-		var mesh:MeshInstance3D=car.body_mesh
-		if strength<=.001 or not car.visible or cam.global_position.distance_squared_to(car.global_position)>1600. or cam.is_position_behind(car.global_position):
-			mesh.material_overlay=null
-			projected.erase(car)
-			continue
-		if not streaks.has(car):
-			var mat:=ShaderMaterial.new()
-			mat.shader=preload("res://vehicle/velocity.gdshader")
-			streaks[car]=mat
-		if projected.has(car):
-			streaks[car].set_shader_parameter("previous",projected[car])
-			streaks[car].set_shader_parameter("strength",strength)
-			mesh.material_overlay=streaks[car]
-		projected[car]=view*Projection(mesh.get_global_transform_interpolated())
 
 func build(game:Node)->void:
 	track=game.road
@@ -101,12 +80,10 @@ func lighting(sky:Texture2D,daylight:float,wet:float,sun_dir:Vector3)->void:
 			mat.set_shader_parameter("sun_dir",sun_dir)
 
 func reset(d:float)->void:
-	projected.clear()
 	reset_impacts()
 	cruise.resize(6)
 	for i in 6:cruise[i]=11.+(i%3)*3.
 	for extra in extras:extra.visible=false
-	for car in cars:car.body_mesh.material_overlay=null
 	for i in cars.size():
 		distances[i]=d+[36,74,156,227,302,405][i]
 		cars[i].visible=false

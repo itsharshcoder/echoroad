@@ -209,6 +209,16 @@ func verify()->void:
 	game.start(1)
 	m.hits=6
 	check(run.tick(.02,m,data)=="FAIL" and run.reason=="SPILLED","spill")
+	# Probe the entire tidal detour, including the two outer wheel tracks.
+	for sample in range(84):
+		var d:float=road.length*(.861+sample*.001)
+		for side in [-1.6,0.,1.6]:
+			var lane:float=road.bypass(d)+side
+			m.place(d,lane)
+			var forward:Vector3=road.pos(d+1.,road.bypass(d+1.))-road.pos(d-1.,road.bypass(d-1.))
+			m.heading=atan2(-forward.x,-forward.z)
+			var resolved:Vector3=road.resolve(m,m.car.position)
+			check(resolved.distance_to(m.car.position)<.01,"rescue bypass obstructed at %.3f / %.1f"%[d/road.length,lane])
 	game.start(2)
 	road.flooding=true
 	m.place(road.length*.9)

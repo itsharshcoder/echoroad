@@ -71,7 +71,7 @@ static func radius(n:int)->float:
 
 const UP:=Vector3.UP
 const NAMES:=["Pinecrest","Bellavista","Ironbridge","Solana","Aurelia","Red Mesa","Laguna","Port Azure","Kingswell","Devgarh","Doonpur","Shivghat"]
-const PLACES:=["Forest lodge","Observatory","Freight terminal","Palm court","Central exchange","Copper works","Garden pavilion","Marina market","Grand hotel","Cedar Ridge","Ghanta Bazaar","Sangam Bridge"]
+const PLACES:=["Forest lodge","Observatory","Freight terminal","Palm court","Central exchange","Copper works","Garden pavilion","Marina market","Grand hotel","Cedar Ridge","Ghanta Bazaar","Riverbend Plaza"]
 const FUELS:=["Evergreen","Summit","Forge","Suncrest","Meridian","Copperline","Lagoon","Harbour","Crown","Cedar Pass","Doon Valley","Riverbend"]
 const TONES:=["8c7257","b5b8b4","784737","cb9366","75929a","a86e50","92a985","449097","bda078","997759","cb8662","db9761"]
 const TASKS:=["Park in the gold bay","Drift in the marked yard","Checkpoint sprint","Intercity delivery","Reverse ramp","Drag race","Street circuit","VIP transfer","City shuttle","Speed traps"]

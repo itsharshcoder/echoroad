@@ -648,8 +648,10 @@ func build_barriers()->void:
 		var k:=.024+.018*b
 		g.quad("tar",pos(d,-x,h),pos(d,x,h),pos(e,b,k),pos(e,-b,k),Color.WHITE)
 	var flood:=g.finish(self,"High tide")
-	flood_mat=water.duplicate()
-	flood_mat.set_shader_parameter("swell",.06)
+	flood_mat=ShaderMaterial.new()
+	flood_mat.shader=preload("res://world/tide.gdshader")
+	flood_mat.set_shader_parameter("sky_tex",water.get_shader_parameter("sky_tex"))
+	flood_mat.set_shader_parameter("tyre_hits",water.get_shader_parameter("tyre_hits"))
 	flood.material_override=flood_mat
 	closed.append(flood)
 	for f in [.878,.925]:
