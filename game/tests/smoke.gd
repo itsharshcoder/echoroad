@@ -250,6 +250,27 @@ func verify()->void:
 	check(absf(m.car.position.y-road.land(m.along,m.offset).y)<.12 and m.car.position.y<road.at(m.along).y-.45,"slope contact height")
 	game.hud.pointers.clear()
 	game.start(-1)
+	game.command("map")
+	check(game.mode=="atlas","coastal map shows regions")
+	game.command("map")
+	m.place(road.EXIT_D,87.)
+	m.velocity=road.crossroad(road.EXIT_D)*14.
+	m.heading=atan2(-m.velocity.x,-m.velocity.z)
+	for frame in 36:
+		game.step_game(1./60.)
+		if game.atlas:break
+	check(game.atlas!=null,"drive downhill into Pinecrest")
+	if game.atlas:
+		m.velocity=Vector3.LEFT*15.
+		m.heading=PI*.5
+		for frame in 60:
+			game.step_game(1./60.)
+			if not game.atlas:break
+		check(not game.atlas and m.offset>70.,"return to the coastal descent")
+	game.start(-1)
+	game.begin_drive()
+	check(game.atlas.goal==game.Atlas.BRIDGE and game.city==11,"start facing Shivghat bridge")
+	game.start(-1)
 	game.command("explore")
 	check(game.atlas!=null and m.free_map!=null and not road.visible,"open world entry")
 	var atlas:Node3D=game.atlas
@@ -423,6 +444,13 @@ func verify()->void:
 		check(atlas.river_depth(mid)>2. and atlas.river_depth(mid+Vector2(0.,60.))==0.,"open water and bridge deck")
 		check(absf(water-atlas.wheel_ground(mid)-.54)<.002,"river depth follows water grade")
 		check(absf(atlas.wheel_ground(mid+Vector2(0.,60.))-atlas.height(mid.y+60.))<.002,"bridge stays at road height")
+	m.car.position=atlas.point(Vector2(2580.,-4740.),atlas.wheel_ground(Vector2(2580.,-4740.)))
+	game.ripple_timer=0.
+	game.wheel_water(.016,9.)
+	check(game.jets.all(func(j):return j.emitting) and game.ripples[0].w>0.,"river wheel spray and wakes")
+	m.car.position=atlas.surface(Vector2(2580.,-4800.))
+	game.wheel_water(.016,9.)
+	check(game.jets.all(func(j):return not j.emitting),"dry bridge has no spray")
 	data.coins=650
 	for shore:Vector2 in [Vector2(4201.,600.),Vector2(-4201.,-4201.),Vector2(0.,-6601.),Vector2(0.,4201.),Vector2(4201.,4201.)]:
 		m.velocity=Vector3.ZERO

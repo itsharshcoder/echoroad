@@ -32,13 +32,32 @@ static func river_bed(at:Vector2,depth:float)->float:
 	var bank:=lerpf(height(z+10.),height(z+110.),(at.y-z-10.)*.01)
 	return bank-depth
 
+const COAST_EXIT:=Vector2(-3960.,-2400.)
+const BRIDGE:=Vector2(2670.,-4797.)
+var sidewalks:Dictionary={}
+func curb_height(at:Vector2)->float:
+	if low:return 0.
+	var town:=nearest(at)
+	var rel:=at-Lanes.origin(self,town)
+	var d:=-rel.y
+	if d>0. and d<240. and absf(rel.x)<120.:
+		var t:=fposmod(d,120.)
+		var side:=signf(rel.x-Lanes.bend(town,d))
+		if t<14. or t>106. or (side==Lanes.branch(town,d) and absf(t-60.)<6.):return 0.
+		var inset:=side*(rel.x-Lanes.curb(town,d,side))
+		return .135 if inset>=0. and inset<=5. else 0.
+	if not sidewalks.has(tile(at)):return 0.
+	var local:=(at-Vector2(tile(at))*CELL-Vector2(60,60)).abs()
+	if local.y>49.:return 0.
+	return .119*smoothstep(45.8,46.5,local.x)*(1.-smoothstep(50.9,51.6,local.x))*(1.-smoothstep(48.,49.,local.y))
+
 func wheel_ground(at:Vector2)->float:
 	var depth:=river_depth(at)
 	if depth>0.:return river_bed(at,depth)
 	if Boundary.margin(at)<120.:
 		if Boundary.pier(at):return .24*clampf((at.x-4134.)/6.,0.,1.)
 		return Boundary.altitude(self,at)
-	return Trips.level(self,at)
+	return Trips.level(self,at)+curb_height(at)
 const CLOCK:=Vector2(-120.,-4800.)
 var solana:=preload("res://world/solana.gd").new()
 var homes:=preload("res://world/residences.gd").new()
@@ -355,6 +374,11 @@ func build_cell(c:Vector2i)->void:
 	var node:=Node3D.new()
 	add_child(node)
 	chunks[c]=node
+	sidewalks.erase(c)
+	if c==tile(COAST_EXIT+Vector2(30.,10.)):
+		signboard(node,surface(COAST_EXIT+Vector2(30.,10.),3.),"Coastal highway   30 m",PI*.5)
+	if c==tile(BRIDGE-Vector2(210.,-10.)):
+		signboard(node,surface(BRIDGE-Vector2(210.,-10.),3.),"Shivghat bridge",-PI*.5)
 	obstacles[c]=[]
 	forecourts[c]=[]
 	var q:=Vector2(c)*CELL+Vector2(60,60)
@@ -394,7 +418,9 @@ func build_cell(c:Vector2i)->void:
 		front.layers|=4
 		front.visibility_range_end=125.
 		front.visibility_range_end_margin=10.
-	if city and not (low or old_town or garden_lane or river or lot):streets.pavement(p)
+	if city and not (low or old_town or garden_lane or river or lot):
+		streets.pavement(p)
+		sidewalks[c]=true
 	ground(q,city,lot,river,residential)
 	if not low and not river:g.finish_pavement(node,"avenue")
 	if river:
@@ -576,7 +602,12 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 		m.car.rotation.z=atan(bank)
 		return point(pos,Trips.level(self,pos)+.004)
 	var depth:=river_depth(pos)
-	var y:=height(pos.y)
+	var axle:Vector2=axis*m.car.axle
+	var across:=Vector2(axis.y,-axis.x)*.86
+	var kerb:=curb_height(pos)
+	for wheel in [axle+across,axle-across,-axle+across,-axle-across]:
+		kerb=maxf(kerb,curb_height(pos+wheel))
+	var y:=height(pos.y)+kerb
 	if depth>0.:
 		var side:=Vector2(axis.y,-axis.x)
 		m.car.rotation.x=atan((wheel_ground(pos-axis)-wheel_ground(pos+axis))*.5)
@@ -618,7 +649,7 @@ func resolve_contact(m:RefCounted,pos:Vector2,axis:Vector2)->Vector2:
 				damage_fx.add(chunks[tile(at)],surface(at-diff,.81),point(n),hard)
 	return pos
 
-func spawn(m:RefCounted,i:int)->void:
+func spawn(m:RefCounted,i:int,entry:=Vector2.INF)->void:
 	stunts.reset()
 	coast.clear_fall(m)
 	crossing.clear()
@@ -626,6 +657,9 @@ func spawn(m:RefCounted,i:int)->void:
 	var pos:=centre(i)+Vector2(3.5,91.)
 	m.heading=-PI*.25 if i==10 else 0.
 	if i==10:pos=CLOCK+Vector2(-79.,73.)
+	if entry.is_finite():
+		pos=entry
+		m.heading=-PI*.5
 	m.car.transform=Transform3D(Basis(UP,m.heading),surface(pos,.004))
 	m.car.reset_physics_interpolation()
 	stream(pos)
@@ -753,6 +787,41 @@ func aim()->void:
 
 func parking()->bool:return task==0 or (task==3 and stage==1)
 
+# Connect the street beneath the car to an arterial and the destination court.
+func navigation(q:Vector2)->PackedVector2Array:
+	var path:=PackedVector2Array([q])
+	if task>=0 or q.distance_to(goal)<75.:
+		path.append(goal)
+		return path
+	var n:=nearest(q)
+	var local:=(q-centre(n)).abs()
+	var grid:=120. if maxf(local.x,local.y)<radius(n) else 600.
+	var cross:=q.snapped(Vector2.ONE*grid)
+	var hub:=Lanes.origin(self,n)
+	var horizontal:=absf(cross.y-q.y)<absf(cross.x-q.x)
+	var end:=goal if goal==BRIDGE or goal==COAST_EXIT else centre(destination)+Vector2(60.,0.)
+	if horizontal:
+		path.append(Vector2(q.x,cross.y))
+		if absf(cross.y-end.y)>10.:
+			var x:=snappedf(q.x,600.)
+			if x==hub.x and end.y<hub.y and cross.y>=hub.y:x+=600. if x<3000. else -600.
+			path.append(Vector2(x,cross.y))
+			path.append(Vector2(x,end.y))
+	else:
+		var z:=snappedf(q.y,600.)
+		if cross.x==hub.x and q.y<hub.y and q.y>hub.y-240.:
+			for j in range(ceili((hub.y-q.y)/8.),0,-1):
+				path.append(hub+Vector2(Lanes.bend(n,j*8.),-j*8.))
+		else:path.append(Vector2(cross.x,q.y))
+		path.append(Vector2(cross.x,z))
+		if z!=end.y:
+			var x:=snappedf(end.x,600.)+600.
+			path.append(Vector2(x,z))
+			path.append(Vector2(x,end.y))
+	path.append(end)
+	if end!=goal:path.append(goal)
+	return path
+
 func summary(q:Vector2)->String:
 	var d:=q.distance_to(goal)
 	var dist:="%.1f km"%(d/1000.) if d>999 else "%d m"%roundi(d)
@@ -770,6 +839,8 @@ func summary(q:Vector2)->String:
 	if task==1 and d<30.:return "Slide above 30 km/h    %.1f / 8 s"%progress
 	if task==2:return "Gate %d/5    %s    %s"%[stage+1,dist,"%.1f s"%clock if stage>0 else "Start"]
 	if task==3 and stage==0:return "Pick up the parcel    "+dist
+	if goal==BRIDGE:return "Shivghat Bridge    "+dist
+	if goal==COAST_EXIT:return "Coastal Highway    "+dist
 	return NAMES[destination]+"    "+dist
 
 func update_job(game:Node,dt:float)->void:

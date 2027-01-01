@@ -144,7 +144,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	surface=road.surface_name(along,offset)
 	sand=(surface=="sand" or surface=="grass") and not on_path
 	var tidal:bool=road.flooding and along/road.length>.878 and along/road.length<.925
-	submerged=tidal and offset> -8.2
+	submerged=tidal and absf(offset)<road.tide_width(along)
 	if open_coast and not free_map:
 		var river:bool=offset< -12. and road.valley(along)>.5
 		var water:float=road.river_y(along) if river else road.sea_y
@@ -165,9 +165,9 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	var look:Vector3=road.tangent(along+clampf(v*.53,5,30))
 	var aim:float=forward.signed_angle_to(look,Vector3.UP)
 	# Speed-sensitive steering: the faster the car, the less lock the driver gets.
-	var steer_gain:float=1.0/(1.0+v*v*.006)
+	var steer_gain:float=1.0/(1.0+v*v*.0028)
 	var target:=input.x*steer_gain*(1.26 if free_map or open_coast else 1.08)
-	if not free_map and not open_coast and speed>1 and absf(aim)<1.0 and not handbrake:
+	if not free_map and not open_coast and is_zero_approx(input.x) and absf(offset)<8. and speed>1 and absf(aim)<1.0 and not handbrake:
 		var lane:float=-1.8
 		if absf(path)>1.0 and (absf(offset)>5.4 and offset*path>0 or (road.flooding and along/road.length>.85)):
 			lane=path
@@ -178,11 +178,11 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	# steering rate to hold the approach to narrow ramps and flood bypasses.
 	var step_size:=dt*(4.3 if absf(target)>.05 else 6.4)
 	if not is_zero_approx(input.x):
-		if free_map or open_coast:step_size=dt*6.1
+		if free_map or open_coast:step_size=dt*8.4
 		var response:=1.-exp(-dt*(28. if steer*target>=0. else 38.))
 		step_size=minf(step_size,absf(steer-target)*response)
 	steer=move_toward(steer,clampf(target,-1,1),step_size)
-	var wheel_angle:=clampf(steer*steering_gain,-1.,1.)*deg_to_rad(float(spec.steer))/(1+v*v*.00235)
+	var wheel_angle:=clampf(steer*steering_gain,-1.,1.)*deg_to_rad(float(spec.steer))/(1+v*v*.00145)
 	throttle=move_toward(throttle,input.y,dt*5.2)
 	braking=input.z>.1 or handbrake
 	boosting=power and nitro>0 and speed>2.0 and not braking
@@ -282,7 +282,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 		car.animate(speed,-wheel_angle,braking,dt)
 		engine_rpm=lerpf(engine_rpm,clampf(.18+vr*5.5-(gear-1)*.9+throttle*.06,.14,1.),dt*10.)
 		return
-	if open_coast and lift<1.:
+	if (open_coast or absf(offset)>8.) and lift<1.:
 		var steps:=clampi(ceili(velocity.length()*dt/.55),1,6)
 		p=car.position
 		for j in steps:p=road.resolve(self,p+velocity*dt/steps)
@@ -297,25 +297,15 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	right=road.crossroad(along)
 	offset=(p-road.at(along)).dot(right)
 	path=road.bypass(along)
-	# Clearance is measured to the outer corner, including the nose during a slide.
-	var reach:=2.51 if spec.body=="mustang" else (2.28 if spec.body=="sport" else 2.12)
-	var half_width:=1.025 if spec.body in ["mustang","sport"] else .976
-	var span:=absf(forward.dot(right))*reach+absf(lateral.dot(right))*half_width
-	var boundary:=7.49-span
-	var low:=minf(-boundary,path-3.67)
-	var high:=maxf(boundary,path+3.67)
-	# In the countryside valley the right side is open: the car may roll off the
-	# tarmac onto the grassy slope and back up again.
-	if road.has_method("valley") and road.valley(along)>.5:high=maxf(high,34.0)
-	if open_coast:
-		# Keep the beach, river and slopes reachable within the terrain ribbon.
-		low=-36.
-		high=48.
-	if offset<low or offset>high:
-		var normal:Vector3=right*(1.0 if offset<low else -1.0)
-		crash(normal,absf(velocity.dot(normal)))
+	# Keep the integrated position on bends. Spline coordinates sample the
+	# ground, but projecting the chassis back onto it causes sideways jumps.
+	var low:float=-37. if road.valley(along)>.5 else -52.
+	var high:=118.
+	var edge:=offset<low or offset>high
+	if edge:
+		var inward:Vector3=right*(1. if offset<low else -1.)
+		velocity-=inward*minf(0.,velocity.dot(inward))
 		offset=clampf(offset,low,high)
-		yaw_rate+=signf(velocity.dot(normal))*.35
 	var gate_hit:bool=road.gate and absf(road.delta(along,road.length*.47))<2.8 and offset>-.5 and offset<8.45
 	var shop_hit:bool=not road.shop and absf(road.delta(along,road.length*.457))<2.8 and absf(offset-road.bypass(road.length*.457))<4.93
 	if gate_hit or shop_hit:
@@ -329,6 +319,9 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	recover=recover+dt if wrong_way and speed<2 else 0.0
 	# Vertical: ramp launch, ballistic travel and landing.
 	var base:Vector3=road.pos(along,offset)
+	if not edge and not gate_hit and not shop_hit:
+		base.x=p.x
+		base.z=p.z
 	var ramp_h:float=road.rest_height(along,offset)
 	var ground:float=road.ground_offset(along,offset)
 	var floor_y:=base.y+ground
@@ -358,7 +351,7 @@ func tick(dt:float,input:Vector3,handbrake:bool,power:bool)->void:
 	car.shadow.rotation=Vector3(grade-pitch,0,-lean)
 	car.animate(speed,-wheel_angle,braking,dt)
 	engine_rpm=lerpf(engine_rpm,clampf(.18+vr*5.5-(gear-1)*.9+throttle*.06,.14,1.0),dt*10)
-	if not open_coast and recover>3:place(along)
+
 
 func map_suspension(dt:float)->void:
 	# Sample the streamed height field at each hub without four physics queries.

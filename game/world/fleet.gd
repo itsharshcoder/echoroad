@@ -163,14 +163,19 @@ func collide(i:int,vehicle:Node3D,state:RefCounted,motion:Vector3)->void:
 	var depth:=1.92-closest.length()
 	if depth<=0.:return
 	var normal:=closest.normalized() if not closest.is_zero_approx() else -axis
-	displacement[i]-=normal*minf(.24,depth*.65)
+	# Separate both bodies even when their closing speed has reached zero.
+	var shift:=normal*minf(.42,depth*.5)
+	state.car.position+=shift
+	displacement[i]-=shift
+	vehicle.position-=shift
 	var closing:float=(motion+recoil[i]-state.velocity).dot(normal)
 	if closing<=0.:return
 	var before:Vector3=state.velocity
-	state.crash(normal,closing)
+	if closing>1.8:state.crash(normal,closing)
 	var impulse:=normal*closing*.58
 	state.velocity=before+impulse
-	recoil[i]-=impulse.limit_length(13.)
+	recoil[i]-=impulse.limit_length(18.)
+	state.yaw_rate+=clampf(front.cross(normal).y*closing*.026,-.62,.62)
 	if closing<1.8:return
 	stunned[i]=minf(2.6,.6+closing*.086)
 	spin[i]=clampf(axis.cross(normal).y*closing*.031,-.56,.56)

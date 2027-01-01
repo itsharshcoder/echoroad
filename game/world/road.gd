@@ -231,10 +231,24 @@ func land(d:float,x:float)->Vector3:
 	if v>0.0 and x>8.3 and bypass(d)>0:
 		var bank:=smoothstep(0.,3.,bypass(d))*(1.-smoothstep(4.5,11.,absf(x-bypass(d))))
 		p.y=lerpf(p.y,at(d).y-.12,bank)
+	if x>7.7 and absf(d-EXIT_D)<12.:
+		p.y=lerpf(at(d).y+exit_grade(x)-.14,p.y,smoothstep(7.,12.,absf(d-EXIT_D)))
 	return p
+
+var flood_mat:ShaderMaterial
+const EXIT_D:=340.
+func exit_grade(x:float)->float:
+	return -16.*smoothstep(7.7,100.,x)
+
+func tide_width(d:float)->float:
+	var t:=clampf((frac(d)-.878)/.047,0.,1.)
+	return (8.6+.52*sin(d*.36))*smoothstep(0.,.13,minf(t,1.-t))
 
 func ground_offset(d:float,x:float)->float:
 	if absf(x)<=7.7 or absf(x-bypass(d))<=4.4:return rest_height(d,x)
+	if x>7.7 and absf(d-EXIT_D)<5.5:return exit_grade(x)+.028
+	if is_town(d) and absf(bypass(d))<.6 and absf(x)<11.6:return .1*smoothstep(7.78,8.18,absf(x))
+	if absf(d-62.)<9.3 and x< -13. and x> -26.:return 0.
 	var drop:=terrain_rel(d,x)
 	if x< -12. and valley(d)>.5:drop=maxf(drop,-2.54)
 	return drop*smoothstep(7.7,8.5,absf(x))
@@ -338,6 +352,7 @@ func build()->void:
 	g.terrain(self,"Cliff cut")
 	valley_banks(step)
 	valley_slope_collision()
+	build_exit()
 	build_gantries()
 	var scenery:=Forest.new()
 	scenery.populate(self,g)
@@ -525,7 +540,7 @@ func build_river()->void:
 		river_mat.set_shader_parameter("flow_dir",flow_dir)
 		var ripples:Array=[]
 		for i in 8:ripples.append(Vector4(0,0,0,0))
-		river_mat.set_shader_parameter("ripples",ripples)
+		river_mat.set_shader_parameter("tyre_hits",ripples)
 	if river_mat!=null:
 		river_mat.set_shader_parameter("shallow_color",Color(0.09,0.54,0.48))
 		river_mat.set_shader_parameter("deep_color",Color(0.012,0.24,0.25))
@@ -593,15 +608,41 @@ func barrier(d:float,x:float)->MeshInstance3D:
 	for i in 8:g.box("rust" if i%2 else "white",pos(d,x+i-3.5,.12),Vector3(.2,.22,.44),Color.WHITE,orient(d))
 	return g.finish(self,"Detour")
 
+func build_exit()->void:
+	for i in 52:
+		var x:=7.6+i*2.
+		var h:=exit_grade(x)+.028
+		var end_h:=exit_grade(x+2.)+.028
+		strip("tar",EXIT_D-5.5,EXIT_D+5.5,x,x+2.,h,end_h, .5,2.75)
+		if i%3==0:strip("white",EXIT_D-.075,EXIT_D+.075,x,x+2.,h+.018,end_h+.018)
+		for side in [-5.2,5.2]:
+			strip("white",EXIT_D+side,EXIT_D+side+.12,x,x+2.,h+.016,end_h+.016)
+	g.finish(self,"Pinecrest descent",true)
+	for side in [-1.,1.]:
+		var sign_post:=Label3D.new()
+		sign_post.position=pos(EXIT_D-side*10.,8.6,2.65)
+		sign_post.basis=orient(EXIT_D).rotated(Vector3.UP,0. if side>0. else PI)
+		sign_post.text="PINECREST   >" if side>0. else "<   PINECREST"
+		sign_post.font_size=52
+		sign_post.pixel_size=.012
+		sign_post.visibility_range_end=90.
+		add_child(sign_post)
+
 func build_barriers()->void:
 	obstacles=barrier(.47*length,3.5)
 	market_gate=barrier(.457*length,bypass(.457*length))
-	for i in 24:
-		var d:=length*(.878+.047*i/24)
-		var e:=length*(.878+.047*(i+1)/24)
-		strip("tar",d,e,-8.2,8.2,.23,.23)
+	for i in 48:
+		var d:=length*(.878+.047*i/48)
+		var e:=length*(.878+.047*(i+1)/48)
+		var x:=tide_width(d)
+		var b:=tide_width(e)
+		var h:=.024+.018*x
+		var k:=.024+.018*b
+		g.quad("tar",pos(d,-x,h),pos(d,x,h),pos(e,b,k),pos(e,-b,k),Color.WHITE)
 	var flood:=g.finish(self,"High tide")
-	flood.material_override=water
+	flood_mat=water.duplicate()
+	flood_mat.set_shader_parameter("swell",.06)
+	flood.material_override=flood_mat
 	closed.append(flood)
 	for f in [.878,.925]:
 		closed.append(barrier(f*length,0))
@@ -613,7 +654,7 @@ func make_water()->void:
 	water.set_shader_parameter("sun_dir",Vector3(0.35,0.55,0.75).normalized())
 	var ripples:Array=[]
 	for i in 8:ripples.append(Vector4(0,0,0,0))
-	water.set_shader_parameter("ripples",ripples)
+	water.set_shader_parameter("tyre_hits",ripples)
 	var mesh:=PlaneMesh.new()
 	mesh.size=Vector2(520,520)
 	mesh.subdivide_width=64
@@ -647,8 +688,8 @@ func sea_level(y:float)->void:
 	sea_far.position.y=y
 
 func follow_sea(p:Vector3)->void:
-	sea.position.x=snapped(p.x,8.0)
-	sea.position.z=snapped(p.z,8.0)
+	sea.position.x=snappedf(p.x,520./65.)
+	sea.position.z=snappedf(p.z,520./65.)
 	sea_far.position=sea.position
 
 func show_district(d:float)->void:
@@ -721,6 +762,9 @@ func set_weather(rain:float,night:float,golden:float)->void:
 	water.set_shader_parameter("brightness",1.0-night*.8-rain*.35)
 	water.set_shader_parameter("sun_dir",Vector3(0.85,0.42+golden*.25,0.3).normalized())
 	water.set_shader_parameter("sun_color",Color("ffe9c4").lerp(Color("ff9a4d"),golden).lerp(Color("9db8ff"),night))
+	if flood_mat:
+		for key in ["rain","brightness","sun_dir","sun_color"]:
+			flood_mat.set_shader_parameter(key,water.get_shader_parameter(key))
 	if river_mat:
 		river_mat.set_shader_parameter("wetness",rain)
 		river_mat.set_shader_parameter("rain",rain)

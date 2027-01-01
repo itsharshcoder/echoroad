@@ -110,6 +110,7 @@ var nitro_low:bool=false
 var rain_warned:bool=false
 var tide_warned:bool=false
 var radio_greeted:bool=false
+var jets:Array[CPUParticles3D]=[]
 var ripple_clock:float=0.0
 var ripple_timer:float=0.0
 var ripples:Array=[]
@@ -176,10 +177,11 @@ func _ready()->void:
 		ambience.live=false
 	apply_quality()
 	make_marks()
+	setup_jets()
 	for i in 8:ripples.append(Vector4(0,0,0,0))
-	road.water.set_shader_parameter("ripples",ripples)
-	start(0 if profile.data.first and not review else -1)
-	if profile.data.first and not review:notify("TAP",6)
+	road.water.set_shader_parameter("tyre_hits",ripples)
+	if review:start(-1)
+	else:begin_drive()
 	if review and DisplayServer.get_name()!="headless":shots.call_deferred()
 
 func _on_voice(who:String,line:String)->void:
@@ -204,7 +206,7 @@ func setup_reflection()->void:
 	var scatter:=MultiMesh.new()
 	scatter.transform_format=MultiMesh.TRANSFORM_3D
 	scatter.mesh=sheet
-	scatter.instance_count=84
+	scatter.instance_count=12
 	for i in scatter.instance_count:scatter.set_instance_transform(i,Transform3D.IDENTITY)
 	leaves.multimesh=scatter
 	leaves.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -472,6 +474,8 @@ func notify(key:String,sec:float=2.4)->void:
 
 func change(to:String)->void:
 	if to=="drive":reset_view=true
+	else:
+		for jet in jets:jet.emitting=false
 	if benchmark:last_sample_usec=0
 	mode=to
 	if atlas and atlas.trial and atlas.trial.opponent:
@@ -481,7 +485,38 @@ func change(to:String)->void:
 	hud.queue_redraw()
 	if is_instance_valid(motor_audio):motor_audio.stream_paused=mode!="drive"
 
-func enter_world(job:int,travel:bool=false,measuring:bool=false)->void:
+func begin_drive()->void:
+	city=11
+	enter_world(-1,true,false,Atlas.centre(city)+Vector2(66.,3.))
+	atlas.route[0]=Atlas.BRIDGE
+	atlas.aim()
+	notify("Shivghat Bridge    /    M   World Map",5.)
+
+func cross_region()->bool:
+	if run.index>=0 or benchmark:return false
+	var speed:=motor.velocity.length()
+	if atlas:
+		var delta:=Atlas.flat(driver.position)-Atlas.COAST_EXIT
+		if atlas.task>=0 or absf(delta.y)>5.4 or delta.x>0. or delta.x< -4. or motor.velocity.x>=0.:return false
+		start(-1)
+		motor.place(Road.EXIT_D-delta.y,86.)
+		var forward:Vector3=-road.crossroad(Road.EXIT_D)
+		motor.heading=atan2(-forward.x,-forward.z)
+		driver.rotation=Vector3(0,motor.heading,0)
+		notify("Coastal Highway",3.)
+	else:
+		if absf(motor.along-Road.EXIT_D)>5.4 or motor.offset<90. or motor.offset>94. or motor.velocity.dot(road.crossroad(motor.along))<=0.:return false
+		city=0
+		enter_world(-1,true,false,Atlas.COAST_EXIT+Vector2(5.,Road.EXIT_D-motor.along))
+		notify("Pinecrest    /    M   World Map",3.)
+	motor.velocity=-driver.basis.z*speed
+	motor.speed=speed
+	chasing=motor.heading
+	driver.reset_physics_interpolation()
+	follow(1,true)
+	return true
+
+func enter_world(job:int,travel:bool=false,measuring:bool=false,entry:=Vector2.INF)->void:
 	benchmark=measuring
 	if not atlas:
 		start(-1)
@@ -501,7 +536,7 @@ func enter_world(job:int,travel:bool=false,measuring:bool=false)->void:
 		driver.position.y=Atlas.height(driver.position.z)+.004
 		driver.rotation.x=0.
 	if travel or job in [4,5,6]:
-		atlas.spawn(motor,city)
+		atlas.spawn(motor,city,entry)
 		fleet.enter_district(city)
 		for mark in road_marks:mark.visible=false
 		race_started=false
@@ -555,7 +590,7 @@ func start(idx:int,second:bool=false,storm:bool=false)->void:
 
 
 func weather()->void:
-	leaves.visible=quality>0 and mode!="garage"
+	leaves.visible=quality>0 and not atlas and mode=="drive" and road.valley(motor.along)>.8 and rain<.1 and fposmod(world_time,48.)<5.
 	leaves.custom_aabb=AABB(driver.position-Vector3(28.,3.,28.),Vector3(56.,20.,56.))
 	breeze.set_shader_parameter("focus",driver.position)
 	breeze.set_shader_parameter("storm",rain)
@@ -580,9 +615,9 @@ func weather()->void:
 	elif phase<270:rain_warned=false
 	if phase>=283 and phase<343 and run.index<0 and warning=="":warning=tr("RAIN")
 	if road.flooding and motor.along/road.length>.814 and motor.along/road.length<.925:warning=tr("WATER")
-	for barricade in road.closed:barricade.visible=road.flooding
-	road.gate=profile.data.care<30 and run.index!=4 and not benchmark
-	road.shop=profile.data.help>=3 or run.index==4 or benchmark
+	for barricade in road.closed:barricade.visible=road.flooding and (run.index>=0 or barricade==road.closed[0])
+	road.gate=run.index>=0 and profile.data.care<30 and run.index!=4 and not benchmark
+	road.shop=run.index<0 or profile.data.help>=3 or run.index==4 or benchmark
 	road.market_gate.visible=not road.shop
 	road.obstacles.visible=road.gate
 	sun.light_color=Color("fffbf4").lerp(Color("ffe8d4"),dawn).lerp(Color("ffd7af"),golden).lerp(Color("b4c6eb"),night)
@@ -736,6 +771,22 @@ func command(k:String)->void:
 			garage_note="Earn %d more HM"%(Profile.PRICES[profile.level(part)]-profile.data.coins)
 		else:garage_note="Already fully upgraded"
 		hud.queue_redraw()
+		return
+	if k=="map" or (k=="back" and mode=="atlas"):
+		if mode=="atlas":command("resume")
+		else:change("atlas")
+		return
+	if k=="coastal_jobs":last_menu="atlas";change("map");return
+	if k=="travel":enter_world(-1,true);return
+	if k=="route":
+		if not atlas:enter_world(-1,true,false,Atlas.COAST_EXIT+Vector2(5.,3.))
+		else:enter_world(-1)
+		return
+	if k in ["bridge_route","coast_route"]:
+		city=11 if k=="bridge_route" else 0
+		command("route")
+		atlas.route[0]=Atlas.BRIDGE if city==11 else Atlas.COAST_EXIT
+		atlas.aim()
 		return
 	if k=="explore":
 		if atlas:change("atlas")
@@ -1040,6 +1091,7 @@ func step_game(dt:float)->void:
 		motor.assist=.62 if profile.data.assist else 0.0
 		motor.steering_gain=profile.data.steering
 		motor.tick(dt,Vector3(input_x,float((gas or auto_drive) and not stop),float(stop)),drift,boost)
+	if cross_region():return
 	if atlas:
 		if atlas.coast.falling:
 			if atlas.task>=0:atlas.finish_job(self,false,"Vehicle lost at sea")
@@ -1088,7 +1140,6 @@ func step_game(dt:float)->void:
 		sfx.play("crash",-2.0,rng.randf_range(.92,1.08))
 		if profile.data.vibrate and OS.has_feature("android"):Input.vibrate_handheld(43)
 		memory(-7,0,0,0)
-		voice.say("crash")
 	if motor.jumps!=prev_jumps:
 		prev_jumps=motor.jumps
 		sfx.play("nitro",-6.0,1.3)
@@ -1190,20 +1241,70 @@ func fx_update(dt:float)->void:
 		smoke_mat_r.set_shader_parameter("tint",col)
 		var speedpush:=.82 if exhaust else 1.56+clampf(sp*.045,0,1.8)
 		smoke_l.initial_velocity_max=speedpush;smoke_r.initial_velocity_max=speedpush
-	# Water ripple pulses from the car and crashing traffic.
-	if (motor.wet>0.25 or road.flooding) and sp>9.0:
-		ripple_timer-=dt
-		if ripple_timer<=0.0:
-			ripple_timer=.16
-			add_ripple(driver.position,.6 if not road.flooding else .95)
-	if motor.hits!=previous_hits and road.flooding:add_ripple(driver.position,1.0)
+	wheel_water(dt,sp)
 
-func add_ripple(p:Vector3,strength:float)->void:
-	if ripples.size()<8:return
-	ripples[ripple_next]=Vector4(p.x,p.z,ripple_clock,strength)
-	ripple_next=(ripple_next+1)%8
-	road.water.set_shader_parameter("ripples",ripples)
-	road.water.set_shader_parameter("clock",ripple_clock)
+func setup_jets()->void:
+	var bead:=SphereMesh.new()
+	bead.radial_segments=5
+	bead.rings=2
+	bead.radius=.033
+	bead.height=.098
+	var tint:=StandardMaterial3D.new()
+	tint.albedo_color=Color("c1edf4")
+	tint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	bead.material=tint
+	for i in 4:
+		var jet:=CPUParticles3D.new()
+		jet.emitting=false
+		jet.mesh=bead
+		jet.amount=22
+		jet.local_coords=false
+		jet.lifetime=.43
+		jet.gravity=Vector3.DOWN*13.
+		jet.spread=34.
+		jet.scale_amount_min=.36
+		jet.scale_amount_max=1.35
+		jet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(jet)
+		jets.append(jet)
+
+func wheel_water(dt:float,sp:float)->void:
+	ripple_timer-=dt
+	var sent:=false
+	for i in jets.size():
+		var jet:=jets[i]
+		jet.emitting=false
+		if sp<.65 or motor.airborne or (atlas and (atlas.stunts.air or atlas.coast.falling)):continue
+		var side:=1. if i%2 else -1.
+		var delta:=driver.basis*Vector3(side*driver.track,0.,driver.axle if i>=2 else -driver.axle)
+		var foot:=driver.position+delta
+		var level:float=-INF
+		if atlas:
+			var q:=Atlas.flat(foot)
+			if Atlas.river_depth(q)>1.94:level=Atlas.river_bed(q,1.94)
+			elif Atlas.Boundary.shoreline(q)<0. and not Atlas.Boundary.pier(q):level=Atlas.Boundary.SEA
+		else:
+			var d:=motor.along+road.tangent(motor.along).dot(delta)
+			var x:=motor.offset+road.crossroad(motor.along).dot(delta)
+			if road.flooding and absf(x)<road.tide_width(d):level=road.at(d).y+.024+.018*road.tide_width(d)
+			elif x< -12.1 and x> -38.5 and road.valley(d)>.5:level=road.river_y(d)
+			else:level=road.sea_y
+		if foot.y>level+.065:continue
+		foot.y=level+.025
+		jet.position=foot
+		jet.direction=(driver.basis.x*side+Vector3.UP*1.35-motor.velocity.normalized()*.36).normalized()
+		jet.initial_velocity_max=clampf(sp*.32,1.25,6.)
+		jet.initial_velocity_min=jet.initial_velocity_max*.44
+		jet.emitting=sp>1.3
+		if ripple_timer<=0. and ripples.size()==8:
+			ripples[ripple_next]=Vector4(foot.x,foot.z,ripple_clock,clampf(sp*.15,.35,1.))
+			ripple_next=(ripple_next+1)%8
+			sent=true
+	if sent:ripple_timer=.22
+	var surfaces:Array=[road.river_mat,atlas.coast.surf] if atlas else [road.river_mat,road.water,road.flood_mat]
+	for mat:ShaderMaterial in surfaces:
+		if sent:mat.set_shader_parameter("tyre_hits",ripples)
+		mat.set_shader_parameter("wake_time",ripple_clock)
 
 func memory(c:int,s:int,j:int,h:int)->void:
 	var note:=profile.remember(c,s,j,h)
@@ -1297,7 +1398,7 @@ func follow(dt:float,snap:bool=false)->void:
 		along-=wrapf(motor.along-previous_motion.z,-road.length*.5,road.length*.5)*(1.-alpha)
 	var cam:int=profile.data.camera
 	driver.visible=cam!=1 and cam!=3
-	chasing=lerp_angle(chasing,yaw,1.0 if snap else 1.0-exp(-dt*6.5))
+	chasing=lerp_angle(chasing,yaw,1.0 if snap else 1.0-exp(-dt*(8.5+absf(motor.steer)*4.)))
 	var rear:=Basis(Vector3.UP,chasing).z
 	# Match the pose being rendered between 60 Hz physics ticks.
 	var pose:=driver.global_transform if snap or review else driver.get_global_transform_interpolated()
@@ -1323,6 +1424,12 @@ func follow(dt:float,snap:bool=false)->void:
 	if cam==0:
 		var dist:=5.83+extra+clampf(sp*.024,0.,1.13)
 		var target:=p+rear*dist+Vector3.UP*(1.93+extra+pitch*-1.0+compression*.4)
+		if not atlas:
+			var back_d:=along+rear.dot(road.tangent(along))*dist
+			var back_x:=motor.offset+rear.dot(road.crossroad(along))*dist
+			target.y=maxf(target.y,road.at(back_d).y+road.ground_offset(back_d,back_x)+1.72)
+		elif atlas.task!=4:
+			target.y=maxf(target.y,atlas.wheel_ground(Atlas.flat(target))+1.72)
 		if atlas and atlas.task==4:
 			var side:=1. if atlas.stage==0 else -1.
 			target=p+rear*(6.1*side)+Vector3.UP*3.15
@@ -1343,7 +1450,7 @@ func follow(dt:float,snap:bool=false)->void:
 			target=pivot.lerp(target,boom_fraction)
 		else:boom_fraction=1.
 		camera.position=target
-		var look:Vector3=p-rear*2.8+Vector3.UP*(.97+pitch*5.2)+(-rear if atlas else road.tangent(along+12))*.4
+		var look:Vector3=p-rear*3.2+Vector3.UP*(.97+pitch*3.6)
 		if atlas and atlas.task==4:look=p+Vector3.UP*.58-rear*(3. if atlas.stage==0 else -3.)
 		var sh:float=shake+(0.3 if motor.boosting else 0.0)*(sp/55.0)
 		if profile.data.shake:
@@ -1379,7 +1486,7 @@ func update_post()->void:
 		post_mat.set_shader_parameter("sun_uv",Vector2(.5+dx*.5,.5-dy*.5))
 		var visible_amount:=clampf((sd.y+.08)*5.0,.0,1.0)
 		post_mat.set_shader_parameter("sun_amount",visible_amount*(1.0-.72*rain)*(1.0-night))
-		post_mat.set_shader_parameter("haze",(0.35+golden*.65)*(1.0-rain)*clampf(1.0-absf(sd.y)*1.6,0.0,1.0)*(1.0 if mode=="drive" else 0.0))
+		post_mat.set_shader_parameter("haze",0.0)
 	else:
 		post_mat.set_shader_parameter("sun_amount",0.0)
 		post_mat.set_shader_parameter("haze",0.0)
@@ -1414,7 +1521,7 @@ func update_reflection()->void:
 			if capture_pressure:rate=12
 			if mode=="drive" and absf(motor.speed)<.5:rate=mini(rate,10)
 			next_capture=now+int(1000000./rate)-1000
-		elif Engine.get_process_frames()%2!=0:return
+		elif absf(motor.speed)<.25 and Engine.get_process_frames()%2!=0:return
 	# Reuse the paint camera for puddles during rain. Never bind the
 	# viewport texture to a surface visible to its own camera.
 	var wet:=atlas==null and (rain>.18 or dawn>.06) and mode in ["drive","photo"]
@@ -1423,12 +1530,14 @@ func update_reflection()->void:
 	var up:=xf.basis.y
 	var origin:=(driver.position if review else driver.get_global_transform_interpolated().origin)+Vector3.UP*1.54
 	var river_view:=atlas!=null and absf(xf.origin.x-2580.)<133. and absf(xf.origin.z+4800.)<445.
+	var valley_view:=not atlas and road.valley(motor.along)>.5
 	var ocean_view:=atlas==null and quality==2 and not wet and mode in ["drive","photo"] and road.frac(motor.along)<.38
 	var water_view:=river_view or ocean_view
 	var street:=atlas!=null and not water_view and rain>.18 and mode in ["drive","photo"]
 	refl_cam.far=(94. if quality==2 else 64.) if atlas and not water_view else 185.
 	if water_view:
-		var plane:=Atlas.height(xf.origin.z)-1.94 if river_view else road.sea_y
+		var plane:=Atlas.river_bed(Atlas.flat(xf.origin),1.94) if river_view else road.sea_y
+		if valley_view:plane=road.river_y(motor.along)
 		origin=xf.origin
 		origin.y=plane*2.-origin.y
 		refl_cam.global_transform=Transform3D(Basis.looking_at(fwd.bounce(Vector3.UP),up.bounce(Vector3.UP)),origin)
@@ -1468,7 +1577,7 @@ func update_reflection()->void:
 	if wet:road.route_road.set_shader_parameter("mirror_matrix",rp)
 	clear_water_capture()
 	if water_view:
-		var surface:ShaderMaterial=road.river_mat if river_view else road.water
+		var surface:ShaderMaterial=road.river_mat if river_view or valley_view else road.water
 		surface.set_shader_parameter("bank_projection",rp)
 		surface.set_shader_parameter("bank_image",tex)
 		surface.set_shader_parameter("reflect_banks",true)
@@ -1527,7 +1636,7 @@ func _process(dt:float)->void:
 		birds.roam(driver.position,atlas!=null,night)
 		birds.update(dt)
 	if not atlas:road.follow_sea(camera.position)
-	fleet.exposure(camera,exposure_strength() if quality==2 else 0.)
+	fleet.exposure(camera,0.)
 	sea_pulse+=dt
 	update_post()
 	update_reflection()
@@ -1719,6 +1828,20 @@ func shots()->void:
 	start(0)
 	for i in 161:step_game(1.0/60)
 	await take("coast")
+	start(-1)
+	world_time=370.
+	motor.place(road.length*.90,-1.6)
+	weather()
+	wheel_water(.016,15.)
+	ripple_clock+=.14
+	wheel_water(.14,15.)
+	follow(1,true)
+	await take("high_tide")
+	world_time=120.
+	motor.place(Road.EXIT_D-24.,2.)
+	follow(1,true)
+	await take("descent")
+	start(0)
 	var before:Transform3D=road.cabin_pose
 	road.turn_wheel(.5)
 	var after:Transform3D=road.cabin_pose
@@ -2272,7 +2395,7 @@ func take(id:String)->void:
 	if atlas:fleet.city_traffic(motor,atlas,0.)
 	road.swing_at_anchor(.033)
 	if mode=="drive":follow(1,true)
-	fleet.exposure(camera,exposure_strength() if quality==2 else 0.)
+	fleet.exposure(camera,0.)
 	if birds:
 		birds.roam(camera.position,atlas!=null,night)
 		birds.update(.04)

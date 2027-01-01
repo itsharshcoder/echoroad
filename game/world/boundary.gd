@@ -63,7 +63,7 @@ func drive(world:Node3D,m:RefCounted,p:Vector2)->Vector3:
 	var y:=altitude(world,p)
 	if deck:
 		y=.24*clampf((p.x-4134.)/6.,0.,1.)
-	elif shoreline(p)<0. or margin(p)<0. or (world.height(p.y)>14. and shoreline(p)<22.):
+	elif shoreline(p)< -4.5 or margin(p)<0. or (world.height(p.y)>14. and shoreline(p)<22.):
 		begin(m,p)
 		y=maxf(SEA,float(m.car.position.y))
 	else:

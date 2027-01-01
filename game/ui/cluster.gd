@@ -227,8 +227,8 @@ func hud()->void:
 	else:draw_map(map_p,73,false)
 	targets["map"]=Rect2(map_p-Vector2.ONE*89,Vector2.ONE*178)
 	if run.index<0 and not game.debug and not game.benchmark:
-		action("jobs",tr("JOBS"),map_p.x-84,218,168,44)
-		if not game.atlas:action("explore","OPEN WORLD",map_p.x-84,272,168,44)
+		action("map","WORLD MAP",map_p.x-84,218,168,44)
+		if not game.atlas:action("jobs","COASTAL JOBS",map_p.x-84,272,168,44)
 	if game.atlas and game.atlas.stunts.contains(Region.flat(game.driver.position)):
 		var park:Node3D=game.atlas.stunts
 		section(Rect2(W*.5-205,22,410,79),Color("071826de"),16)
@@ -452,10 +452,23 @@ func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 			links.append(Vector2(v,land.position.y))
 			links.append(Vector2(v,land.end.y))
 	draw_multiline(links,Color("87a79a66"),1.)
-	if a.marker.visible:
-		var pin:=zero+a.goal*scale_map
-		var driver:=zero+pos*scale_map
-		if driver.distance_to(pin)>20.:draw_dashed_line(driver,pin,GOLD,2.,6.)
+	# Main roads, river and crossings share the same scale as the pins.
+	for x in [-2400.,0.,2400.]:
+		draw_line(zero+Vector2(x,-5400.)*scale_map,zero+Vector2(x,3000.)*scale_map,Color("96b9b5"),2.4,true)
+	for z in [-4800.,-2400.,0.,2400.]:
+		draw_line(zero+Vector2(-3960.,z)*scale_map,zero+Vector2(3600.,z)*scale_map,Color("96b9b5"),2.4,true)
+	var bridge:=zero+Vector2(2580.,-4800.)*scale_map
+	draw_line(bridge-Vector2(0,17),bridge+Vector2(0,17),Color("3194cd"),9.)
+	draw_line(bridge-Vector2(8,0),bridge+Vector2(8,0),WHITE,3.)
+	if a and a.marker.visible:
+		var path:=a.navigation(pos)
+		for j in path.size():path[j]=zero+path[j]*scale_map
+		draw_polyline(path,GOLD,3.,true)
+	for pair in [["bridge_route","Bridge",bridge+Vector2(19,18)],["coast_route","Coast",zero+Region.COAST_EXIT*scale_map+Vector2(14,18)]]:
+		var spot:Vector2=pair[2]
+		targets[pair[0]]=Rect2(spot-Vector2(32,12),Vector2(64,24))
+		section(targets[pair[0]],INK,5)
+		label(spot+Vector2(0,5),pair[1],14,GOLD,true,true)
 	for i in 12:
 		var at:=zero+Region.centre(i)*scale_map
 		var tab:=Rect2(at-Vector2(60,40),Vector2(120,29))
@@ -472,7 +485,7 @@ func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 	section(Rect2(park-Vector2(12,11),Vector2(75,22)),Color("12212e"),6)
 	draw_arc(park,6.,0.,TAU,20,GOLD,2.,true)
 	label(park+Vector2(11,5),"Stunts",14,GOLD,true)
-	if a.marker.visible:
+	if a and a.marker.visible:
 		var goal:=zero+a.goal*scale_map
 		draw_arc(goal,10.,0.,TAU,24,GOLD,3.,true)
 	var you:=zero+pos*scale_map
@@ -484,7 +497,7 @@ func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 func atlas_menu(x:float,y:float)->void:
 	var a:Region=game.atlas
 	var left:=x-526.
-	var pos:=Region.flat(game.driver.position)
+	var pos:=Region.flat(game.driver.position) if a else Region.COAST_EXIT
 	var id:int=game.city
 	section(Rect2(left-24,y+28,1100,658),Color("0d151bf9"),24)
 	headline(Vector2(left,y+98),"OPEN WORLD",50)
@@ -494,8 +507,8 @@ func atlas_menu(x:float,y:float)->void:
 	action("stunt_park","STUNT PARK",x+107,y+54,203,55,true)
 	atlas_chart(Vector2(left,y+125),a,pos,id)
 	draw_circle(Vector2(left+8,y+570),5.,BLUE)
-	label(Vector2(left+21,y+577),"You  /  "+("Stunt Park" if a.stunts.contains(pos) else Region.NAMES[Region.nearest(pos)]),17,BLUE,true,false,193.)
-	if a.marker.visible:
+	label(Vector2(left+21,y+577),"You  /  "+("Coastal Highway" if not a else ("Stunt Park" if a.stunts.contains(pos) else Region.NAMES[Region.nearest(pos)])),17,BLUE,true,false,193.)
+	if a and a.marker.visible:
 		draw_arc(Vector2(left+234,y+570),6.,0.,TAU,16,GOLD,2.,true)
 		label(Vector2(left+246,y+577),"Goal",17,GOLD,true)
 	label(Vector2(left+440,y+577),"%d / 12 visited"%game.profile.data.visited.size(),17,MUTED,false,true,194.)
@@ -512,7 +525,7 @@ func atlas_menu(x:float,y:float)->void:
 		action("contract_"+str(j),text+"  +"+str(Region.PAY[j])+" HM",r+(j%2)*239,y+367+(j/2)*57,231,50)
 	action("garage","Garage • %d HM"%game.profile.data.coins,r+285,y+309,182,48,true)
 
-func street_segment(center:Vector2,start:Vector2,end:Vector2,width:float)->void:
+func street_segment(center:Vector2,start:Vector2,end:Vector2,width:float,tint:=Color("859da0"))->void:
 	var delta:=end-start
 	var dir:=delta.normalized()
 	var foot:=start-dir*start.dot(dir)
@@ -520,7 +533,7 @@ func street_segment(center:Vector2,start:Vector2,end:Vector2,width:float)->void:
 	var span:=sqrt(6724.-foot.length_squared())
 	var lo:=maxf(-span,start.dot(dir))
 	var hi:=minf(span,end.dot(dir))
-	if hi>lo:draw_line(center+foot+dir*lo,center+foot+dir*hi,Color("859da0"),width,true)
+	if hi>lo:draw_line(center+foot+dir*lo,center+foot+dir*hi,tint,width,true)
 
 func coast_mask(center:Vector2,p:Vector2,zoom:float)->void:
 	# Mask the road grid with a circular segment at each visible coast.
@@ -653,9 +666,14 @@ func atlas_hud(center:Vector2)->void:
 	if a.marker.visible:
 		var target:Vector2=(a.goal-p).rotated(game.motor.heading)*zoom
 		var pin:=target.limit_length(78.)
-		if pin.length()>15.:draw_dashed_line(center+pin.normalized()*13.,center+pin,GOLD,2.6,6.)
+		var path:=a.navigation(p)
+		for j in range(1,path.size()):
+			street_segment(center,orientation*(path[j-1]-p),orientation*(path[j]-p),3.2,GOLD)
 		draw_circle(center+pin,6,GOLD)
 	if a.task<0:
+		if reserve==0 and not a.marker.visible and not a.stunts.contains(p):
+			section(Rect2(W*.5-124,24,248,44),Color("10171ded"),14)
+			label(Vector2(W*.5,53),Region.NAMES[town]+"   /   M",19,WHITE,true,true,226)
 		if reserve>0 and not a.marker.visible:
 			section(Rect2(W*.5-194,24,388,51),Color("10171ded"),14)
 			var caption:String="Cloud Pass" if reserve==1 else "Raven Field"

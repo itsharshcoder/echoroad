@@ -18,8 +18,7 @@ uniform vec3 shallow_color : source_color = vec3(0.05, 0.56, 0.55);
 uniform vec3 foam_color : source_color = vec3(0.94, 0.98, 0.98);
 uniform vec3 sun_dir = vec3(0.35, 0.6, 0.3);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.9, 0.75);
-uniform vec4 ripples[8];
-uniform float clock = 0.0;
+#include "res://world/wakes.gdshaderinc"
 uniform float flow = 0.0;
 uniform vec2 flow_dir = vec2(0.0, -1.0);
 
@@ -46,15 +45,6 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float dist = distance(wp, INV_VIEW_MATRIX[3].xyz);
 	float h = wave(wp.xz, TIME, dist) * swell * (1.0 - smoothstep(150.0, 260.0, dist));
-	for (int i = 0; i < 8; i++) {
-		float age = clock - ripples[i].z;
-		if (ripples[i].w > 0.0 && age > 0.0 && age < 3.2) {
-			float d = distance(wp.xz, ripples[i].xy);
-			float ring = age * 3.6;
-			float band = 1.0 - smoothstep(0.0, 1.4, abs(d - ring));
-			h += sin((d - ring) * 5.0) * band * exp(-age * 1.2) * 0.16 * ripples[i].w;
-		}
-	}
 	wp.y += h;
 	wave_h = wave(wp.xz, TIME, dist) * swell;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
@@ -80,13 +70,14 @@ vec3 water_normal(vec2 p, float t, float dist) {
 		dx += sin(fp.x * 4.1 + fp.y * 1.9 + t * 3.1) * 0.11 * rip * flow;
 		dz += cos(fp.y * 4.7 - fp.x * 1.3 + t * 2.7) * 0.13 * rip * flow;
 	}
-	return normalize(vec3(-dx * 1.6, 1.0, -dz * 1.6));
+	return normalize(vec3(-dx * .85, 1.0, -dz * .85));
 }
 
 void fragment() {
 	vec3 vdir = normalize(CAMERA_POSITION_WORLD - wpos);
 	float dist = distance(CAMERA_POSITION_WORLD, wpos);
-	vec3 n = water_normal(wpos.xz, TIME, dist);
+	vec3 wake=tyre_wake(wpos.xz,dist);
+	vec3 n = normalize(water_normal(wpos.xz, TIME, dist)+vec3(wake.x,0.,wake.y));
 	if (rain > 0.01) {
 		vec2 g = wpos.xz * 1.4;
 		vec2 id = floor(g);
@@ -134,6 +125,7 @@ void fragment() {
 	}
 
 	vec3 col = mix(behind, body, clamp(t_depth * 1.7 + 0.12, 0.0, 1.0));
+	foam = clamp(foam+wake.z,0.,1.);
 	col = mix(col, foam_color * (0.55 + 0.45 * brightness), foam * 0.85);
 	col = col*(.83+.16*flow)+shallow_color*ca*.36;
 	col = mix(col,vec3(.018,.24,.235)*brightness,.38*flow);
@@ -149,8 +141,8 @@ void fragment() {
 		vec2 uv=clip.xy/max(.001,clip.w)*vec2(.5,-.5)+.5;
 		vec2 edge=min(uv,1.-uv);
 		float fade=smoothstep(.01,.09,min(edge.x,edge.y))*step(.01,clip.w);
-		vec3 scene=texture(bank_image,uv+wn.xz*vec2(.018,.041)).rgb;
-		EMISSION=mix(EMISSION,scene,fade*(.25+.59*fres)*(1.-foam*.8));
+		vec3 scene=texture(bank_image,uv+wn.xz*vec2(.007,.014)).rgb;
+		EMISSION=mix(EMISSION,scene,fade*(.13+.36*fres)*(1.-foam*.8));
 	}
 	ROUGHNESS = mix(0.09, 0.5, foam);
 	METALLIC = 0.0;

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled,fog_disabled;
+#include "res://world/wakes.gdshaderinc"
 uniform sampler2D ripples : hint_normal,repeat_enable,filter_linear_mipmap;
 uniform sampler2D sky_map : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D seabed : source_color,repeat_enable,filter_linear_mipmap;
@@ -48,6 +49,9 @@ void fragment(){
 		float wake=(1.-smoothstep(.1,1.8,abs(r+.98)))*.42;
 		ring=(crest*.4+wake)*(.18+.82*lace)*(1.-smoothstep(.18,1.68,age));
 	}
+	vec3 tyre=tyre_wake(ocean.xz,dist);
+	ring+=tyre.z;
+	wave+=tyre.xy;
 	vec3 n=normalize(vec3(wave.x,.79,wave.y));
 	float angle=clamp(1.+dot(ray,n),0.,1.);
 	float fres=.055+.87*pow(angle,4.);
