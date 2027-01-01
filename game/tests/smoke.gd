@@ -417,7 +417,12 @@ func verify()->void:
 	m.crash_cd=0.
 	game.fleet.collide(0,traffic_car,m,Vector3.ZERO)
 	check(m.velocity.z> -16. and game.fleet.recoil[0].z< -1. and game.fleet.stunned[0]>0.,"both cars react")
-	check(atlas.river_depth(Vector2(2580.,-4860.))>2. and atlas.river_depth(Vector2(2580.,-4800.))==0.,"open water and bridge deck")
+	for cell in range(-44,-36):
+		var mid:=Vector2(2580.,cell*120.+60.)
+		var water:float=(atlas.height(mid.y-50.)+atlas.height(mid.y+50.))*.5-1.94
+		check(atlas.river_depth(mid)>2. and atlas.river_depth(mid+Vector2(0.,60.))==0.,"open water and bridge deck")
+		check(absf(water-atlas.wheel_ground(mid)-.54)<.002,"river depth follows water grade")
+		check(absf(atlas.wheel_ground(mid+Vector2(0.,60.))-atlas.height(mid.y+60.))<.002,"bridge stays at road height")
 	data.coins=650
 	for shore:Vector2 in [Vector2(4201.,600.),Vector2(-4201.,-4201.),Vector2(0.,-6601.),Vector2(0.,4201.),Vector2(4201.,4201.)]:
 		m.velocity=Vector3.ZERO

@@ -24,11 +24,17 @@ static func river_depth(at:Vector2)->float:
 	var z:=floorf(at.y/120.)*120.
 	var t:=at.y-z
 	if t<=10. or t>=110.:return 0.
-	var level:=lerpf(height(z+10.),height(z+110.),(t-10.)*.01)
-	return (height(at.y)-level+2.48)*smoothstep(0.,8.,43.-absf(at.x-2580.))
+	# Depth below the bank, independent of curvature in the surrounding terrain.
+	return 2.48*smoothstep(0.,8.,43.-absf(at.x-2580.))
+
+static func river_bed(at:Vector2,depth:float)->float:
+	var z:=floorf(at.y/120.)*120.
+	var bank:=lerpf(height(z+10.),height(z+110.),(at.y-z-10.)*.01)
+	return bank-depth
 
 func wheel_ground(at:Vector2)->float:
-	if at.x>=2537. and at.x<=2623.:return height(at.y)-river_depth(at)
+	var depth:=river_depth(at)
+	if depth>0.:return river_bed(at,depth)
 	if Boundary.margin(at)<120.:
 		if Boundary.pier(at):return .24*clampf((at.x-4134.)/6.,0.,1.)
 		return Boundary.altitude(self,at)
@@ -570,12 +576,12 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 		m.car.rotation.z=atan(bank)
 		return point(pos,Trips.level(self,pos)+.004)
 	var depth:=river_depth(pos)
-	var y:=height(pos.y)-depth
+	var y:=height(pos.y)
 	if depth>0.:
 		var side:=Vector2(axis.y,-axis.x)
 		m.car.rotation.x=atan((wheel_ground(pos-axis)-wheel_ground(pos+axis))*.5)
 		m.car.rotation.z=atan((wheel_ground(pos+side)-wheel_ground(pos-side))*.5)
-		return point(pos,y+.004)
+		return point(pos,river_bed(pos,depth)+.004)
 	var slope:float=(height(pos.y-1.)-height(pos.y+1.))*.5
 	if task==4 and trial:
 		var z:=pos.y-trial.position.z
