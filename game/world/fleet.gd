@@ -282,6 +282,8 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->
 	if street_pool.is_empty():enter_district(town)
 	update_signals(world,hub,driver)
 	if downtown and not world.low:populate()
+	var link:Vector2i=world.roads.closest(driver)
+	var country:=link.x>=0 and link.x<world.roads.LINKS.size() and not downtown
 	for i in street_pool.size():
 		var car:=street_pool[i]
 		if i>=12 and (not busy or not downtown):
@@ -315,6 +317,17 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->
 			if centre==Vector2(-2400,0) and driver.y>475. and driver.y<830.:
 				q=Vector2(-2374.65 if i==4 else -2368.45,650.)
 				axis=Vector2.UP
+		if country and not parked:
+			var route:PackedVector2Array=world.roads.paths[link.x]
+			var bearing:=1. if i%2==0 else -1.
+			var station:=link.y*12.
+			var road_s:=phase*bearing+snappedf(station-phase*bearing,300.)
+			if road_s<0. or road_s>=12.*(route.size()-1):
+				car.visible=false
+				continue
+			var segment:=floori(road_s/12.)
+			axis=route[segment].direction_to(route[segment+1])*bearing
+			q=route[segment].lerp(route[segment+1],fposmod(road_s,12.)/12.)+axis.orthogonal()*(2.1 if i<2 else 6.1)
 		settle(i,dt,parked)
 		q+=Vector2(displacement[i].x,displacement[i].z)
 		var diff:=driver-q
@@ -326,7 +339,7 @@ func city_traffic(state:RefCounted,world:Node3D,dt:float,benchmark:bool=false)->
 		if not car.visible:continue
 		var v:=0. if parked else flow[i]
 		var direction:=Vector3(axis.x,0,axis.y)
-		car.position=world.surface(q,.008)
+		car.position=world.surface(q,.008+world.road_lift(q))
 		car.rotation=Vector3(atan(world.height(q.y+axis.y)-world.height(q.y)),atan2(-axis.x,-axis.y)+spin[i],0.)
 		if not was_visible:car.reset_physics_interpolation()
 		if dist<72.:car.animate(v,0,not parked and v<10.,dt)

@@ -13,7 +13,7 @@ var near:Array[MeshInstance3D]=[]
 
 static func anticipate(q:Vector2)->void:
 	if pending or not models.is_empty():return
-	for center:Vector2 in [Vector2(2400,-2400),Vector2(0,2400),Vector2(2400,2400)]:
+	for center:Vector2 in [Vector2(2160,-2400),Vector2(-120,2760),Vector2(2640,2280)]:
 		if q.distance_squared_to(center)<810.*810.:
 			pending=ResourceLoader.load_threaded_request(PATH,"PackedScene")==OK
 			return

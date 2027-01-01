@@ -659,6 +659,7 @@ func weather()->void:
 		atlas.bazaar.mat.set_shader_parameter("evening",night+.17*golden+.21*rain)
 		atlas.asphalt.set_shader_parameter("evening",night)
 		atlas.asphalt.set_shader_parameter("wetness",rain)
+		atlas.bridges.pavement.set_shader_parameter("wet",rain)
 		atlas.trips.material.set_shader_parameter("wetness",rain)
 		atlas.lanes.mat.set_shader_parameter("wetness",rain)
 		atlas.lanes.mat.set_shader_parameter("evening",night*.92+golden*.25+rain*.21)
@@ -1285,7 +1286,7 @@ func wheel_water(dt:float,sp:float)->void:
 		var level:float=-INF
 		if atlas:
 			var q:=Atlas.flat(foot)
-			if Atlas.river_depth(q)>1.94:level=Atlas.river_bed(q,1.94)
+			if atlas.river_depth(q)>1.94:level=atlas.river_bed(q,1.94)
 			elif Atlas.Boundary.shoreline(q)<0. and not Atlas.Boundary.pier(q):level=Atlas.Boundary.SEA
 		else:
 			var d:=motor.along+road.tangent(motor.along).dot(delta)
@@ -1534,14 +1535,14 @@ func update_reflection()->void:
 	var fwd:=-xf.basis.z
 	var up:=xf.basis.y
 	var origin:=(driver.position if review else driver.get_global_transform_interpolated().origin)+Vector3.UP*1.54
-	var river_view:=atlas!=null and absf(xf.origin.x-2580.)<133. and absf(xf.origin.z+4800.)<445.
+	var river_view:=atlas!=null and ((absf(xf.origin.x-2580.)<133. and absf(xf.origin.z+4800.)<445.) or atlas.roads.basin(Atlas.flat(xf.origin)).is_finite())
 	var valley_view:=not atlas and road.valley(motor.along)>.5
 	var ocean_view:=atlas==null and quality==2 and not wet and mode in ["drive","photo"] and road.frac(motor.along)<.38
 	var water_view:=river_view or ocean_view
 	var street:=atlas!=null and not water_view and rain>.18 and mode in ["drive","photo"]
 	refl_cam.far=(94. if quality==2 else 64.) if atlas and not water_view else 185.
 	if water_view:
-		var plane:=Atlas.river_bed(Atlas.flat(xf.origin),1.94) if river_view else road.sea_y
+		var plane:=atlas.river_bed(Atlas.flat(xf.origin),1.94) if river_view else road.sea_y
 		if valley_view:plane=road.river_y(motor.along)
 		origin=xf.origin
 		origin.y=plane*2.-origin.y
@@ -2217,6 +2218,19 @@ func shots()->void:
 		driver.transform=Transform3D(Basis(Vector3.UP,motor.heading),Atlas.surface(Atlas.centre(11)+Vector2(180.+side*65.,side*2.),.004))
 		atlas.stream(Atlas.flat(driver.position))
 		await take("bridge_west" if side<0. else "bridge_east")
+	world_time=120.
+	for k in Atlas.Routes.LINKS.size():
+		var line:=atlas.roads.paths[k]
+		var index:=int(line.size()*.32)
+		if k<8:index=line.find(atlas.roads.basins[k])-7
+		var dir:=line[index].direction_to(line[index+1])
+		motor.heading=atan2(-dir.x,-dir.y)
+		driver.transform=Transform3D(Basis(Vector3.UP,motor.heading),Atlas.surface(line[index]+Vector2(-dir.y,dir.x)*2.2,.05))
+		atlas.stream(Atlas.flat(driver.position))
+		atlas.route[0]=line[-1]
+		atlas.aim()
+		follow(1,true)
+		await take("link_%02d"%k)
 	world_time=140.
 	city=9
 	enter_world(-1,true)

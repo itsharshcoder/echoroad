@@ -19,7 +19,8 @@ var detail:=preload("res://world/detail_kit.gd").new()
 var sprint:=preload("res://missions/sprint.gd").new()
 
 # The river bed follows the same linear grade as the water mesh.
-static func river_depth(at:Vector2)->float:
+func river_depth(at:Vector2)->float:
+	if roads.lake_tiles.has(tile(at)):return roads.depth(at)
 	if at.x<2537. or at.x>2623. or at.y< -5280. or at.y>=-4320.:return 0.
 	var z:=floorf(at.y/120.)*120.
 	var t:=at.y-z
@@ -27,7 +28,8 @@ static func river_depth(at:Vector2)->float:
 	# Depth below the bank, independent of curvature in the surrounding terrain.
 	return 2.48*smoothstep(0.,8.,43.-absf(at.x-2580.))
 
-static func river_bed(at:Vector2,depth:float)->float:
+func river_bed(at:Vector2,depth:float)->float:
+	if roads.lake_tiles.has(tile(at)):return height(at.y)-depth
 	var z:=floorf(at.y/120.)*120.
 	var bank:=lerpf(height(z+10.),height(z+110.),(at.y-z-10.)*.01)
 	return bank-depth
@@ -57,7 +59,7 @@ func wheel_ground(at:Vector2)->float:
 	if Boundary.margin(at)<120.:
 		if Boundary.pier(at):return .24*clampf((at.x-4134.)/6.,0.,1.)
 		return Boundary.altitude(self,at)
-	return Trips.level(self,at)+curb_height(at)
+	return Trips.level(self,at)+maxf(curb_height(at),road_lift(at))
 const CLOCK:=Vector2(-120.,-4800.)
 var solana:=preload("res://world/solana.gd").new()
 var homes:=preload("res://world/residences.gd").new()
@@ -117,7 +119,8 @@ static func surface(q:Vector2,offset:float=0.)->Vector3:
 	return point(q,height(q.y)+offset)
 
 func land_strip(a:Vector2,b:Vector2,tint:Color)->void:
-	g.quad("avenue",surface(a),surface(Vector2(a.x,b.y)),surface(b),surface(Vector2(b.x,a.y)),tint)
+	var town:=centre(nearest((a+b)*.5))
+	g.quad_uv("avenue",surface(a),surface(Vector2(a.x,b.y)),surface(b),surface(Vector2(b.x,a.y)),town,town,town,town,tint)
 
 func ground(q:Vector2,city:bool,lot:bool,river:bool,gardens:bool=false)->void:
 	var corner:=q-Vector2(60,60)
@@ -134,12 +137,10 @@ func ground(q:Vector2,city:bool,lot:bool,river:bool,gardens:bool=false)->void:
 		for j in 10:land_strip(corner+Vector2(0,j*12),corner+Vector2(120,j*12+12),tint)
 	else:land_strip(corner,corner+Vector2(120,120),tint)
 
-static func centre(i:int)->Vector2:
-	if i>=9:return Vector2(i%3-1,-2)*2400.
-	return Vector2(i%3-1,floori(i/3.)-1)*2400.
-static func nearest(q:Vector2)->int:
-	if q.y< -3600.:return 10+clampi(roundi(q.x/2400.),-1,1)
-	return clampi(roundi(q.x/2400.),-1,1)+3*clampi(roundi(q.y/2400.),-1,1)+4
+const Routes=preload("res://world/routes.gd")
+var bridges:=preload("res://world/viaducts.gd").new()
+static func centre(i:int)->Vector2:return Routes.TOWNS[i]
+static func nearest(q:Vector2)->int:return Routes.nearest(q)
 static func tile(q:Vector2)->Vector2i:
 	return Vector2i(floori(q.x/CELL),floori(q.y/CELL))
 static func flat(q:Vector3)->Vector2:return Vector2(q.x,q.z)
@@ -152,6 +153,8 @@ func setup(road:Node3D)->void:
 	coast.surf.set_shader_parameter("ripples",preload("res://assets/tex/coast_sand_01_nor_gl_1k.jpg"))
 	g.mats=road.g.mats.duplicate()
 	g.mats["current"]=road.river_mat
+	roads.build(self)
+	bridges.setup(g)
 	for id in ["dry_river_pebbles","brown_mud_leaves_01","japanese_cedar_planks"]:
 		var mat:=ORMMaterial3D.new()
 		mat.albedo_texture=load("res://assets/lane/"+id+"_diff_1k.jpg")
@@ -417,16 +420,17 @@ func build_cell(c:Vector2i)->void:
 		lanes.build(self,node,c,hub,n,local)
 		return
 	var lot:=rel==Vector2(60,60)
+	var corridor:=roads.samples.has(c)
+	if roads.lake_tiles.has(c):
+		bridges.lake(self,node,c,roads.lake_tiles[c])
+		bridges.build(self,node,c)
+		g.finish(node,"Lake viaduct").layers|=4
+		return
+	if corridor:bridges.build(self,node,c)
 	if c==tile(COAST_EXIT+Vector2(30.,14.)):
 		route_board(node,c,COAST_EXIT+Vector2(30.,14.),PI*.5,"Coast  /  30 m")
 	elif c==tile(BRIDGE-Vector2(210.,-10.)):
 		route_board(node,c,BRIDGE-Vector2(210.,-10.),-PI*.5,"Shivghat Bridge")
-	elif not city and absf(rel.x)==660. and rel.y==60. and n!=10:
-		var dir:=signf(rel.x)
-		route_board(node,c,centre(n)+Vector2(dir*648.,14.),dir*PI*.5,NAMES[n]+"  /  650 m")
-	elif not city and absf(rel.y)==660. and rel.x==60. and n!=10:
-		var dir:=signf(rel.y)
-		route_board(node,c,centre(n)+Vector2(14.,dir*648.),0. if dir>0. else PI,NAMES[n]+"  /  650 m")
 	var old_town:=n==10 and absf(rel.x)<480. and absf(rel.y)<480. and not lot
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=9881+c.x*2113+c.y
@@ -446,7 +450,7 @@ func build_cell(c:Vector2i)->void:
 		streets.pavement(p)
 		sidewalks[c]=true
 	ground(q,city,lot,river,residential)
-	if not low and not river:g.finish_pavement(node,"avenue")
+	if not low and not river and (city or not corridor):g.finish_pavement(node,"avenue")
 	if river:
 		# Keep the sampling surface out of its own reflection capture.
 		var bank:=g.finish(node,"Waterline")
@@ -491,7 +495,7 @@ func build_cell(c:Vector2i)->void:
 			for entry:Array in entries:
 				Settlements.podium(self,c,entry[0],entry[1],entry[2],entry[3],n)
 		Settlements.courtyard(self,c,p,n)
-	elif not river:
+	elif not river and not corridor:
 		Settlements.rural(self,node,c,q,n,rng)
 	var mesh:MeshInstance3D=g.finish(node,"District")
 	mesh.layers|=4
@@ -525,7 +529,7 @@ func build_cell(c:Vector2i)->void:
 		if city and not Settlements.vacant(self,c,tr,Vector2.ONE*.74):continue
 		if not city:
 			tr=Settlements.plant_site(self,c,q,rng,j)
-			if tr==Vector2.INF:continue
+			if tr==Vector2.INF or (corridor and roads.on_road(tr,17.)):continue
 		var size:=rng.randf_range(.73,1.27)*(1.24 if n in [0,9] else (.77 if n in [2,5] else 1.))
 		if not low and grove.mesh.get_aabb().size.y<4.8:size*=1.56
 		if residential:size*=.76
@@ -569,7 +573,11 @@ func undergrowth(parent:Node3D,c:Vector2i,grove:MultiMesh,count:int,ridge:bool=f
 	layer.visibility_range_end_margin=5.
 	parent.add_child(layer)
 
+func road_lift(at:Vector2)->float:
+	return .046 if roads.on_road(at) else 0.
+
 func grass(q:Vector2)->bool:
+	if roads.on_road(q):return false
 	if stunts.contains(q):return false
 	if Trips.kind(q)!=0:return not Trips.road(q)
 	if Boundary.margin(q)<120.:return not Boundary.pier(q) and Boundary.shoreline(q)<35.
@@ -628,7 +636,7 @@ func drive(m:RefCounted,p:Vector3)->Vector3:
 	var depth:=river_depth(pos)
 	var axle:Vector2=axis*m.car.axle
 	var across:=Vector2(axis.y,-axis.x)*.86
-	var kerb:=curb_height(pos)
+	var kerb:=maxf(curb_height(pos),road_lift(pos))
 	for wheel in [axle+across,axle-across,-axle+across,-axle-across]:
 		kerb=maxf(kerb,curb_height(pos+wheel))
 	var y:=height(pos.y)+kerb
@@ -724,7 +732,7 @@ func choose(i:int,job:int,hits:int)->void:
 			for stop in [Vector2(6,120),Vector2(240,6),Vector2(354,-120),Vector2(55,86)]:route.append(q+stop)
 		9:
 			for gate in [Vector2(0,-120),Vector2(0,-360),Vector2(360,-360),Vector2(360,120)]:route.append(q+gate)
-		_:route.append(q+Vector2(60,60))
+		_:route.append(Routes.hub(i))
 	if job in [4,5,6]:
 		trial=Trial.new()
 		add_child(trial)
@@ -814,9 +822,9 @@ func aim()->void:
 
 func parking()->bool:return task==0 or (task==3 and stage==1)
 
-var roads:=preload("res://world/routes.gd").new()
+var roads:=Routes.new()
 func navigation(q:Vector2)->PackedVector2Array:
-	if task>=0:return PackedVector2Array([q,goal])
+	if task>=0 and task not in [3,7]:return PackedVector2Array([q,goal])
 	return roads.directions(self,q,goal)
 
 func summary(q:Vector2)->String:

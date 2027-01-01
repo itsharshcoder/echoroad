@@ -23,7 +23,8 @@ float meadow(vec2 v){
 	return mix(mix(patch_hash(i),patch_hash(i+vec2(1.,0.)),f.x),
 		mix(patch_hash(i+vec2(0.,1.)),patch_hash(i+vec2(1.)),f.x),f.y);
 }
-void vertex(){p=VERTEX.xz;}
+varying vec2 town_center;
+void vertex(){p=VERTEX.xz;town_center=UV;}
 void fragment(){
 	vec2 dist=abs(mod(p+60.,120.)-60.);
 	vec2 artery=abs(mod(p+300.,600.)-300.);
@@ -45,9 +46,8 @@ void fragment(){
 	float curb=smoothstep(9.,9.2,d)*(1.-yard);
 	// Agricultural back roads run between the arterials and meet the same
 	// perimeter road as the town grid. All dimensions are in world metres.
-	vec2 area=clamp(floor(p/2400.+.5),vec2(-1.,-2.),vec2(1.));
-	vec2 city_abs=abs(p-area*2400.);
-	float city_radius=(area.x==0.0 && area.y== -2.0) ? 960.0 : 480.0;
+	vec2 city_abs=abs(p-town_center);
+	float city_radius=(town_center.x==0.0 && town_center.y== -4800.0) ? 960.0 : 480.0;
 	float ring_dist=abs(max(city_abs.x,city_abs.y)-city_radius);
 	float suburb=1.-smoothstep(-28.,42.,max(city_abs.x,city_abs.y)-city_radius+4.*(patch-.5));
 	vec2 byway=abs(mod(p+120.,240.)-120.);

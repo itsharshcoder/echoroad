@@ -432,6 +432,7 @@ const Park=preload("res://world/stunts.gd")
 const LAND:=Rect2(-Region.EDGE,-Region.EDGE-2400.,Region.EDGE*2.,Region.EDGE*2.+2400.)
 const SEA:=Color("183842")
 
+var coast_chart:=Region.Routes.new()
 func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 	var land:=Rect2(origin+Vector2(43,21),Vector2(454,378))
 	var scale_map:=land.size/LAND.size
@@ -461,26 +462,26 @@ func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 			var axis:=float(street)*.25
 			draw_line(box.get_center()+extent*Vector2(axis,-1.),box.get_center()+extent*Vector2(axis,1.),Color("b5d7db41"),1.)
 			draw_line(box.get_center()+extent*Vector2(-1.,axis),box.get_center()+extent*Vector2(1.,axis),Color("b5d7db41"),1.)
-	var links:=PackedVector2Array()
-	for i in range(-10,7):
-		var h:=zero.y+i*600.*scale_map.y
-		links.append(Vector2(land.position.x,h))
-		links.append(Vector2(land.end.x,h))
-		if i>=-6:
-			var v:=zero.x+i*600.*scale_map.x
-			links.append(Vector2(v,land.position.y))
-			links.append(Vector2(v,land.end.y))
-	draw_multiline(links,Color("87a79a66"),1.)
-	# Main roads, river and crossings share the same scale as the pins.
-	for x in [-2400.,0.,2400.]:
-		draw_line(zero+Vector2(x,-5400.)*scale_map,zero+Vector2(x,3000.)*scale_map,Color("96b9b5"),2.4,true)
-	for z in [-4800.,-2400.,0.,2400.]:
-		draw_line(zero+Vector2(-3960.,z)*scale_map,zero+Vector2(3600.,z)*scale_map,Color("96b9b5"),2.4,true)
+	var network:=a.roads if a else coast_chart
+	if network.paths.is_empty():network.build(Region)
+	for mid:Vector2 in network.basins.values():
+		var water:=zero+mid*scale_map
+		draw_line(water-Vector2(0,7),water+Vector2(0,7),Color("4387bf"),7.,true)
+	for k in network.paths.size():
+		var points:=PackedVector2Array()
+		if k<network.LINKS.size():points.append(zero+Region.Routes.hub(network.LINKS[k][0])*scale_map)
+		for pos2:Vector2 in network.paths[k]:points.append(zero+pos2*scale_map)
+		if k<network.LINKS.size():points.append(zero+Region.Routes.hub(network.LINKS[k][1])*scale_map)
+		draw_polyline(points,Color("13282f"),4.5,true)
+		draw_polyline(points,Color("c3ded7"),2.2,true)
+	for mid:Vector2 in network.basins.values():
+		var water:=zero+mid*scale_map
+		draw_line(water-Vector2(4,0),water+Vector2(4,0),GOLD,3.,true)
 	var bridge:=zero+Vector2(2580.,-4800.)*scale_map
 	draw_line(bridge-Vector2(0,17),bridge+Vector2(0,17),Color("3194cd"),9.)
 	draw_line(bridge-Vector2(8,0),bridge+Vector2(8,0),WHITE,3.)
-	if a and a.marker.visible:
-		var path:=a.navigation(pos)
+	if a:
+		var path:=a.roads.directions(a,pos,Region.Routes.hub(id))
 		for j in path.size():path[j]=zero+path[j]*scale_map
 		if path.size()>1:draw_polyline(path,GOLD,3.,true)
 	for pair in [["bridge_route","Bridge",bridge+Vector2(19,18)],["coast_route","Coast",zero+Region.COAST_EXIT*scale_map+Vector2(14,18)]]:
@@ -490,7 +491,7 @@ func atlas_chart(origin:Vector2,a:Region,pos:Vector2,id:int)->void:
 		label(spot+Vector2(0,5),pair[1],14,GOLD,true,true)
 	for i in 12:
 		var at:=zero+Region.centre(i)*scale_map
-		var tab:=Rect2(at-Vector2(60,40),Vector2(120,29))
+		var tab:=Rect2(at-Vector2(54,38),Vector2(108,27))
 		targets["city_"+str(i)]=tab.grow_individual(3.,4.,3.,17.)
 		section(tab,GOLD if i==id else Color("0a202cf0"),7)
 		label(at+Vector2(0,-19),Region.NAMES[i],17,INK if i==id else WHITE,true,true,111.)
@@ -537,7 +538,7 @@ func atlas_menu(x:float,y:float)->void:
 	action("coast","RETURN TO COAST",left+268,y+598,270,55)
 	var r:=x+57.
 	label(Vector2(r,y+180),Region.PLACES[id],32,GOLD,true)
-	label(Vector2(r,y+220),"%.1f km away     /     %s Fuel"%[pos.distance_to(Region.centre(id)+Vector2(60,60))*.001,Region.FUELS[id]],20,WHITE)
+	label(Vector2(r,y+220),"%.1f km away     /     %s Fuel"%[pos.distance_to(Region.Routes.hub(id))*.001,Region.FUELS[id]],20,WHITE)
 	action("route","SET WAYPOINT",r,y+247,229,58,true)
 	action("travel","FAST TRAVEL",r+241,y+247,228,58)
 	label(Vector2(r,y+352),"Jobs in "+Region.NAMES[id],23,BLUE,true)
@@ -640,6 +641,14 @@ func atlas_hud(center:Vector2)->void:
 			else:
 				draw_line(center+offset*v-h,center+offset*v+h,Color("172427"),8,true)
 				draw_line(center+offset*v-h,center+offset*v+h,Color("9babaa"),5.5,true)
+	var extent:=ceili(85./(zoom*120.))+1
+	var origin_cell:=Region.tile(p)
+	for dx in range(-extent,extent+1):
+		for dy in range(-extent,extent+1):
+			var cell:=origin_cell+Vector2i(dx,dy)
+			for seg:Vector2i in a.roads.cells.get(cell,[]):
+				var highway:=a.roads.paths[seg.x]
+				street_segment(center,orientation*(highway[seg.y]-p),orientation*(highway[seg.y+1]-p),4.5,Color("c5ddda"))
 	if in_view:
 		for side in [-66.,66.]:
 			street_segment(center,orientation*(market+Vector2(side,0)),orientation*(market+Vector2(side,-240)),2.3)
@@ -688,7 +697,7 @@ func atlas_hud(center:Vector2)->void:
 		var target:Vector2=(a.goal-p).rotated(game.motor.heading)*zoom
 		var pin:=target.limit_length(78.)
 		var path:=a.navigation(p)
-		for j in range(1,mini(12,path.size())):
+		for j in range(1,mini(56,path.size())):
 			street_segment(center,orientation*(path[j-1]-p),orientation*(path[j]-p),3.2,GOLD)
 		draw_circle(center+pin,6,GOLD)
 	if a.task<0:
